@@ -47,7 +47,7 @@ async def ir(p, destino, espera=None):
 
 
 async def toast_limpar(p):
-    await p.js("document.querySelector('.toast')?.remove()")
+    await p.js("document.querySelectorAll('.toast, .err.campo').forEach(e => e.remove())")
 
 
 def toast_ok(t):
@@ -57,7 +57,7 @@ def toast_ok(t):
 async def toast_ler(p, t=4.0):
     fim = time.time() + t
     while time.time() < fim:
-        v = await p.js("document.querySelector('.toast')?.textContent || ''")
+        v = await p.js("[...document.querySelectorAll('.err.campo, .toast')].map(e => e.textContent).join(' ')")
         if v:
             return nb(v)
         await asyncio.sleep(0.1)
@@ -119,10 +119,10 @@ async def salvar_sheet(p):
     fim = time.time() + 5
     while time.time() < fim:
         aberta = await p.js("!!document.querySelector('.sheet-root')")
-        t = nb(await p.js("document.querySelector('.toast')?.textContent || ''"))
+        t = nb(await p.js("[...document.querySelectorAll('.err.campo, .toast')].map(e => e.textContent).join(' ')"))
         if not aberta:
             await asyncio.sleep(0.3)
-            return True, nb(await p.js("document.querySelector('.toast')?.textContent || ''")) or t
+            return True, nb(await p.js("[...document.querySelectorAll('.err.campo, .toast')].map(e => e.textContent).join(' ')")) or t
         if t and 'salvo' not in t.lower():
             return False, t
         await asyncio.sleep(0.12)
@@ -437,7 +437,7 @@ async def cli_criar(p, nome, cel='', email='', obs=''):
         if h.startswith('#/cliente?'):
             await asyncio.sleep(0.4)
             return True, h
-        t = nb(await p.js("document.querySelector('.toast')?.textContent || ''"))
+        t = nb(await p.js("[...document.querySelectorAll('.err.campo, .toast')].map(e => e.textContent).join(' ')"))
         if t and not toast_ok(t):
             return False, t
         await asyncio.sleep(0.12)
@@ -607,7 +607,7 @@ async def enviar_agendamento(p):
         if h.startswith('#/comanda'):
             await asyncio.sleep(0.4)
             return True, '', h
-        t = nb(await p.js("document.querySelector('.toast')?.textContent || ''"))
+        t = nb(await p.js("[...document.querySelectorAll('.err.campo, .toast')].map(e => e.textContent).join(' ')"))
         if t and not toast_ok(t):
             return False, t, h
         await asyncio.sleep(0.12)

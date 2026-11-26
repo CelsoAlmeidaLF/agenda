@@ -353,8 +353,8 @@ async def principal():
     # Produtos: vender pela aba Produto, cartão na comanda, agenda sem o produto, lista e ficha
     await p.js("location.hash = '#/novo'"); await p.esperar("document.querySelector('.searchbar input')")
     await p.preencher('.searchbar input', 'Mari'); await p.esperar("document.querySelector('.clirow')"); await p.clicar('.clirow', 'Mariana')
-    await p.esperar("document.querySelector('.seg [role=tab]')")
-    await p.clicar('.seg [role=tab]', 'Produto')
+    await p.esperar("document.querySelector('.seg button')")
+    await p.clicar('.seg button', 'Produto')
     await p.esperar("location.hash.includes('tab=produto') && document.querySelector('form.stack select')")
     await p.js("""(() => { const sels = document.querySelectorAll('form.stack select');
       sels[0].value = [...sels[0].options].find(o => o.textContent.includes('Gel de sobrancelha')).value; sels[0].dispatchEvent(new Event('input'));

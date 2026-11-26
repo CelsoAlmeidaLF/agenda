@@ -19,6 +19,7 @@ fi
 if [ "$modo" != "--so-unit" ]; then
   etapa "infra e2e (portas e reconexão)" python3 infra_selftest.py
   etapa "e2e básico (PIN, agenda, comanda, biometria, 360/320px)" python3 e2e_cdp.py
+  etapa "e2e backup v2 e Esqueci o PIN" python3 e2e_backup_cdp.py
   etapa "e2e CRUD (serviços, profissionais, clientes, agendamentos)" python3 e2e_crud_cdp.py
 fi
 echo
