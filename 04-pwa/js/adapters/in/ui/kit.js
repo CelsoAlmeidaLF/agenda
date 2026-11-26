@@ -114,7 +114,8 @@ export const avatar = (p, size = 32) => h('span', { class: 'av', style: { '--c':
 export const pill = (txt, cor) => h('span', { class: 'pill', style: { '--sc': cor } }, txt);
 export function emptyState(ic, title, txt) { return h('div', { class: 'empty' }, icon(ic, 56), h('b', null, title), txt ? h('p', null, txt) : null); }
 export function field(label, input, hint) {
-  const id = input.id || (input.id = 'f' + Math.random().toString(36).slice(2, 9));
+  const ctl = input.ctl || input; // blocos compostos (campo de PIN) expõem o controle real em .ctl
+  const id = ctl.id || (ctl.id = 'f' + Math.random().toString(36).slice(2, 9));
   return h('div', { class: 'field' }, h('label', { for: id }, label), input, hint ? h('small', null, hint) : null);
 }
 export const input = (attrs) => h('input', { class: 'inp', autocomplete: 'off', ...attrs });

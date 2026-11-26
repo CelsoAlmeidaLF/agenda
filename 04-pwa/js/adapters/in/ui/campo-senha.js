@@ -4,15 +4,15 @@
 import { h, icon } from './dom.js';
 import { input } from './kit.js';
 
-export function senhaInput(attrs = {}) {
+export function senhaInput(attrs = {}, nome = 'senha') {
   const inp = input({ type: 'password', ...attrs });
   inp.classList.add('pw-inp');
-  const eye = h('button', { type: 'button', class: 'pw-eye', 'aria-label': 'Mostrar senha', 'aria-pressed': 'false' }, icon('eye', 20));
+  const eye = h('button', { type: 'button', class: 'pw-eye', 'aria-label': `Mostrar ${nome}`, 'aria-pressed': 'false' }, icon('eye', 20));
   eye.addEventListener('click', () => {
     const show = inp.type === 'password';
     inp.type = show ? 'text' : 'password';
     eye.setAttribute('aria-pressed', String(show));
-    eye.setAttribute('aria-label', show ? 'Ocultar senha' : 'Mostrar senha');
+    eye.setAttribute('aria-label', show ? `Ocultar ${nome}` : `Mostrar ${nome}`);
     eye.replaceChildren(icon(show ? 'eye-off' : 'eye', 20));
   });
   const wrap = h('div', { class: 'pw' }, inp, eye);
@@ -28,4 +28,12 @@ export function campoSenha(label, attrs = {}, hint) {
   Object.defineProperty(el, 'value', { get: () => inp.value, set: (v) => { inp.value = v; } });
   el.input = inp; el.label = lab; el.hintEl = hintEl;
   return el;
+}
+
+// Campo de PIN (6 números) com olho: devolve o bloco com `value` (lê/grava no input), `ctl` (o input, usado por field() para o for/id) e `focus()`.
+export function pinInput(attrs = {}) {
+  const { wrap, inp } = senhaInput({ inputmode: 'numeric', maxlength: 6, pattern: '\\d{6}', placeholder: '••••••', ...attrs }, 'PIN');
+  Object.defineProperty(wrap, 'value', { get: () => inp.value, set: (v) => { inp.value = v; } });
+  wrap.ctl = inp; wrap.focus = () => inp.focus();
+  return wrap;
 }

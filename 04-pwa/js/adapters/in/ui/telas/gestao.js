@@ -1,5 +1,5 @@
 // Gestão: estabelecimento, horário, caixa, serviços, equipe, permissões e segurança.
-import { campoSenha } from '../campo-senha.js';
+import { campoSenha, pinInput } from '../campo-senha.js';
 import { h, icon, money, parseMoney, centsToInput, fmtDateTime, onlyDigits, fmtPhone, DIAS } from '../base.js';
 import { can, PERM_CATALOG } from '../../../../domain/permissoes.js';
 import { CORES, AREAS, SERVICO_PRINCIPAL, UFS } from '../../../../domain/equipe.js';
@@ -7,7 +7,6 @@ import { pinProblem } from '../../../../domain/pin.js';
 import { route, go, sheet, closeSheet, toast, run, field, input, select, avatar, emptyState, navRow, rerender, dangerBtn, pill } from '../kit.js';
 
 let S; // aplicação (casos de uso), injetada pela raiz de composição
-const pinInput = (attrs = {}) => input({ type: 'password', inputmode: 'numeric', maxlength: 6, ...attrs });
 
 export function registerGestao(app) {
   S = app;

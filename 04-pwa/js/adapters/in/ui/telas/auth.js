@@ -1,12 +1,11 @@
 // Configuração inicial, entrada com PIN e recuperação.
-import { campoSenha } from '../campo-senha.js';
+import { campoSenha, pinInput } from '../campo-senha.js';
 import { h, icon } from '../base.js';
 import { pinProblem } from '../../../../domain/pin.js';
 import { route, go, toast, field, input, avatar, sheet, closeSheet } from '../kit.js';
 
 let S; // aplicação (casos de uso), injetada pela raiz de composição
 
-const pinInput = (attrs = {}) => input({ type: 'password', inputmode: 'numeric', maxlength: 6, pattern: '\\d{6}', placeholder: '••••••', ...attrs });
 
 export function registerAuth(app, { onLogin }) {
   S = app;
