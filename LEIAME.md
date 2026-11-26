@@ -2,15 +2,15 @@
 
 **No ar:** https://celsoalmeidalf.github.io/agenda/ · **Código:** https://github.com/CelsoAlmeidaLF/agenda
 
-> Gerado em 22/10/2026. Contém todo o código e a documentação produzidos no projeto.
+> Gerado em 22/10/2026, revisado em 26/11/2026 (v1.7.0). Contém todo o código e a documentação produzidos no projeto. Histórico de versões em [`CHANGELOG.md`](CHANGELOG.md).
 
 | Pasta | Conteúdo | Como usar |
 |---|---|---|
 | `01-mvp/` | `agenda-studio.html`: primeiro MVP, em um único arquivo (visual Aero, dados no `localStorage`, sem PIN). | Abrir no navegador ou servir pelo SHTTPS. Fica como referência histórica. |
 | `02-prototipo-telas/` | As 34 telas do protótipo (padrão visual ilove.me, marca própria) em formato `.dc.html`, mais o mapa `canvas.json` com a posição e a navegação entre as telas. | Fonte do canvas de design. Os arquivos dependem do `support.js` do editor de design, então a forma de ver é pelo link do canvas no Claude. |
-| `03-documentacao/` | Regras de negócio (60), requisitos funcionais (71 + 7 critérios de aceite), requisitos não funcionais (29), regras técnicas (30) e segurança. | Markdown. Os códigos RN, RF, RNF e RT ligam um documento ao outro. |
-| `04-pwa/` | **Aplicação atual (v1.6.1):** HTML + CSS + JS com PWA, arquitetura hexagonal, IndexedDB criptografado, PIN e biometria por profissional, permissões, auditoria e produtos (lista, ficha, consumo, venda, comissão de venda e venda na comanda). | `python3 -m http.server 8080` dentro da pasta e abrir `http://localhost:8080`, ou servir por HTTPS. Veja `04-pwa/README.md`. |
-| `05-testes/` | Testes unitários (`unit/`, Node) e ponta a ponta (`e2e_cdp.py`, Chrome via CDP), mais capturas de tela. Os scripts antigos de Playwright da v1.0.0 estão em `legado/`. | `node --test 05-testes/unit/` e `python3 05-testes/e2e_cdp.py` (sobe o servidor e o Chrome sozinho; precisa do pacote `websockets`). |
+| `03-documentacao/` | Regras de negócio (63, RN-01 a RN-63), requisitos funcionais (74 + 7 critérios de aceite), requisitos não funcionais (29), regras técnicas (30), segurança e a revisão de 22/10. | Markdown. Os códigos RN, RF, RNF e RT ligam um documento ao outro. É a **fonte única**: não há cópia em `04-pwa/`. |
+| `04-pwa/` | **Aplicação atual (v1.7.0):** HTML + CSS + JS com PWA, arquitetura hexagonal, IndexedDB criptografado, PIN e biometria por profissional, backup cifrado com senha própria, permissões, auditoria e produtos (lista, ficha, consumo, venda, comissão de venda e venda na comanda). | `python3 -m http.server 8080` dentro da pasta e abrir `http://localhost:8080`, ou servir por HTTPS. Veja `04-pwa/README.md`. |
+| `05-testes/` | Testes unitários (`unit/`, Node; 55 em 26/11/2026) e ponta a ponta via CDP: `e2e_cdp.py` (básico), `e2e_backup_cdp.py` (backup v2 e Esqueci o PIN), `e2e_regressao_cdp.py` (achados de 26/11) e `e2e_crud_cdp.py` (CRUD, separa BUG de REGRA), mais capturas de tela. Os scripts antigos de Playwright da v1.0.0 estão em `legado/`. | `05-testes/rodar.sh` roda tudo (`--so-unit` ou `--so-e2e` para uma parte). O e2e sobe o servidor e o Chrome sozinho em portas livres e precisa do pacote `websockets`. |
 
 ## Ordem de leitura sugerida
 1. `03-documentacao/01-regras-de-negocio.md`
@@ -23,5 +23,5 @@ As telas mapeadas são o escopo completo do produto. Ficam **fora**: pacotes, es
 
 ## Pendências registradas
 - As regras marcadas **[A CONFIRMAR]** nos documentos ainda dependem de decisão do dono do produto.
-- Mapeado, mas ainda não na versão funcional: plano e faturamento da assinatura (depende de servidor) e sincronização em nuvem.
+- Mapeado, mas ainda não na versão funcional: plano e faturamento da assinatura e sincronização em nuvem. Os dois precisam de servidor e estão **planejados, dependendo do ADR-002** (proposto, em `.documents/AGENDAS/adr/`).
 - As 4 telas de produtos estão no app, mas ainda não foram desenhadas no canvas do protótipo.

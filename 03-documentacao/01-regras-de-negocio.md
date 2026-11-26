@@ -1,6 +1,6 @@
 # Studio Agenda — Regras de Negócio
 
-> Versão 0.2 · 22/10/2026 · Fonte: protótipo de telas (34 telas + 4 telas de produtos), MVP `agenda-studio.html` e PWA v1.1.0
+> Versão 0.3 · 26/11/2026 (cabeçalho atualizado; regras sem mudança de conteúdo desde as decisões de 18/11/2026, seção 12) · Versão 0.2: 22/10/2026 · Fonte: protótipo de telas (34 telas + 4 telas de produtos), MVP `agenda-studio.html` e PWA (hoje v1.7.0)
 > Itens marcados **[A CONFIRMAR]** são decisões propostas que dependem do dono do produto.
 
 ## Glossário
@@ -102,6 +102,8 @@
 - **RN-47** Um serviço ou profissional usado em agendamentos não pode ser excluído; só inativado.
 
 ## 9. Assinatura do sistema (Plano e faturamento)
+
+> **Planejado, depende do ADR-002** (`.documents/AGENDAS/adr/ADR-002`, proposto). Cobrança, renovação e bloqueio por inadimplência precisam de servidor, e a versão atual (v1.7.0) é só local. As regras abaixo descrevem o desenho do protótipo e não estão implementadas.
 
 - **RN-48** A assinatura tem um limite de **agendas ativas** (profissionais com agenda). Ativar um profissional além do limite exige mudar de plano.
 - **RN-49** A renovação é automática na periodicidade escolhida (mensal) e gera uma **nota de cobrança**.

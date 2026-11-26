@@ -1,0 +1,66 @@
+# Changelog — Agenda genérica (Studio Agenda)
+
+Formato inspirado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão SemVer, escrita no código em dois lugares que precisam ser iguais: `VERSAO` em `04-pwa/js/main.js` e `VERSION` em `04-pwa/sw.js`.
+Os códigos entre parênteses (S-, T-, U-, B-, R-) são achados de revisões: os de 26/11/2026 estão em `.documents/AGENDAS/analise-2026-11-26/`, e os B/R de 18/11 em `03-documentacao/01-regras-de-negocio.md`, seção 12.
+
+## [1.7.0] — 2026-11-26
+
+Versão de correção após a análise das agendas: segurança do backup, acessibilidade e testes estáveis.
+
+### Segurança
+- **Backup v2 com senha própria:** senha de no mínimo 12 caracteres, PBKDF2-SHA256 com 1.000.000 de iterações, sal aleatório e AES-256-GCM com os parâmetros do KDF como AAD. Metadados, chaves por PIN e a chave dos dados ficam dentro do envelope. O backup deixa de depender só do PIN de 6 dígitos (S-08, T-12).
+- Importação aceita o formato novo (pede a senha) e o antigo v1 (pede o PIN de um profissional da época). O custo do KDF de um arquivo é limitado a 100 mil a 5 milhões de iterações.
+- **"Esqueci o PIN" protegido:** apagar exige digitar `APAGAR TUDO`, e restaurar exige a senha do backup. Com sessão aberta, apagar e restaurar pedem também o PIN de quem está logado (S-09).
+- O cofre deixa de gravar `pinEm` e `criadoEm` em claro (S-12).
+- **Antienquadramento** por script próprio (`js/antiframe.js`), já que o GitHub Pages não aceita `frame-ancestors` (S-11).
+- `SEGURANCA.md` atualizado: backup com senha, número real de força bruta do PIN, limites do Pages e risco residual da origem compartilhada (S-08 a S-12).
+
+### Agenda
+- **Duração e nome do serviço congelados** no agendamento: editar não recalcula mais a partir do cadastro. Só mudam se o usuário trocar o serviço. Agendamentos antigos, sem o campo, continuam usando o cadastro (T-11).
+
+### Acessibilidade e interface
+- Olho de mostrar e ocultar em todos os campos de PIN e de senha (U-05, U-36).
+- Modais com foco preso e `inert`, erro de campo junto ao campo, título e foco por tela, abas como navegação (U-01, U-07, U-08, U-09, U-11, U-17).
+- Aviso 30 s antes do bloqueio por inatividade, com botão Continuar (U-14).
+- Agenda com os atendimentos antes dos horários vazios, "Novo horário" por coluna, status acessível, contraste AA e profissional inativo em segunda linha (U-02, U-03, U-04, U-06, U-10, U-12, U-13, U-16).
+
+### Testes
+- **E2E estável:** `05-testes/rodar.sh` roda tudo com portas livres escolhidas na hora, mais o autoteste da infraestrutura. Há e2e novos do backup v2 e do Esqueci o PIN (`e2e_backup_cdp.py`) e da regressão dos achados U-01 a U-17 e S-11 (`e2e_regressao_cdp.py`).
+- Saíram duas falhas intermitentes dos testes unitários (espera por relógio e busca de "bio" em base64 aleatório).
+- 55 testes unitários (eram 44 na 1.6.2).
+
+## [1.6.2] — 2026-11-26
+- Removidos o apoio PIX/BTC, a avaliação e as sugestões (pasta `04-pwa/apoio/`).
+- A CSP volta a não permitir conexão externa: sem `frame-src` para a ponte e sem `'unsafe-inline'` de estilo.
+
+## [1.6.1] — 2026-11-18
+Correções do e2e de CRUD e agendamentos:
+- Editar agendamento mantém o serviço, o profissional e o cliente que já estavam nele, mesmo inativados. O select mostra "(inativo)", e ativo só é exigido para escolher outro (B1, B3, B4).
+- Agendamento de profissional inativado ou sem "Atende clientes" continua na grade e na lista de comandas até ser cancelado (B2).
+- Celular normalizado sem DDI 55, e duplicado (RN-13) detectado também com "+55" (B5). Celular com letras dá "Celular inválido" (B7). E-mail com formato inválido é recusado (B8).
+- Preço com texto sem número dá "Preço inválido" (B6). Promises sem tratamento nos botões de status, exclusão, bloqueio e lembrete (B9).
+- Decisões do Celso: preço do serviço obrigatório, com 0 só se digitado (R1); botão Reativar no cliente inativo (R4); agendar em horário passado pede confirmação (R5).
+
+## [1.6.0] — 2026-10-22
+- Produtos: lista, ficha (informações, consumo, venda, ativar e desativar), comissões de venda por profissional, aba Produto na comanda e relatório de produtos vendidos.
+
+## [1.5.1] — 2026-10-22
+- O service worker só limpa os caches com o próprio prefixo (`studio-agenda-completo-`). Preparo para o GitHub Pages.
+
+## [1.5.0] — 2026-10-22
+- Multiplataforma: celular deitado, tablet com menu fixo, notebook e telas grandes com lista ao lado da ficha e duas colunas.
+
+## [1.4.0] — 2026-10-22
+- Entrar com biometria (WebAuthn PRF), com a chave dos dados também embrulhada por uma chave derivada do segredo PRF, por profissional.
+
+## [1.3.0] — 2026-10-22
+- Acabamento do visual (Studio Claro 1.1): cantos, sombras, transições e foco.
+
+## [1.2.0] — 2026-10-22
+- Correções de dinheiro e de regra: "1.500" lido como R$ 1.500,00, pagamento parcial, item cancelado em comanda fechada, estorno só com o caixa do dia aberto, dinheiro na gaveta.
+
+## [1.1.0] — 2026-10-22
+- Arquitetura hexagonal (`domain`, `application`, `adapters`), IndexedDB cifrado, correções de segurança da revisão de 22/10, ícones SVG, testes unitários (`node --test`) e e2e via CDP.
+
+## [1.0.0] — 2026-10
+- Primeira PWA a partir do MVP de arquivo único (`01-mvp/`). Os testes da época, em Playwright, estão em `05-testes/legado/`.

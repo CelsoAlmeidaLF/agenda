@@ -1,4 +1,4 @@
-# Studio Agenda — Segurança (revisão de 26/11/2026)
+# Studio Agenda — Segurança (v1.7.0, revisão de 26/11/2026)
 
 ## 1. Criptografia dos dados (em repouso)
 
@@ -56,7 +56,7 @@
 ## 4. Proteções do navegador
 
 - **Content-Security-Policy** (no `index.html`): `default-src 'self'`, sem scripts inline, sem `eval`, sem conexões externas (`connect-src 'self'`), `object-src 'none'`, `base-uri 'none'` e `form-action 'none'`.
-- **Sem `innerHTML`:** toda a interface é montada com `textContent` e atributos (`util.h`). Nenhum dado digitado vira HTML, o que impede XSS.
+- **Sem `innerHTML`:** toda a interface é montada com `textContent` e atributos (`h` de `04-pwa/js/adapters/in/ui/dom.js`). Nenhum dado digitado vira HTML, o que impede XSS.
 - **Sem dependências externas:** nenhuma biblioteca de terceiros, nenhuma fonte ou CDN, então não há risco de cadeia de suprimentos.
 - **`referrer: no-referrer`.** Links de WhatsApp abrem com `rel="noopener noreferrer"`.
 - **Contexto seguro obrigatório:** fora de HTTPS ou localhost o app não abre.
@@ -100,7 +100,7 @@ Cross-Origin-Opener-Policy: same-origin
 1. **PIN de 6 números é curto, e isso foi medido.** Há 10^6 PINs possíveis. Medição nesta revisão (Node 20, OpenSSL, 1 núcleo de CPU): uma derivação PBKDF2-SHA256 de 600 mil iterações leva cerca de 115 ms e uma de 1 milhão, cerca de 187 ms; ou seja, uma CPU de 1 núcleo testa uns 9 PINs por segundo e esgotaria os 10^6 em ~1,3 dia, 16 núcleos em ~2 horas. Em GPU o número é muito maior: **estimativa (não medida aqui, hashcat não foi executado)**: a ordem de grandeza é de dezenas de milhares de tentativas por segundo por GPU de consumo (a partir da taxa publicada de SHA-256 dividida pelas 1,2 milhão de compressões de 600 mil iterações HMAC), o que esgota os 10^6 PINs em **cerca de 1 a 2 minutos**. Portanto "lento, mas não impossível" subestimava: com acesso offline a uma cópia do banco, o PIN protege pouco. Por isso o **backup, que é o arquivo que sai do aparelho, passou a ter senha própria longa** (§6). Para a cópia do banco no próprio aparelho, valem a senha/biometria do aparelho e a biometria do app (a chave PRF não depende do PIN). Quanto mais profissionais com PIN, mais alvos: o PIN mais fraco abre a chave dos dados de todos. Evolução natural: KDF resistente a GPU (Argon2id local) ou chave em hardware (WebAuthn/Android Keystore).
 2. **O contador de tentativas fica no próprio aparelho.** Ele protege contra quem usa o app, não contra quem manipula o banco diretamente (ver item 1).
 3. **Quem tem um PIN tem a chave dos dados.** As permissões valem para o uso pelo app e não podem ser contornadas importando os módulos pelo console. Mas uma pessoa com PIN e conhecimento técnico pode reescrever a decifragem fora do app e ler tudo. Por isso: dê PIN só para quem precisa e, ao desligar alguém, use **Trocar a chave dos dados**.
-4. **Dados só neste aparelho.** Não há sincronização entre aparelhos nesta versão. Faça backups regulares. A sincronização em nuvem (Firestore) está prevista nas Regras Técnicas (RT-13).
+4. **Dados só neste aparelho.** Não há sincronização entre aparelhos nesta versão. Faça backups regulares. Sincronização em nuvem é **planejada e depende de decisão** (ADR-002, proposto, em `.documents/AGENDAS/adr/`); até lá, não existe.
 5. **O navegador pode limpar os dados** se faltar espaço e o armazenamento não estiver como persistente. Instale o app na tela inicial e confirme o status em **Segurança › Armazenamento persistente**.
 6. **Memória:** o JavaScript não permite zerar memória de verdade. Por isso, o bloqueio recarrega a página para descartar os dados.
 7. **Dados em claro no IndexedDB e origem compartilhada (S-10).** Ficam legíveis no banco: tipo e id dos registros (a quantidade de clientes, agendamentos etc. é inferível), nome/sigla/cor da equipe e o nome do estabelecimento (necessários para a tela de entrada antes do PIN), o id da passkey e o sal da biometria. O app roda em `celsoalmeidalf.github.io`, origem compartilhada com outros apps do mesmo usuário do GitHub: IndexedDB, caches e escopo de passkeys são comuns. Um XSS em **qualquer** app dessa origem pode apagar ou sobrescrever o banco `studio-agenda`, ler esses metadados e induzir um pedido de biometria que pareça deste app (só decifra se a pessoa aprovar). A CSP deste app não protege contra isso. A correção estrutural é publicar o app em origem própria (domínio ou subdomínio); a decisão de **manter a origem** foi do Celso, então o risco fica aceito e depende de manter todos os apps da origem livres de XSS. Mitigações aplicadas: backup sem metadados em claro (§6), remoção das datas de PIN e de criação do cofre do banco, limite de custo do KDF na importação.

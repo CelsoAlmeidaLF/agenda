@@ -1,10 +1,13 @@
 # Studio Agenda — Regras Técnicas
 
-> Versão 0.1 · 22/10/2026 · Segue o processo de desenvolvimento: **1)** PoC em HTML + PWA → **2)** escolha da tecnologia final (Capacitor, Kotlin ou MAUI) → **3)** homologação → **4)** produção → **5)** Play Store.
+> Versão 0.2 · 26/11/2026 (retrato da PWA v1.7.0; versão 0.1 de 22/10/2026) · Processo previsto: **1)** PoC em HTML + PWA → **2)** escolha da tecnologia final (Capacitor, Kotlin ou MAUI) → **3)** homologação → **4)** produção → **5)** Play Store.
+> Situação em 26/11/2026: a PWA está publicada no GitHub Pages (v1.7.0). As etapas 2 a 5 não têm data nem decisão. Regras que supõem servidor estão marcadas **Planejado, depende do ADR-002**.
 
 ## 1. Arquitetura
 
 - **RT-01 · Hexagonal (Ports & Adapters).** O núcleo de domínio não importa nada de UI, banco, rede ou framework.
+
+  Desenho-alvo de 22/10/2026 (a árvore real está na nota logo abaixo):
 
   ```
   src/
@@ -22,15 +25,15 @@
       out/notify/      WhatsAppLinkNotifier, SmsNotifier (futuro)
   ```
 
-  > **Na PoC (v1.1.0)** a mesma separação está em `04-pwa/js/`: `domain/` (agenda, financeiro, permissões), `application/` (`ports.js`, `app.js`, `casos/`), `adapters/out/` (webcrypto, indexeddb, cofre-cifrado, relógio) e `adapters/in/ui/` (telas). A raiz de composição é `main.js`, que injeta os adaptadores em `createApp()`. As regras de dependência entre camadas são conferidas por script.
+  > **No código atual (v1.7.0)** a separação está em `04-pwa/js/`: `shared/` (dinheiro, datas, texto), `domain/` (agenda, financeiro, permissões, equipe, pin, senha-backup, validação), `application/` (`ports.js`, `app.js`, `contexto.js`, `casos/`), `adapters/out/` (webcrypto, indexeddb, cofre-cifrado, biometria-webauthn, relógio) e `adapters/in/ui/` (telas). Não existe `src/` nem `FirestoreRepo`; `LocalStorageRepo` foi só do MVP. A raiz de composição é `main.js`, que injeta os adaptadores em `createApp()`. As regras de dependência entre camadas são conferidas por script.
 
 - **RT-02 · Casos de uso explícitos.** Cada ação de negócio é um caso de uso com entrada e saída tipadas, por exemplo `AgendarItem`, `AlterarStatusItem`, `FecharComanda`, `RegistrarPagamento`, `AnularFechamento`, `LancarCaixa`, `PagarRecibo` e `AtualizarPermissoes`. A UI só chama casos de uso; nunca grava no repositório diretamente.
-- **RT-03 · Permissão como política de domínio.** `PermissaoPolicy.pode(profissional, acao, recurso)` é chamada dentro de cada caso de uso, e repetida nas regras do banco (RNF-16).
+- **RT-03 · Permissão como política de domínio.** `PermissaoPolicy.pode(profissional, acao, recurso)` é chamada dentro de cada caso de uso, e, quando houver servidor, repetida nas regras do banco (RNF-16; parte de banco: planejado, depende do ADR-002).
 - **RT-04 · Relógio e IDs injetáveis.** `Relogio.agora()` e `GeradorId.novo()` são portas, para testes determinísticos (fuso America/Sao_Paulo).
 
 ## 2. Modelo de dados
 
-- **RT-05 · Multiestabelecimento.** Toda coleção fica sob `estabelecimentos/{estId}/...`. Nenhum documento existe fora de um estabelecimento.
+- **RT-05 · Multiestabelecimento.** **Planejado, depende do ADR-002** (`.documents/AGENDAS/adr/ADR-002`; o app hoje é local, sem servidor). Hoje cada aparelho guarda um estabelecimento. Toda coleção fica sob `estabelecimentos/{estId}/...`. Nenhum documento existe fora de um estabelecimento.
 - **RT-06 · Entidades principais:**
 
   | Entidade | Campos-chave |
@@ -55,15 +58,15 @@
 
 ## 3. Persistência e sincronização
 
-- **RT-12 · PoC:** `localStorage` atrás de um `Repositorio` (já é o caso no MVP). Trocar por IndexedDB quando passar de ~5 MB.
-- **RT-13 · Produção:** Firestore com cache offline (mesmo padrão do app Despesas da Casa), ou API própria. A escolha fica isolada no adapter `out/persistence`.
+- **RT-12 · Atual (v1.7.0):** IndexedDB cifrado (`adapters/out/indexeddb.js` + `cofre-cifrado.js`, AES-256-GCM por registro, ver `SEGURANCA.md`). O `localStorage` ficou só no MVP (`01-mvp/`).
+- **RT-13 · Produção:** **Planejado, depende do ADR-002** (`.documents/AGENDAS/adr/ADR-002`; o app hoje é local, sem servidor). Firestore com cache offline (mesmo padrão do app Despesas da Casa), ou API própria. A escolha fica isolada no adapter `out/persistence`.
 - **RT-14 · Escrita atômica:** `FecharComanda` + `RegistrarPagamento` + lançamentos de caixa/comissão em uma única transação ou batch (RNF-24).
-- **RT-15 · Concorrência otimista:** cada documento editável tem `versao`; uma atualização com versão desatualizada é recusada (RNF-13).
-- **RT-16 · Regras de segurança do banco** espelham as permissões. Exemplo: só grava em `lancamentos` com `conta == caixa` quem tem "Caixa: criação e edição".
+- **RT-15 · Concorrência otimista:** **Planejado, depende do ADR-002** (`.documents/AGENDAS/adr/ADR-002`; o app hoje é local, sem servidor). Hoje uma segunda aba no mesmo aparelho é travada (`navigator.locks`). cada documento editável tem `versao`; uma atualização com versão desatualizada é recusada (RNF-13).
+- **RT-16 · Regras de segurança do banco** **Planejado, depende do ADR-002** (`.documents/AGENDAS/adr/ADR-002`; o app hoje é local, sem servidor). espelham as permissões. Exemplo: só grava em `lancamentos` com `conta == caixa` quem tem "Caixa: criação e edição".
 
 ## 4. Frontend (PoC)
 
-- **RT-17 · HTML + CSS + JS sem framework obrigatório**, em módulos ES. PWA com `manifest.json` e service worker (cache-first para o shell, network-first para dados).
+- **RT-17 · HTML + CSS + JS sem framework obrigatório**, em módulos ES. PWA com `manifest.webmanifest` e service worker só para o shell (cache-first). Os dados nunca passam pelo service worker: ficam no IndexedDB, cifrados.
 - **RT-18 · Design system:** tokens CSS (cores, tipografia, espaçamento) em um único arquivo. O visual segue o padrão aprovado no protótipo de telas (cabeçalho cinza, cartões brancos, uma cor de destaque). Desde 22/10/2026 esse visual é o template **Studio Claro** (`FINANC/.designers/templates/studio-claro`), com SCSS, vitrine, guia e `starter/` para projetos novos.
 - **RT-19 · Grade da agenda:** posicionamento absoluto por `(inicio − abertura) / intervalo × alturaLinha`. Só a área da grade rola na horizontal, com a coluna de horas e o cabeçalho fixos.
 - **RT-20 · Validação dupla:** a UI valida para dar resposta rápida e o caso de uso valida de novo (fonte da verdade).
@@ -73,15 +76,15 @@
 
 - **RT-22 · WhatsApp (MVP):** link `https://wa.me/55DDDNUMERO?text=` com a mensagem codificada; o telefone é normalizado para E.164. Não é envio automático.
 - **RT-23 · SMS/e-mail (futuro):** atrás da porta `Notificador`, com fila e reenvio; registrar custo por mensagem (RN-50).
-- **RT-24 · Pix:** no PoC, só registro manual. Na produção, cobrança via PSP com webhook de confirmação. QR estático/dinâmico conforme o PSP escolhido.
+- **RT-24 · Pix:** hoje, só registro manual. Cobrança via PSP (**Planejado, depende do ADR-002** (`.documents/AGENDAS/adr/ADR-002`; o app hoje é local, sem servidor).) com webhook de confirmação. QR estático/dinâmico conforme o PSP escolhido.
 - **RT-25 · Maquininha/cartão:** apenas registra forma, valor, bandeira e NSU/ID (RNF-22).
 
 ## 6. Qualidade e entrega
 
 - **RT-26 · Testes:** unitários no `domain` e no `application` (sem DOM); testes de contrato para cada adapter de repositório; E2E dos fluxos CA-01 a CA-05 (ver Requisitos Funcionais).
-- **RT-27 · Ambientes:** desenvolvimento (localhost/SHTTPS), homologação (projeto Firebase separado) e produção.
-- **RT-28 · Versionamento:** SemVer no app (`v0.x` até a homologação). Migrações de esquema versionadas no adapter de persistência.
-- **RT-29 · Observabilidade:** registrar erros não tratados e falhas de sincronização com o ID do estabelecimento, sem dados pessoais no log.
+- **RT-27 · Ambientes:** Hoje: desenvolvimento (localhost/SHTTPS) e produção no GitHub Pages. Homologação em projeto Firebase: **Planejado, depende do ADR-002** (`.documents/AGENDAS/adr/ADR-002`; o app hoje é local, sem servidor). Texto original: desenvolvimento (localhost/SHTTPS), homologação (projeto Firebase separado) e produção.
+- **RT-28 · Versionamento:** SemVer no app, hoje em **1.7.0** (`04-pwa/js/main.js` e `04-pwa/sw.js`, histórico no `CHANGELOG.md`). Migrações de esquema versionadas no adapter de persistência: ainda não existem (achado T-13).
+- **RT-29 · Observabilidade:** **Planejado, depende do ADR-002** (`.documents/AGENDAS/adr/ADR-002`; o app hoje é local, sem servidor). Hoje não há telemetria nem envio de log. registrar erros não tratados e falhas de sincronização com o ID do estabelecimento, sem dados pessoais no log.
 - **RT-30 · Escolha da tecnologia final (etapa 2):**
 
   | Opção | Quando escolher |

@@ -1,6 +1,7 @@
 # Studio Agenda — Requisitos Não Funcionais
 
-> Versão 0.1 · 22/10/2026 · Cada requisito tem uma métrica verificável.
+> Versão 0.2 · 26/11/2026 (PWA v1.7.0; versão 0.1 de 22/10/2026) · Cada requisito tem uma métrica verificável.
+> Requisitos que supõem servidor ou nuvem estão marcados **Planejado, depende do ADR-002**: não valem para a versão local atual.
 
 ## Usabilidade e acessibilidade
 
@@ -27,18 +28,18 @@
 | ID | Requisito | Métrica |
 |---|---|---|
 | RNF-11 | Funcionar sem internet. | Agenda, comanda e fechamento funcionam offline (PWA + armazenamento local). |
-| RNF-12 | Sincronizar ao voltar a conexão. | Pendências enviadas automaticamente em ≤ 30 s após reconectar, com aviso de "sincronizando". |
-| RNF-13 | Conflito de edição simultânea. | Dois aparelhos editando o mesmo item: o segundo salvamento é recusado e mostra a versão atual. Nunca sobrescrever em silêncio. |
-| RNF-14 | Disponibilidade do serviço em nuvem. | ≥ 99,5% ao mês. |
+| RNF-12 | Sincronizar ao voltar a conexão. | **Planejado, depende do ADR-002** (`.documents/AGENDAS/adr/ADR-002`; o app hoje é local, sem servidor e sem sincronização). Pendências enviadas automaticamente em ≤ 30 s após reconectar, com aviso de "sincronizando". |
+| RNF-13 | Conflito de edição simultânea. | **Planejado, depende do ADR-002** (`.documents/AGENDAS/adr/ADR-002`; o app hoje é local, sem servidor e sem sincronização). Hoje o app trava uma segunda aba no mesmo aparelho. Dois aparelhos editando o mesmo item: o segundo salvamento é recusado e mostra a versão atual. Nunca sobrescrever em silêncio. |
+| RNF-14 | Disponibilidade do serviço em nuvem. | **Planejado, depende do ADR-002** (`.documents/AGENDAS/adr/ADR-002`; o app hoje é local, sem servidor e sem sincronização). ≥ 99,5% ao mês. |
 
 ## Segurança e privacidade (LGPD)
 
 | ID | Requisito | Métrica |
 |---|---|---|
-| RNF-15 | Autenticação obrigatória. | Nenhum dado acessível sem sessão. Sessão expira após 12 h de inatividade. |
-| RNF-16 | Autorização no servidor. | Permissões (RN-40) validadas no backend/regras do banco, não só escondendo botões. |
-| RNF-17 | Isolamento entre estabelecimentos. | Nenhuma consulta retorna dados de outro estabelecimento (teste automatizado obrigatório). |
-| RNF-18 | Dados em trânsito e em repouso protegidos. | HTTPS/TLS 1.2+; banco com criptografia em repouso. |
+| RNF-15 | Autenticação obrigatória. | Nenhum dado acessível sem sessão (PIN ou biometria). Versão local (atual): bloqueio automático após 1 a 15 min sem uso (padrão 5), com aviso 30 s antes. As "12 h" eram do desenho com servidor. |
+| RNF-16 | Autorização no servidor. | Versão local (atual): permissões reaplicadas nos casos de uso (`application`), não só escondendo botões. Parte de servidor: **Planejado, depende do ADR-002** (`.documents/AGENDAS/adr/ADR-002`; o app hoje é local, sem servidor e sem sincronização). Permissões (RN-40) validadas no backend/regras do banco, não só escondendo botões. |
+| RNF-17 | Isolamento entre estabelecimentos. | **Planejado, depende do ADR-002** (`.documents/AGENDAS/adr/ADR-002`; o app hoje é local, sem servidor e sem sincronização). Localmente, cada aparelho guarda um estabelecimento. Nenhuma consulta retorna dados de outro estabelecimento (teste automatizado obrigatório). |
+| RNF-18 | Dados em trânsito e em repouso protegidos. | Versão local (atual): HTTPS do GitHub Pages e dados cifrados no IndexedDB (AES-256-GCM, ver `SEGURANCA.md`). Parte de servidor: **Planejado, depende do ADR-002** (`.documents/AGENDAS/adr/ADR-002`; o app hoje é local, sem servidor e sem sincronização). HTTPS/TLS 1.2+; banco com criptografia em repouso. |
 | RNF-19 | Dados sensíveis de saúde. | Anamnese e fotos com acesso restrito por permissão própria e registro de quem acessou. |
 | RNF-20 | Direitos do titular (LGPD). | Exportar e anonimizar os dados de um cliente a pedido, mantendo os valores financeiros. |
 | RNF-21 | Trilha de auditoria. | Fechamento, anulação, estorno, mudança de preço e de permissão registram quem, quando e o valor antes/depois. |
@@ -50,7 +51,7 @@
 |---|---|---|
 | RNF-23 | Precisão monetária. | Valores guardados em centavos (inteiros). Nunca usar ponto flutuante para dinheiro. |
 | RNF-24 | Operações atômicas. | Fechamento + pagamento + caixa + comissões gravados juntos ou nenhum (transação). |
-| RNF-25 | Backup. | Backup diário com retenção de 30 dias; restauração testada a cada trimestre. |
+| RNF-25 | Backup. | Versão local (atual): backup manual, cifrado com senha própria, feito pelo usuário. Backup automático com retenção: **Planejado, depende do ADR-002** (`.documents/AGENDAS/adr/ADR-002`; o app hoje é local, sem servidor e sem sincronização). Backup diário com retenção de 30 dias; restauração testada a cada trimestre. |
 
 ## Manutenibilidade e portabilidade
 
