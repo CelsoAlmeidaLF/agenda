@@ -9,6 +9,11 @@
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 export const PBKDF2_ITER = 600000;
+// Backup com senha própria: custo maior que o do PIN (a senha é longa e o arquivo sai do aparelho).
+export const BACKUP_ITER = 1000000;
+// Faixa aceita ao importar: impede um arquivo forjado de travar o aparelho com um custo absurdo (S-12).
+export const ITER_MIN = 100000;
+export const ITER_MAX = 5000000;
 
 export const rand = (n) => crypto.getRandomValues(new Uint8Array(n));
 
@@ -59,6 +64,28 @@ export async function seal(key, id, type, obj) {
 export async function open(key, rec) {
   const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: rec.iv, additionalData: enc.encode(rec.id) }, key, rec.ct);
   return JSON.parse(dec.decode(pt));
+}
+
+// ---------- Backup protegido por senha (formato v2) ----------
+// Senha -> NFKC (mesmos bytes em qualquer teclado/aparelho) -> PBKDF2-SHA256 -> AES-256-GCM.
+// Os parâmetros do KDF entram como dado autenticado (AAD): alterar iter ou sal no arquivo quebra a abertura.
+const aadBackup = (iter, salt) => enc.encode(`studio-agenda-backup|2|PBKDF2-SHA256|${iter}|${toB64(salt)}`);
+
+async function deriveBackupKey(senha, salt, iterations, usages) {
+  const base = await crypto.subtle.importKey('raw', enc.encode(String(senha).normalize('NFKC')), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, usages);
+}
+
+export async function sealBackup(senha, bytes) {
+  const salt = rand(16), iv = rand(12), iter = BACKUP_ITER;
+  const key = await deriveBackupKey(senha, salt, iter, ['encrypt']);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: aadBackup(iter, salt) }, key, bytes));
+  return { iter, salt, iv, ct };
+}
+
+export async function openBackup(senha, { iter, salt, iv, ct }) {
+  const key = await deriveBackupKey(senha, salt, iter, ['decrypt']);
+  return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv, additionalData: aadBackup(iter, salt) }, key, ct));
 }
 
 // Base64 para exportar backup (em blocos para não estourar a pilha).

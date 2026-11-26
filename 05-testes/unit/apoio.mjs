@@ -66,3 +66,15 @@ export async function prontoComoAdmin(opcoes) {
 
 // Troca de usuário: bloqueia e entra com outro PIN.
 export async function entrarComo(m, profId, pin) { m.app.bloquear(); return m.app.entrar(profId, pin); }
+
+// Gera um backup no formato ANTIGO (v1, chaves por PIN em claro), como as versões até 1.6.2 exportavam.
+// Serve para provar que a importação continua aceitando arquivos antigos.
+export async function backupFormatoAntigo(m) {
+  const { toB64 } = await import('../../04-pwa/js/adapters/out/webcrypto.js');
+  const [recs, keys, meta] = [[...m.db.stores.recs.values()], [...m.db.stores.keys.values()], [...m.db.stores.meta.values()]];
+  return JSON.stringify({
+    formato: 'studio-agenda-backup', v: 1, geradoEm: new Date().toISOString(), meta,
+    keys: keys.map(({ bio, ...k }) => ({ ...k, salt: toB64(k.salt), iv: toB64(k.iv), wrapped: toB64(k.wrapped) })),
+    recs: recs.map((r) => ({ id: r.id, type: r.type, iv: toB64(r.iv), ct: toB64(r.ct) })),
+  });
+}

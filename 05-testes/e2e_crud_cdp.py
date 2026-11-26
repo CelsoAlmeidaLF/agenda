@@ -4,7 +4,8 @@ Cobre: 1) Serviços  2) Profissionais  3) Clientes  4) Agendamentos (criar, rema
 conflitos, vínculos com serviço/profissional/cliente, persistência após recarregar).
 
 Uso:   python3 05-testes/e2e_crud_cdp.py
-Env:   CHROME=/caminho  SA_PORTA_APP=8790  SA_PORTA_CDP=9633  (nunca use 9333/9533/8765: são de outras sessões)
+Env:   CHROME=/caminho  SA_SAIDA=/pasta (capturas; padrão 05-testes/saida, ignorada pelo git)
+       SA_PORTA_APP / SA_PORTA_CDP só se quiser fixar; por padrão as portas livres são escolhidas na hora
 Requer: Brave/Chromium/Chrome e o pacote python "websockets".
 
 Diferente do e2e_cdp.py, aqui NENHUMA verificação interrompe o teste: cada uma vira PASS/FAIL e o resumo sai no fim.
@@ -12,19 +13,17 @@ Tipos: BUG = o código não cumpre o esperado; REGRA = a regra de negócio é om
 Um check REGRA que "falha" só documenta o comportamento atual e NÃO faz o processo sair com erro.
 Código de saída 1 se houver FAIL do tipo BUG.
 """
-import asyncio, datetime, json, os, shutil, signal, subprocess, sys, tempfile, time, traceback, urllib.request
+import asyncio, base64, datetime, json, os, shutil, sys, time, traceback
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import websockets  # noqa: E402
-from e2e_cdp import Pagina  # noqa: E402  (o main() de lá só roda como script)
+import e2e_cdp  # noqa: E402  (o main() de lá só roda como script)
+from e2e_cdp import Pagina, abrir_aba, conectar as _conectar, subir_ambiente, SAIDA  # noqa: E402
 
 AQUI = Path(__file__).resolve().parent
 APP = AQUI.parent / '04-pwa'
-OUT = AQUI / 'capturas' / 'crud'
-PORTA_APP = int(os.environ.get('SA_PORTA_APP', 8790))
-PORTA_CDP = int(os.environ.get('SA_PORTA_CDP', 9633))
-assert PORTA_CDP not in (9333, 9533) and PORTA_APP != 8765, 'portas reservadas a outras sessões'
+OUT = SAIDA / 'crud'  # nunca em 05-testes/capturas (versionada)
 CHROME = os.environ.get('CHROME') or shutil.which('brave-browser') or shutil.which('chromium') or shutil.which('google-chrome')
 PIN = '482916'
 nb = lambda s: (s or '').replace(' ', ' ')
@@ -38,24 +37,13 @@ def chk(cid, titulo, ok, obtido='', tipo='BUG'):
 
 
 # ---------------------------------------------------------------- infraestrutura
-def abrir_aba(url):
-    req = urllib.request.Request(f'http://127.0.0.1:{PORTA_CDP}/json/new?{url}', method='PUT')
-    return json.loads(urllib.request.urlopen(req).read())
-
-
 async def conectar(info, largura=1366, altura=900):
-    ws = await websockets.connect(info['webSocketDebuggerUrl'], max_size=50_000_000)
-    p = Pagina(ws)
-    asyncio.create_task(p.ler())
-    for d in ('Page.enable', 'Runtime.enable', 'Log.enable'):
-        await p.cmd(d)
-    await p.cmd('Emulation.setDeviceMetricsOverride', width=largura, height=altura, deviceScaleFactor=1, mobile=False)
-    return p
+    return await _conectar(info, largura, altura, mobile=False)
 
 
-async def ir(p, destino, espera=0.5):
-    await p.js(f"location.hash = {json.dumps(destino)}")
-    await asyncio.sleep(espera)
+async def ir(p, destino, espera=None):
+    # espera por estado (rota aplicada e dois quadros renderizados); `espera` ficou só por compatibilidade
+    await p.ir(destino if destino.startswith('#') else '#' + destino)
 
 
 async def toast_limpar(p):
@@ -672,7 +660,6 @@ async def mudar_status(p, trecho_card, novo):
 
 
 async def foto(p, nome):
-    import base64
     r = await p.cmd('Page.captureScreenshot', format='png')
     (OUT / nome).write_bytes(base64.b64decode(r['data']))
 
@@ -1003,7 +990,7 @@ MAO_OPT = 'Mão · R$ 40,00'
 # ---------------------------------------------------------------- principal
 async def principal():
     OUT.mkdir(parents=True, exist_ok=True)
-    base = f'http://localhost:{PORTA_APP}/'
+    base = f'http://localhost:{e2e_cdp.PORTA_APP}/'
     D = datas()
     print('datas de teste:', D, flush=True)
     p = await conectar(abrir_aba('about:blank'))
@@ -1019,7 +1006,6 @@ async def principal():
             chk(f'ERRO-{nome}', f'o teste da seção {nome} foi interrompido (falha do teste ou da tela)', False, f'{type(e).__name__}: {str(e)[:300]}\n{tb[-400:]}')
             try:
                 r = await p.cmd('Page.captureScreenshot', format='png')
-                import base64
                 (OUT / f'erro-{nome}.png').write_bytes(base64.b64decode(r['data']))
                 await fechar_sheet(p)
                 await recarregar(p)
@@ -1044,24 +1030,14 @@ def resumo():
 
 def main():
     assert CHROME, 'Chrome/Brave não encontrado (defina CHROME=/caminho)'
-    srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(PORTA_APP), '--bind', '127.0.0.1'], cwd=APP, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    perfil = tempfile.mkdtemp(prefix='sa-crud-')
-    chrome = subprocess.Popen([CHROME, '--headless=new', f'--remote-debugging-port={PORTA_CDP}', f'--user-data-dir={perfil}', '--no-first-run', '--no-default-browser-check', '--disable-gpu', 'about:blank'],
-                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    parar = subir_ambiente('sa-crud-', CHROME)
+    print(f'portas: app={e2e_cdp.PORTA_APP} cdp={e2e_cdp.PORTA_CDP}; capturas em {OUT}', flush=True)
     codigo = 1
     try:
-        for _ in range(150):
-            try:
-                urllib.request.urlopen(f'http://127.0.0.1:{PORTA_CDP}/json/version'); urllib.request.urlopen(f'http://127.0.0.1:{PORTA_APP}/'); break
-            except Exception:
-                time.sleep(0.1)
         asyncio.run(principal())
         codigo = resumo()
     finally:
-        try: os.killpg(chrome.pid, signal.SIGTERM)
-        except ProcessLookupError: pass
-        srv.terminate(); srv.wait(5)
-        shutil.rmtree(perfil, ignore_errors=True)
+        parar()
     sys.exit(codigo)
 
 

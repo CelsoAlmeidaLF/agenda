@@ -63,8 +63,11 @@ test('desativar apaga a biometria e pede ao navegador para esquecer a passkey', 
 test('backup não leva a biometria e a troca da chave dos dados a remove', async () => {
   const m = await prontoComoAdmin();
   await m.app.ativarBiometria(PIN_ADMIN);
-  const backup = JSON.parse(await m.app.exportarBackup());
-  assert.ok(backup.keys.every((k) => !('bio' in k)));
+  const SENHA = 'frase longa do backup 2026';
+  const backup = JSON.parse(await m.app.exportarBackup(SENHA, SENHA));
+  assert.equal(backup.v, 2);
+  assert.ok(!('keys' in backup), 'chaves e metadados ficam dentro do envelope cifrado');
+  assert.ok(!JSON.stringify(backup).includes('bio'));
   const cred = (await m.cofre.bioInfo(m.adminId)).credentialId;
   await m.app.trocarChaveDosDados(PIN_ADMIN);
   assert.equal(await m.app.minhaBiometria(), false);

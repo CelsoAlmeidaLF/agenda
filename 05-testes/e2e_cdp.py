@@ -4,24 +4,95 @@ Uso:  python3 05-testes/e2e_cdp.py            (sobe o servidor e o Chrome sozinh
 Requer: google-chrome (ou CHROME=/caminho) e o pacote python "websockets".
 A CSP do app fica ATIVA: nada de bypass. Cada verificação usa assert; qualquer falha encerra com código 1.
 """
-import asyncio, base64, json, os, shutil, signal, subprocess, sys, tempfile, time, urllib.request
+import asyncio, base64, json, os, shutil, signal, socket, subprocess, sys, tempfile, time, urllib.request
 from pathlib import Path
 
 import websockets
+from websockets.exceptions import ConnectionClosed
 
 AQUI = Path(__file__).resolve().parent
-APP = AQUI.parent / '04-pwa'
-OUT = AQUI / 'capturas' / 'v1.6.0'
-PORTA_APP, PORTA_CDP = 8123, 9333
+APP = Path(os.environ.get('SA_APP') or AQUI.parent / '04-pwa')  # SA_APP: servir outra cópia do app (ex.: snapshot congelado)
+# Capturas vão para uma pasta ignorada pelo git; 05-testes/capturas fica só com o que está versionado.
+SAIDA = Path(os.environ.get('SA_SAIDA') or AQUI / 'saida')
+OUT = SAIDA / 'basico'
+RESERVADAS = {9333, 9533, 8765}  # portas de outras sessões (regra do projeto)
+PORTA_APP = PORTA_CDP = 0  # escolhidas em tempo de execução por subir_ambiente()
 CHROME = os.environ.get('CHROME') or shutil.which('google-chrome') or shutil.which('chromium')
 PIN = '482916'
 
 
+def porta_livre():
+    """Pede ao sistema uma porta livre (bind em 0) e evita as reservadas. Nunca fixa número."""
+    while True:
+        with socket.socket() as sk:
+            sk.bind(('127.0.0.1', 0))
+            porta = sk.getsockname()[1]
+        if porta not in RESERVADAS:
+            return porta
+
+
+def esperar_http(url, timeout=20):
+    """Espera por estado (servidor respondendo), não por tempo fixo. Falha com mensagem clara."""
+    fim, ultimo = time.time() + timeout, None
+    while time.time() < fim:
+        try:
+            urllib.request.urlopen(url, timeout=2).read(1)
+            return
+        except Exception as e:  # noqa: BLE001
+            ultimo = e
+            time.sleep(0.1)
+    raise AssertionError(f'ambiente não subiu: {url} ({ultimo})')
+
+
+def subir_ambiente(prefixo, chrome_bin):
+    """Sobe servidor estático e Chrome headless em portas livres. Devolve (parar, porta_app, porta_cdp)."""
+    global PORTA_APP, PORTA_CDP
+    PORTA_APP = int(os.environ.get('SA_PORTA_APP') or 0) or porta_livre()
+    PORTA_CDP = int(os.environ.get('SA_PORTA_CDP') or 0) or porta_livre()
+    assert PORTA_CDP not in RESERVADAS and PORTA_APP not in RESERVADAS, 'portas reservadas a outras sessões'
+    srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(PORTA_APP), '--bind', '127.0.0.1'], cwd=APP, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    perfil = tempfile.mkdtemp(prefix=prefixo)
+    chrome = subprocess.Popen([chrome_bin, '--headless=new', f'--remote-debugging-port={PORTA_CDP}', f'--user-data-dir={perfil}', '--no-first-run', '--no-default-browser-check', '--disable-gpu', 'about:blank'],
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+    def parar():
+        # O google-chrome é um script que abre outros processos: encerra o grupo inteiro.
+        try: os.killpg(chrome.pid, signal.SIGTERM)
+        except ProcessLookupError: pass
+        srv.terminate()
+        try: srv.wait(5)
+        except subprocess.TimeoutExpired: srv.kill()
+        shutil.rmtree(perfil, ignore_errors=True)
+    try:
+        esperar_http(f'http://127.0.0.1:{PORTA_CDP}/json/version', 30)
+        esperar_http(f'http://127.0.0.1:{PORTA_APP}/', 15)
+    except BaseException:
+        parar()
+        raise
+    return parar
+
+
 class Pagina:
-    def __init__(self, ws):
-        self.ws, self.n, self.pend, self.eventos, self.erros = ws, 0, {}, [], []
+    """Sessão CDP de uma aba. Se o WebSocket cair (ConnectionClosedError do Chrome), reconecta à mesma aba e repete o comando."""
+    TENTATIVAS = 3
+
+    def __init__(self, ws, alvo=None, viewport=None):
+        self.ws, self.alvo, self.viewport = ws, alvo, viewport
+        self.n, self.pend, self.eventos, self.erros, self.reconexoes = 0, {}, [], [], 0
+        self.leitor = asyncio.create_task(self.ler())
 
     async def ler(self):
+        try:
+            await self._ler()
+        except ConnectionClosed:
+            pass
+        finally:
+            for fut in self.pend.values():  # quem esperava resposta descobre na hora, sem esperar o timeout
+                if not fut.done():
+                    fut.set_exception(ConnectionError('WebSocket do Chrome fechou'))
+            self.pend.clear()
+
+    async def _ler(self):
         async for raw in self.ws:
             m = json.loads(raw)
             if 'id' in m and m['id'] in self.pend:
@@ -33,7 +104,13 @@ class Pagina:
             elif m.get('method') == 'Log.entryAdded' and m['params']['entry']['level'] == 'error':
                 self.erros.append(m['params']['entry']['text'])
 
-    async def cmd(self, method, **params):
+    async def _habilitar(self):
+        for d in ('Page.enable', 'Runtime.enable', 'Log.enable'):
+            await self._enviar(d, {})
+        if self.viewport:
+            await self._enviar('Emulation.setDeviceMetricsOverride', self.viewport)
+
+    async def _enviar(self, method, params):
         self.n += 1
         fut = asyncio.get_running_loop().create_future()
         self.pend[self.n] = fut
@@ -42,6 +119,38 @@ class Pagina:
         if 'error' in r:
             raise RuntimeError(f'{method}: {r["error"]}')
         return r.get('result', {})
+
+    async def reconectar(self):
+        assert self.alvo, 'sem id da aba para reconectar'
+        self.reconexoes += 1
+        print(f'  [infra] WebSocket caiu; reconectando à aba {self.alvo[:8]} (#{self.reconexoes})', flush=True)
+        for t in range(10):
+            try:
+                abas = json.loads(urllib.request.urlopen(f'http://127.0.0.1:{PORTA_CDP}/json/list', timeout=5).read())
+                info = next((a for a in abas if a['id'] == self.alvo), None)
+                assert info, 'a aba não existe mais (Chrome reiniciou ou a aba travou)'
+                self.ws = await websockets.connect(info['webSocketDebuggerUrl'], max_size=50_000_000)
+                self.leitor = asyncio.create_task(self.ler())
+                await self._habilitar()
+                return
+            except AssertionError:
+                raise
+            except Exception:  # noqa: BLE001
+                await asyncio.sleep(0.3 * (t + 1))
+        raise ConnectionError('não consegui reconectar ao Chrome')
+
+    async def cmd(self, method, **params):
+        if method == 'Emulation.setDeviceMetricsOverride':
+            self.viewport = params  # reconexão restaura o tamanho de tela atual
+        for tentativa in range(self.TENTATIVAS):
+            try:
+                if self.ws.close_code is not None:
+                    await self.reconectar()
+                return await self._enviar(method, params)
+            except (ConnectionClosed, ConnectionError):
+                if tentativa == self.TENTATIVAS - 1:
+                    raise
+                await self.reconectar()
 
     async def js(self, expr):
         r = await self.cmd('Runtime.evaluate', expression=expr, awaitPromise=True, returnByValue=True)
@@ -60,6 +169,12 @@ class Pagina:
             await asyncio.sleep(0.15)
         tela = await self.js("document.body.innerText.slice(0, 400)")
         raise AssertionError(f'tempo esgotado esperando: {expr}\n  tela: {tela!r}\n  erros: {self.erros}')
+
+    async def ir(self, rota):
+        """Navega por hash e espera o estado: rota aplicada e dois quadros renderizados (em vez de sleep fixo)."""
+        await self.js(f"location.hash = {json.dumps(rota)}")
+        await self.esperar(f"location.hash === {json.dumps(rota)}")
+        await self.js("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
 
     async def clicar(self, seletor, texto=None):
         alvo = f"[...document.querySelectorAll({json.dumps(seletor)})].find(e => {json.dumps(texto)} === null || e.textContent.includes({json.dumps(texto)}))"
@@ -85,6 +200,7 @@ class Pagina:
 
     async def foto(self, nome):
         r = await self.cmd('Page.captureScreenshot', format='png')
+        OUT.mkdir(parents=True, exist_ok=True)
         (OUT / nome).write_bytes(base64.b64decode(r['data']))
 
 
@@ -93,21 +209,37 @@ def abrir_aba(url):
     return json.loads(urllib.request.urlopen(req).read())
 
 
-async def conectar(info, largura=390, altura=844):
+async def conectar(info, largura=390, altura=844, mobile=None):
     ws = await websockets.connect(info['webSocketDebuggerUrl'], max_size=50_000_000)
-    p = Pagina(ws)
-    asyncio.create_task(p.ler())
-    for d in ('Page.enable', 'Runtime.enable', 'Log.enable'):
-        await p.cmd(d)
-    await p.cmd('Emulation.setDeviceMetricsOverride', width=largura, height=altura, deviceScaleFactor=1, mobile=largura < 600)
+    mobile = largura < 600 if mobile is None else mobile
+    p = Pagina(ws, info['id'], dict(width=largura, height=altura, deviceScaleFactor=1, mobile=mobile))
+    await p._habilitar()
     return p
 
 
 async def confirmar_passado(p):
     # R5 (v1.6.1): horário que já passou pede confirmação; o teste agenda às 10:00/13:00 de hoje, que podem já ter passado.
-    await asyncio.sleep(0.6)
+    await p.esperar("location.hash.startsWith('#/comanda') || [...document.querySelectorAll('.sheet-root .btn.pri')].find(b => b.textContent.includes('Registrar mesmo assim'))")
     if await p.js("!![...document.querySelectorAll('.sheet-root .btn.pri')].find(b => b.textContent.includes('Registrar mesmo assim'))"):
         await p.clicar('.sheet-root .btn.pri', 'Registrar mesmo assim')
+
+
+ROTAS_CELULAR = ['#/agenda', '#/comandas', '#/clientes', '#/gestao', '#/seguranca', '#/caixa', '#/relatorios', '#/produtos', '#/servicos', '#/profissionais', '#/preferencias']
+
+
+async def sem_rolagem_horizontal(p, largura, foto=False):
+    """Sem rolagem horizontal em cada rota. Reporta o primeiro elemento que passa da borda direita para facilitar o bug."""
+    estouros = []
+    for rota in ROTAS_CELULAR:
+        await p.ir(rota)
+        info = await p.js("""(() => { const w = innerWidth, de = document.documentElement;
+          const fora = [...document.body.querySelectorAll('*')].filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.right > w + 1 && !e.closest('.sheet-root'); });
+          return { sw: de.scrollWidth, w, fora: fora.slice(0, 3).map(e => e.tagName.toLowerCase() + '.' + String(e.className).split(' ')[0]) }; })()""")
+        if info['sw'] > info['w']:
+            estouros.append((rota, info))
+        if foto:
+            await p.foto(f'overflow-{largura}-{rota.strip("#/")}.png')
+    assert not estouros, f'rolagem horizontal em {largura}px: {estouros}'
 
 
 async def principal():
@@ -247,8 +379,7 @@ async def principal():
     rotas = [cli_hash, cli_hash + '&t=conta', cli_hash + '&t=agend', cli_hash + '&t=fech', '#/equipe', '#/profissional', '#/profissional?t=pend',
              '#/estabelecimento', '#/horario', '#/preferencias', '#/servicos', '#/profissionais', '#/meupin', '#/auditoria', '#/financeiro', '#/comandas', '#/produtos']
     for rota in rotas:
-        await p.js(f"location.hash = {json.dumps(rota)}")
-        await asyncio.sleep(0.4)
+        await p.ir(rota)
         bloqueio = await p.js("[...document.querySelectorAll('.empty b')].map(e => e.textContent).join(' | ')")
         assert 'Sem acesso' not in bloqueio and 'Algo deu errado' not in bloqueio, (rota, bloqueio)
     await p.js("location.hash = '#/profissionais'"); await p.esperar("document.querySelector('.prow')")
@@ -260,8 +391,7 @@ async def principal():
 
     # Nenhum caractere usado como ícone na interface
     for rota in ['#/agenda', '#/comanda', '#/clientes', '#/gestao', '#/produtos']:
-        await p.js(f"location.hash = '{rota}'")
-        await asyncio.sleep(0.4)
+        await p.ir(rota)
     glifos = await p.js("(() => { const t = document.body.innerText; return ['♥','☎','▾','‹','✏','🗑'].filter(g => t.includes(g)); })()")
     assert glifos == [], glifos
 
@@ -293,22 +423,24 @@ async def principal():
     print('biometria: entrou sem PIN')
 
     # Sem rolagem horizontal no celular
-    for rota in ['#/agenda', '#/comandas', '#/clientes', '#/gestao', '#/seguranca', '#/caixa', '#/relatorios', '#/produtos']:
-        await p.js(f"location.hash = '{rota}'")
-        await asyncio.sleep(0.35)
-        larg = await p.js("[document.documentElement.scrollWidth, innerWidth]")
-        assert larg[0] <= larg[1], (rota, larg)
+    await sem_rolagem_horizontal(p, 390)
 
     # Layout por tamanho de tela: tablet em pé com menu fixo; notebook com lista ao lado da ficha e duas colunas
     await p.cmd('Emulation.setDeviceMetricsOverride', width=768, height=1024, deviceScaleFactor=1, mobile=True)
-    await p.js("location.hash = '#/agenda'"); await asyncio.sleep(.4)
+    await p.ir('#/agenda')
     assert await p.js("getComputedStyle(document.querySelector('.side')).display !== 'none'"), 'tablet em pé deveria ter menu fixo'
     await p.cmd('Emulation.setDeviceMetricsOverride', width=1366, height=768, deviceScaleFactor=1, mobile=False)
     await p.js("location.hash = '#/clientes'"); await p.esperar("document.querySelector('.split .mestre .clirow')")
     await p.clicar('.split .clirow', 'Renata'); await p.esperar("document.querySelector('.split .detalhe .tabs') && document.querySelector('.clirow.on')")
-    await p.js("location.hash = '#/relatorios'"); await asyncio.sleep(.4)
+    await p.ir('#/relatorios'); await p.esperar("document.querySelector('.duo')")
     cols = await p.js("getComputedStyle(document.querySelector('.duo')).gridTemplateColumns.split(' ').length")
     assert cols == 2, cols
+    await p.cmd('Emulation.setDeviceMetricsOverride', width=390, height=844, deviceScaleFactor=1, mobile=True)
+
+    # Celulares pequenos (G-02): 360 px (limite inclusivo da media query "max-width: 360px") e 320 px (iPhone SE antigo)
+    for largura in (360, 320):
+        await p.cmd('Emulation.setDeviceMetricsOverride', width=largura, height=740, deviceScaleFactor=1, mobile=True)
+        await sem_rolagem_horizontal(p, largura, foto=True)
     await p.cmd('Emulation.setDeviceMetricsOverride', width=390, height=844, deviceScaleFactor=1, mobile=True)
 
     # Segunda aba: fica travada (instância única)
@@ -323,24 +455,14 @@ async def principal():
 
 def main():
     assert CHROME, 'Chrome não encontrado (defina CHROME=/caminho)'
-    srv = subprocess.Popen([sys.executable, '-m', 'http.server', str(PORTA_APP), '--bind', '127.0.0.1'], cwd=APP, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    perfil = tempfile.mkdtemp(prefix='sa-e2e-')
-    chrome = subprocess.Popen([CHROME, '--headless=new', f'--remote-debugging-port={PORTA_CDP}', f'--user-data-dir={perfil}', '--no-first-run', '--no-default-browser-check', '--disable-gpu', 'about:blank'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    parar = subir_ambiente('sa-e2e-', CHROME)
+    print(f'portas: app={PORTA_APP} cdp={PORTA_CDP}; capturas em {OUT}', flush=True)
     try:
-        for _ in range(100):
-            try:
-                urllib.request.urlopen(f'http://127.0.0.1:{PORTA_CDP}/json/version'); urllib.request.urlopen(f'http://127.0.0.1:{PORTA_APP}/'); break
-            except Exception:
-                time.sleep(0.1)
         asyncio.run(principal())
     except AssertionError as e:
         print('FALHOU:', e); sys.exit(1)
     finally:
-        # O google-chrome é um script que abre outros processos: encerra o grupo inteiro.
-        try: os.killpg(chrome.pid, signal.SIGTERM)
-        except ProcessLookupError: pass
-        srv.terminate(); srv.wait(5)
-        shutil.rmtree(perfil, ignore_errors=True)
+        parar()
 
 
 if __name__ == '__main__':

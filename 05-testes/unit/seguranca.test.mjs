@@ -1,7 +1,7 @@
 // Testes unitários das regras de segurança (revisão de 22/10/2026). Rodar: node --test 05-testes/unit/
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { prontoComoAdmin, entrarComo, montar, PIN_ADMIN } from './apoio.mjs';
+import { prontoComoAdmin, entrarComo, montar, PIN_ADMIN, backupFormatoAntigo } from './apoio.mjs';
 import { PERM_RECEPCAO, excede, PERM_PROFISSIONAL, PERM_ADMIN } from '../../04-pwa/js/domain/permissoes.js';
 import { parseMoney } from '../../04-pwa/js/shared/money.js';
 import { pinProblem } from '../../04-pwa/js/domain/pin.js';
@@ -154,16 +154,16 @@ test('cofre: uma tentativa de PIN por vez e bloqueio após 5 erros, também na t
   await assert.rejects(m.app.trocarMeuPin(PIN_ADMIN, '975310'), /bloqueado/);
 });
 
-test('backup: só restaura com um PIN do backup, recusa arquivo adulterado e não apaga nada se falhar', async () => {
+test('backup (formato antigo): só restaura com um PIN do backup, recusa arquivo adulterado e não apaga nada se falhar', async () => {
   const m = await equipeComPins();
-  const texto = await m.app.exportarBackup();
+  const texto = await backupFormatoAntigo(m);
   await m.app.salvarServico({ nome: 'Serviço novo', categoria: 'X', duracao: 30, preco: 1000 });
-  await assert.rejects(m.app.restaurarBackup(texto, '975310'), /não abre o backup/);
+  await assert.rejects(m.app.restaurarBackup(texto, '975310', PIN_ADMIN), /não abre o backup/);
   assert.ok(m.app.servicos().some((s) => s.nome === 'Serviço novo'), 'os dados atuais continuam');
   const adulterado = JSON.parse(texto);
   adulterado.recs[0].ct = Buffer.from('adulterado').toString('base64');
-  await assert.rejects(m.app.restaurarBackup(JSON.stringify(adulterado), PIN_ADMIN), /adulterado/);
-  await m.app.restaurarBackup(texto, PIN_CAMILA);
+  await assert.rejects(m.app.restaurarBackup(JSON.stringify(adulterado), PIN_ADMIN, PIN_ADMIN), /adulterado/);
+  await m.app.restaurarBackup(texto, PIN_CAMILA, PIN_ADMIN);
   await m.app.entrar(m.adminId, PIN_ADMIN);
   assert.ok(!m.app.servicos().some((s) => s.nome === 'Serviço novo'), 'voltou ao estado do backup');
 });

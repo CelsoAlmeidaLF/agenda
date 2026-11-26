@@ -4,7 +4,7 @@
 // É uma fábrica: a instância (com a DEK em memória) só existe dentro da raiz de composição (main.js) e
 // da aplicação montada por ela. Nenhum módulo exporta essa instância, então importar este arquivo pelo
 // console não dá acesso à sessão aberta.
-import { deriveKEK, deriveBioKEK, newDEK, wrapDEK, unwrapDEK, seal, open, rand, PBKDF2_ITER, toB64, fromB64 } from './webcrypto.js';
+import { deriveKEK, deriveBioKEK, newDEK, wrapDEK, unwrapDEK, seal, open, rand, sealBackup, openBackup, PBKDF2_ITER, ITER_MIN, ITER_MAX, toB64, fromB64 } from './webcrypto.js';
 
 const MAX_FREE = 5;            // tentativas antes do bloqueio temporário
 const BASE_LOCK_MS = 30000;    // 30 s, dobra a cada erro seguinte
@@ -37,7 +37,7 @@ export function createCofreCifrado({ db }) {
     const salt = rand(16);
     const kek = await deriveKEK(pin, salt, PBKDF2_ITER);
     const { iv, wrapped } = await wrapDEK(dek, kek);
-    return { id: prof.id, nome: prof.nome, sigla: prof.sigla, cor: prof.cor, salt, iv, wrapped, iter: PBKDF2_ITER, fails: 0, until: 0, pinEm: new Date().toISOString() };
+    return { id: prof.id, nome: prof.nome, sigla: prof.sigla, cor: prof.cor, salt, iv, wrapped, iter: PBKDF2_ITER, fails: 0, until: 0 };
   }
 
   // Abre a DEK com o PIN, contando erros e aplicando o bloqueio progressivo.
@@ -96,7 +96,7 @@ export function createCofreCifrado({ db }) {
     const sealed = [];
     for (const r of initialRecords) sealed.push(await seal(dek, `${r.type}:${r.obj.id}`, r.type, r.obj));
     await db.atomic([
-      { store: 'meta', val: { k: 'vault', v: 1, estNome, criadoEm: new Date().toISOString() } },
+      { store: 'meta', val: { k: 'vault', v: 1, estNome } },
       { store: 'keys', val: keyEntry },
       ...sealed.map((s) => ({ store: 'recs', val: s })),
     ]);
@@ -217,46 +217,106 @@ export function createCofreCifrado({ db }) {
     return removidos;
   }
 
-  // ---------- Backup (continua cifrado: só abre com o PIN de quem estava no aparelho) ----------
-  async function exportBackup() {
-    exigeSessao();
+  // ---------- Backup ----------
+  // Formato v2 (atual): o pacote inteiro (metadados, chaves por PIN, registros e a DEK) vai dentro de um envelope
+  // AES-256-GCM aberto por uma SENHA PRÓPRIA DO BACKUP (PBKDF2-SHA256, 1.000.000 de iterações, sal aleatório).
+  // Fora do envelope ficam só o formato, a versão, a data e os parâmetros do KDF; nome do estabelecimento,
+  // nomes da equipe e tipos de registro ficam cifrados. O PIN de 6 números não protege mais o arquivo.
+  // Formato v1 (antigo): chaves por PIN em claro no arquivo. Só é aceito na importação (com o PIN).
+  const enc = new TextEncoder(), dec = new TextDecoder();
+
+  async function pacoteAtual() {
     const [recs, keys, meta] = await Promise.all([db.getAll('recs'), db.getAll('keys'), db.getAll('meta')]);
-    return JSON.stringify({
-      formato: 'studio-agenda-backup', v: 1, geradoEm: new Date().toISOString(),
+    return {
       meta,
       // A biometria fica fora do backup: a passkey é deste aparelho e não serve em outro.
       keys: keys.map(({ bio, ...k }) => ({ ...k, salt: toB64(k.salt), iv: toB64(k.iv), wrapped: toB64(k.wrapped) })),
       recs: recs.map((r) => ({ id: r.id, type: r.type, iv: toB64(r.iv), ct: toB64(r.ct) })),
+    };
+  }
+
+  async function exportBackup(senha) {
+    exigeSessao();
+    if (typeof senha !== 'string' || !senha) throw new Error('Informe a senha do backup.');
+    const pacote = await pacoteAtual();
+    const raw = new Uint8Array(await crypto.subtle.exportKey('raw', DEK));
+    pacote.dek = toB64(raw);
+    raw.fill(0);
+    const { iter, salt, iv, ct } = await sealBackup(senha, enc.encode(JSON.stringify(pacote)));
+    return JSON.stringify({
+      formato: 'studio-agenda-backup', v: 2, geradoEm: new Date().toISOString(),
+      kdf: { alg: 'PBKDF2-SHA256', iter, salt: toB64(salt) },
+      cifra: { alg: 'AES-256-GCM', iv: toB64(iv) },
+      ct: toB64(ct),
     });
   }
 
-  // Restaura só se o PIN informado abrir o backup e todos os registros passarem na verificação de integridade.
-  // A troca é feita numa única transação: se falhar, os dados atuais continuam como estavam.
-  async function importBackup(text, pin) {
-    let data;
-    try { data = JSON.parse(text); } catch { throw new Error('O arquivo não é um backup válido.'); }
-    if (data?.formato !== 'studio-agenda-backup' || !Array.isArray(data.recs) || !Array.isArray(data.keys) || !data.keys.length) throw new Error('O arquivo não é um backup do Studio Agenda.');
+  // Converte o pacote (v1 ou o interior do v2) em linhas do banco, recusando o que fugir do esquema.
+  function lerPacote(data) {
+    if (!Array.isArray(data?.recs) || !Array.isArray(data.keys) || !data.keys.length) throw new Error('O arquivo não é um backup do Studio Agenda.');
     let keys, recs, meta;
     try {
-      keys = data.keys.map((k) => ({ id: String(k.id), nome: String(k.nome || ''), sigla: String(k.sigla || ''), cor: String(k.cor || ''), salt: fromB64(k.salt), iv: fromB64(k.iv), wrapped: fromB64(k.wrapped), iter: Number(k.iter) || PBKDF2_ITER, fails: 0, until: 0, pinEm: k.pinEm || null }));
+      keys = data.keys.map((k) => ({ id: String(k.id), nome: String(k.nome || ''), sigla: String(k.sigla || ''), cor: String(k.cor || ''), salt: fromB64(k.salt), iv: fromB64(k.iv), wrapped: fromB64(k.wrapped), iter: Number(k.iter) || PBKDF2_ITER, fails: 0, until: 0 }));
       recs = data.recs.map((r) => ({ id: String(r.id), type: typeOf(r.id), iv: fromB64(r.iv), ct: fromB64(r.ct) }));
-      meta = (data.meta || []).filter((m) => m && m.k === 'vault').map((m) => ({ k: 'vault', v: Number(m.v) || 1, estNome: String(m.estNome || ''), criadoEm: m.criadoEm || null }));
+      meta = (data.meta || []).filter((m) => m && m.k === 'vault').map((m) => ({ k: 'vault', v: Number(m.v) || 1, estNome: String(m.estNome || '') }));
     } catch { throw new Error('O arquivo de backup está corrompido.'); }
     if (!meta.length) throw new Error('O arquivo de backup está incompleto.');
-    let dek = null;
+    return { keys, recs, meta };
+  }
+
+  async function dekDoV1(keys, pin) {
     for (const k of keys) {
-      if (!(k.iter >= 100000)) continue;
-      try { dek = await unwrapDEK(k.wrapped, k.iv, await deriveKEK(pin, k.salt, k.iter)); break; } catch { /* outro profissional */ }
+      if (!(k.iter >= ITER_MIN && k.iter <= ITER_MAX)) continue; // custo fora da faixa: ignora (S-12)
+      try { return await unwrapDEK(k.wrapped, k.iv, await deriveKEK(pin, k.salt, k.iter)); } catch { /* outro profissional */ }
     }
-    if (!dek) throw new Error('Esse PIN não abre o backup. Use o PIN de um profissional que existia na data do backup.');
-    const { bad } = await decryptAll(dek, recs);
-    if (bad) throw new Error(`O backup tem ${bad} registro(s) adulterado(s) ou corrompido(s). Nada foi alterado.`);
-    await db.replace(['recs', 'keys', 'meta'], [
-      ...meta.map((m) => ({ store: 'meta', val: m })),
-      ...keys.map((k) => ({ store: 'keys', val: k })),
-      ...recs.map((r) => ({ store: 'recs', val: r })),
-    ]);
-    lock();
+    throw new Error('Esse PIN não abre o backup. Use o PIN de um profissional que existia na data do backup.');
+  }
+
+  // Formato de um arquivo, para a tela pedir o PIN (v1) ou a senha do backup (v2). 0 = não é backup, -1 = versão desconhecida.
+  function formatoBackup(text) {
+    // -1: versão que este app não conhece.
+    try {
+      const d = JSON.parse(text);
+      if (d?.formato !== 'studio-agenda-backup') return 0;
+      return Number(d.v) === 2 ? 2 : Number(d.v) === 1 ? 1 : -1;
+    } catch { return 0; }
+  }
+
+  // Restaura só se o segredo abrir o backup (v2: senha; v1: PIN) e todos os registros passarem na verificação
+  // de integridade. A troca é feita numa única transação: se falhar, os dados atuais continuam como estavam.
+  async function importBackup(text, segredo) {
+    if (tentando) throw new Error('Aguarde a verificação anterior.');
+    tentando = true;
+    try {
+      let data;
+      try { data = JSON.parse(text); } catch { throw new Error('O arquivo não é um backup válido.'); }
+      if (data?.formato !== 'studio-agenda-backup') throw new Error('O arquivo não é um backup do Studio Agenda.');
+      let pacote, dek;
+      if (Number(data.v) === 2) {
+        const iter = Number(data.kdf?.iter);
+        if (data.kdf?.alg !== 'PBKDF2-SHA256' || data.cifra?.alg !== 'AES-256-GCM' || !Number.isInteger(iter) || iter < ITER_MIN || iter > ITER_MAX) throw new Error('O arquivo de backup está corrompido ou usa parâmetros não aceitos.');
+        let env;
+        try { env = { iter, salt: fromB64(data.kdf.salt), iv: fromB64(data.cifra.iv), ct: fromB64(data.ct) }; } catch { throw new Error('O arquivo de backup está corrompido.'); }
+        let bytes;
+        try { bytes = await openBackup(String(segredo ?? ''), env); } catch { throw new Error('A senha não abre este backup (ou o arquivo foi alterado).'); }
+        let interior;
+        try { interior = JSON.parse(dec.decode(bytes)); dek = await crypto.subtle.importKey('raw', fromB64(interior.dek), { name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']); }
+        catch { throw new Error('O arquivo de backup está corrompido.'); }
+        pacote = lerPacote(interior);
+      } else if (Number(data.v) === 1) {
+        pacote = lerPacote(data);
+        dek = await dekDoV1(pacote.keys, String(segredo ?? ''));
+      } else throw new Error('Versão de backup não suportada. Atualize o Studio Agenda.');
+      const { keys, recs, meta } = pacote;
+      const { bad } = await decryptAll(dek, recs);
+      if (bad) throw new Error(`O backup tem ${bad} registro(s) adulterado(s) ou corrompido(s). Nada foi alterado.`);
+      await db.replace(['recs', 'keys', 'meta'], [
+        ...meta.map((m) => ({ store: 'meta', val: m })),
+        ...keys.map((k) => ({ store: 'keys', val: k })),
+        ...recs.map((r) => ({ store: 'recs', val: r })),
+      ]);
+      lock();
+    } finally { tentando = false; }
   }
 
   async function wipe() { await db.wipeAll(); lock(); }
@@ -267,6 +327,6 @@ export function createCofreCifrado({ db }) {
     all, get, commit,
     hasLogin, verifyPin, rotateDEK,
     bioInfo, loginBio, enableBio, disableBio,
-    exportBackup, importBackup, wipe,
+    exportBackup, importBackup, formatoBackup, wipe,
   });
 }

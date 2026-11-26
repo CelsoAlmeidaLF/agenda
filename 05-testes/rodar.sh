@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Roda toda a suíte da agenda genérica: unit (node) + autoteste da infra + e2e básico + e2e CRUD.
+# Uso:  05-testes/rodar.sh [--so-unit | --so-e2e]
+# Env:  CHROME=/caminho  SA_APP=/pasta/04-pwa (servir outra cópia do app)  SA_SAIDA=/pasta (capturas; padrão 05-testes/saida, ignorada pelo git)
+# Portas livres são escolhidas na hora. Código de saída 0 só se tudo passar.
+set -u
+cd "$(dirname "$0")" || exit 2
+modo="${1:-tudo}"
+falhas=()
+etapa() { # etapa "nome" comando...
+  local nome="$1"; shift
+  echo; echo "==== $nome ===="
+  local t0=$SECONDS
+  if "$@"; then echo "---- $nome: OK ($((SECONDS - t0))s)"; else echo "---- $nome: FALHOU"; falhas+=("$nome"); fi
+}
+if [ "$modo" != "--so-e2e" ]; then
+  etapa "unit (node --test)" node --test unit/*.test.mjs
+fi
+if [ "$modo" != "--so-unit" ]; then
+  etapa "infra e2e (portas e reconexão)" python3 infra_selftest.py
+  etapa "e2e básico (PIN, agenda, comanda, biometria, 360/320px)" python3 e2e_cdp.py
+  etapa "e2e CRUD (serviços, profissionais, clientes, agendamentos)" python3 e2e_crud_cdp.py
+fi
+echo
+if [ ${#falhas[@]} -eq 0 ]; then echo "RESULTADO: TUDO OK"; exit 0; fi
+echo "RESULTADO: FALHOU -> ${falhas[*]}"; exit 1

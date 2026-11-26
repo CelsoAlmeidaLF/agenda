@@ -1,0 +1,12 @@
+/* Campo de senha com botão de olho (js/adapters/in/ui/campo-senha.js). Usa só os tokens do app.css. */
+.pw { position: relative; display: flex; align-items: center; }
+.pw .pw-inp { padding-right: 48px; }
+.pw .pw-eye {
+  position: absolute; right: 2px; top: 50%; transform: translateY(-50%);
+  width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center;
+  border: 0; background: transparent; color: var(--muted); border-radius: var(--radius-sm); cursor: pointer;
+}
+.pw .pw-eye:hover { color: var(--fg); }
+.pw .pw-eye:focus-visible { outline: none; box-shadow: var(--ring); }
+.pw .pw-eye svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.aviso-bk { border-left: 3px solid var(--warn); padding: 8px 12px; background: var(--accent-soft); border-radius: var(--radius-sm); }
