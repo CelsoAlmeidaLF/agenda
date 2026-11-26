@@ -2,7 +2,7 @@
 import { h, icon, money, parseMoney, centsToInput, fmtDateTime, norm } from '../base.js';
 import { can } from '../../../../domain/permissoes.js';
 import { UNIDADES_CONSUMO } from '../../../../domain/financeiro.js';
-import { route, go, sheet, closeSheet, toast, run, field, input, select, emptyState, rerender, pill, avatar, telaLarga } from '../kit.js';
+import { route, go, sheet, closeSheet, toast, erroCampo, run, field, input, select, emptyState, rerender, pill, avatar, telaLarga } from '../kit.js';
 
 let S; // aplicação (casos de uso), injetada pela raiz de composição
 
@@ -114,7 +114,8 @@ function consumoSheet(p) {
   sheet('Consumo', h('div', { class: 'stack' }, field('Unidade de consumo', un), field('Preço para uso interno (R$)', pi), field('Preço para profissionais (R$)', pp)),
     h('button', { class: 'btn pri', onclick: () => {
       const a = parseMoney(pi.value || '0'), b = parseMoney(pp.value || '0');
-      if (!(a >= 0 && b >= 0)) return toast('Preço inválido.');
+      if (!(a >= 0)) return erroCampo(pi, 'Preço inválido. Use números, por exemplo 12,50.');
+      if (!(b >= 0)) return erroCampo(pp, 'Preço inválido. Use números, por exemplo 12,50.');
       run(() => S.salvarProduto({ id: p.id, consumo: { unidade: un.value, precoInterno: a, precoProf: b } }), 'Consumo salvo').then(() => { closeSheet(); rerender(); }).catch(() => {});
     } }, 'Salvar'));
 }
@@ -125,7 +126,7 @@ function vendaSheet(p) {
   sheet('Venda', h('div', { class: 'stack' }, h('label', { class: 'chk', for: 'vat' }, at, h('span', null, 'Produto disponível para venda na comanda')), field('Preço de venda (R$)', pr)),
     h('button', { class: 'btn pri', onclick: () => {
       const v = parseMoney(pr.value || '0');
-      if (!(v >= 0)) return toast('Preço inválido.');
+      if (!(v >= 0)) return erroCampo(pr, 'Preço inválido. Use números, por exemplo 12,50.');
       run(() => S.salvarProduto({ id: p.id, venda: { ativo: at.checked, preco: v } }), 'Venda salva').then(() => { closeSheet(); rerender(); }).catch(() => {});
     } }, 'Salvar'));
 }

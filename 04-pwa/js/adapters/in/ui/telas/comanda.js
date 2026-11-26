@@ -5,7 +5,7 @@ import { STATUS, nextStatuses, isActive } from '../../../../domain/agenda.js';
 import { FORMAS, comandaTotals } from '../../../../domain/financeiro.js';
 import { isCelular } from '../../../../domain/validacao.js';
 import { NeedCaixa, HorarioPassado } from '../../../../application/erros.js';
-import { route, go, sheet, closeSheet, toast, run, field, input, select, avatar, pill, emptyState, dangerBtn, rerender } from '../kit.js';
+import { route, go, sheet, closeSheet, toast, erroCampo, run, field, input, select, avatar, pill, emptyState, dangerBtn, rerender } from '../kit.js';
 import { dayTitle, waLink, telLink } from './agenda.js';
 
 let S; // aplicação (casos de uso), injetada pela raiz de composição
@@ -103,9 +103,9 @@ export function registerComanda(app) {
     const paintFav = () => { if (!fav) return; const on = favs.has(ps.value); fav.classList.toggle('on', on); fav.setAttribute('aria-pressed', String(on)); };
     ps.addEventListener('change', paintFav); paintFav();
     const salvar = async () => {
-      if (precoI && !precoI.value.trim()) return toast('Informe o preço.');
+      if (precoI && !precoI.value.trim()) return erroCampo(precoI, 'Informe o preço.');
       const preco = precoI ? parseMoney(precoI.value) : null;
-      if (precoI && !(preco >= 0)) return toast('Preço inválido.');
+      if (precoI && !(preco >= 0)) return erroCampo(precoI, 'Preço inválido. Use números, por exemplo 80 ou 80,50.');
       const tentar = async (confirmarPassado) => {
         try {
           const it = await S.agendar({ itemId, ...selecao, data: di.value, hora: hi.value, profId: ps.value, srvId: ss.value, nota: nota.value, preco, confirmarPassado });
@@ -209,7 +209,7 @@ export function registerComanda(app) {
       // Tela larga: itens à esquerda; gorjeta, total e data à direita.
       body: h('div', { class: 'duo lado' },
         h('div', { class: 'cli-head span-2' }, h('b', { class: 'big' }, S.nomeCliente(c))),
-        h('div', { class: 'card' }, h('div', { class: 'fl-hd' }, h('b', null, fmtDate(c.data, { day: 'numeric', month: 'long', year: 'numeric' })), h('span', null, `${r.linhas.length} itens`)), linhas),
+        h('div', { class: 'card' }, h('div', { class: 'fl-hd' }, h('b', null, fmtDate(c.data, { day: 'numeric', month: 'long', year: 'numeric' })), h('span', null, r.linhas.length === 1 ? '1 item' : `${r.linhas.length} itens`)), linhas),
         h('div', { class: 'stack' },
           h('div', { class: 'card pad' }, h('div', { class: 'row2' }, field('Gorjeta para', gp), field('Valor da gorjeta', gv))),
           h('div', { class: 'totrow' }, h('span', null, 'Total a pagar'), totalEl),
@@ -294,9 +294,9 @@ function produtoCard(it, c, id) {
 function segTabs(on, params) {
   const me = S.me();
   const podeProd = S.profs().some((x) => can(me, 'produto.vender', { profId: x.id }));
-  return h('div', { class: 'seg', role: 'tablist' },
-    h('button', { type: 'button', role: 'tab', 'aria-selected': String(on === 'servico'), class: on === 'servico' ? 'on' : '', onclick: () => on !== 'servico' && go('adicionar', { ...params, tab: '' }) }, icon('scissors', 18), 'Serviço'),
-    podeProd ? h('button', { type: 'button', role: 'tab', 'aria-selected': String(on === 'produto'), class: on === 'produto' ? 'on' : '', onclick: () => on !== 'produto' && go('adicionar', { ...params, tab: 'produto' }) }, icon('cart', 18), 'Produto') : null);
+  return h('div', { class: 'seg', role: 'group', 'aria-label': 'Tipo de item' },
+    h('button', { type: 'button', 'aria-current': on === 'servico' ? 'page' : null, class: on === 'servico' ? 'on' : '', onclick: () => on !== 'servico' && go('adicionar', { ...params, tab: '' }) }, icon('scissors', 18), 'Serviço'),
+    podeProd ? h('button', { type: 'button', 'aria-current': on === 'produto' ? 'page' : null, class: on === 'produto' ? 'on' : '', onclick: () => on !== 'produto' && go('adicionar', { ...params, tab: 'produto' }) }, icon('cart', 18), 'Produto') : null);
 }
 
 function produtoForm({ d, p, atual }) {
@@ -349,11 +349,11 @@ function novoClienteSheet(nome, cel, seguir) {
   const t = input({ value: cel, inputmode: 'tel', maxlength: 20, placeholder: '(11) 90000-0000' });
   sheet('Novo cliente', h('div', { class: 'stack' }, field('Nome', n), field('Celular (opcional)', t)),
     h('button', { class: 'btn pri', onclick: () => {
-      if (!n.value.trim()) return toast('Informe o nome.');
+      if (!n.value.trim()) return erroCampo(n, 'Informe o nome do cliente.');
       const d = onlyDigits(t.value);
-      if (t.value.trim() && !d) return toast('Celular inválido. Use DDD + número.');
-      if (d && !isCelular(d)) return toast('Celular inválido. Use DDD + número.');
-      if (d && S.celularEmUso(d)) return toast('Já existe um cliente com este celular.');
+      if (t.value.trim() && !d) return erroCampo(t, 'Celular inválido. Use DDD + número, por exemplo (11) 90000-0000.');
+      if (d && !isCelular(d)) return erroCampo(t, 'Celular inválido. Use DDD + número, por exemplo (11) 90000-0000.');
+      if (d && S.celularEmUso(d)) return erroCampo(t, 'Já existe um cliente com este celular. Procure-o na busca.');
       closeSheet(); seguir({ novoNome: n.value.trim(), novoCel: t.value }); // o caso de uso valida e normaliza (letras, DDI)
     } }, 'Continuar'));
 }

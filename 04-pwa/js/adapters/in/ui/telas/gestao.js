@@ -4,7 +4,7 @@ import { h, icon, money, parseMoney, centsToInput, fmtDateTime, onlyDigits, fmtP
 import { can, PERM_CATALOG } from '../../../../domain/permissoes.js';
 import { CORES, AREAS, SERVICO_PRINCIPAL, UFS } from '../../../../domain/equipe.js';
 import { pinProblem } from '../../../../domain/pin.js';
-import { route, go, sheet, closeSheet, toast, run, field, input, select, avatar, emptyState, navRow, rerender, dangerBtn, pill } from '../kit.js';
+import { route, go, sheet, closeSheet, toast, erroCampo, run, field, input, select, avatar, emptyState, navRow, rerender, dangerBtn, pill } from '../kit.js';
 
 let S; // aplicação (casos de uso), injetada pela raiz de composição
 
@@ -37,7 +37,7 @@ export function registerGestao(app) {
     };
     const salvar = () => {
       const cnpj = onlyDigits(f.cnpj.value);
-      if (cnpj && cnpj.length !== 14) return toast('CNPJ deve ter 14 números.');
+      if (cnpj && cnpj.length !== 14) return erroCampo(f.cnpj, 'O CNPJ deve ter 14 números.');
       run(() => S.salvarEstabelecimento({ nome: f.nome.value, servicoPrincipal: f.servicoPrincipal.value, razao: f.razao.value.trim(), cnpj: f.cnpj.value.trim(),
         endereco: { cep: f.cep.value.trim(), rua: f.rua.value.trim(), num: f.num.value.trim(), comp: f.comp.value.trim(), bairro: f.bairro.value.trim(), cidade: f.cidade.value.trim(), uf: f.uf.value },
         tel1: onlyDigits(f.tel1.value), tel2: onlyDigits(f.tel2.value), email: f.email.value.trim() }), 'Dados salvos').catch(() => {});
@@ -130,8 +130,8 @@ export function registerGestao(app) {
       await cartaoBiometria()),
       footer: h('button', { class: 'bar pri', onclick: async () => {
         const prob = pinProblem(b.value);
-        if (prob) return toast(prob);
-        if (b.value !== c.value) return toast('Os novos PINs não são iguais.');
+        if (prob) return erroCampo(b, prob);
+        if (b.value !== c.value) return erroCampo(c, 'Os dois PINs novos não são iguais.');
         const ok = await run(() => S.trocarMeuPin(a.value, b.value), 'PIN alterado').then(() => true, () => false);
         if (ok) a.value = b.value = c.value = '';
       } }, h('span', null, 'Trocar PIN')) };
@@ -254,7 +254,7 @@ function editarProf(p, temLogin) {
   const proprio = p && p.id === me.id;
   const pin1 = proprio ? null : pinInput({ autocomplete: 'new-password', placeholder: temLogin ? 'Deixe vazio para manter' : '6 números' });
   const salvar = async () => {
-    if (pin1?.value) { const prob = pinProblem(pin1.value); if (prob) return toast(prob); }
+    if (pin1?.value) { const prob = pinProblem(pin1.value); if (prob) return erroCampo(pin1, prob); }
     try {
       const obj = await S.salvarProfissional({ id: p?.id, nome: n.value, sigla: sg.value, area: ar.value, comissao: Number(cm.value), cor, ativo: ativo.checked, atende: atende.checked });
       if (pin1?.value) await S.definirPin(obj.id, pin1.value);
