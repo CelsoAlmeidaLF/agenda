@@ -127,3 +127,43 @@ test('B6: salvar serviço e agendar com preço NaN dá "Preço inválido"', asyn
   await assert.rejects(m.app.salvarServico({ ...srv, preco: parseMoney('abc') }), /Preço inválido/);
   await assert.rejects(m.app.agendar({ cliId: renata(m).id, data: DIA, hora: '09:00', profId: camila.id, srvId: srv.id, preco: parseMoney('abc') }), /Preço inválido/);
 });
+
+test('T-11: duração e nome do serviço ficam congelados ao editar; trocar o serviço atualiza', async () => {
+  const m = await prontoComoAdmin();
+  const { it, camila, srv } = await agendamento(m);
+  const duracaoOriginal = it.duracao, nomeOriginal = it.nome;
+  // O cadastro muda depois do agendamento (duração maior e nome novo).
+  await m.app.salvarServico({ ...srv, duracao: srv.duracao + 90, nome: srv.nome + ' (novo)' });
+  const ed = await m.app.agendar({ itemId: it.id, cliId: it.cliId, data: DIA, hora: '09:00', profId: camila.id, srvId: srv.id, nota: 'só a nota' });
+  assert.equal(ed.nota, 'só a nota');
+  assert.equal(ed.duracao, duracaoOriginal);
+  assert.equal(ed.nome, nomeOriginal);
+  // Trocar o serviço relê duração e nome do cadastro do novo serviço.
+  const outro = m.app.servicos().find((s) => s.id !== srv.id && s.profs.includes(camila.id));
+  const tr = await m.app.agendar({ itemId: it.id, cliId: it.cliId, data: DIA, hora: '09:00', profId: camila.id, srvId: outro.id });
+  assert.equal(tr.duracao, outro.duracao);
+  assert.equal(tr.nome, outro.nome);
+});
+
+test('T-11: editar a nota não cria conflito quando o serviço passou a durar mais', async () => {
+  const m = await prontoComoAdmin();
+  const { it, camila, srv } = await agendamento(m);
+  // Outro agendamento logo após o fim do primeiro: só cabe com a duração original.
+  const [h, mi] = '09:00'.split(':').map(Number);
+  const fim = h * 60 + mi + it.duracao;
+  const hora = `${String(Math.floor(fim / 60)).padStart(2, '0')}:${String(fim % 60).padStart(2, '0')}`;
+  await m.app.agendar({ cliId: renata(m).id, data: DIA, hora, profId: camila.id, srvId: srv.id });
+  await m.app.salvarServico({ ...srv, duracao: srv.duracao + 120 });
+  const ed = await m.app.agendar({ itemId: it.id, cliId: it.cliId, data: DIA, hora: '09:00', profId: camila.id, srvId: srv.id, nota: 'x' });
+  assert.equal(ed.duracao, it.duracao);
+});
+
+test('T-11: agendamento antigo sem duração/nome congelados usa o cadastro', async () => {
+  const m = await prontoComoAdmin();
+  const { it, camila, srv } = await agendamento(m);
+  const { duracao, nome, ...antigo } = it;
+  await m.cofre.commit([{ put: 'item', obj: antigo }]);
+  const ed = await m.app.agendar({ itemId: it.id, cliId: it.cliId, data: DIA, hora: '09:00', profId: camila.id, srvId: srv.id });
+  assert.equal(ed.duracao, srv.duracao);
+  assert.equal(ed.nome, srv.nome);
+});

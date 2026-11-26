@@ -104,14 +104,19 @@ export function casosAgenda(ctx, d) {
       } else {
         avulso = clip(input.avulso, 80) || 'Cliente avulso';
       }
-      let preco = atual && atual.srvId === srv.id ? atual.preco : srv.preco;
+      // Preço, duração e nome ficam congelados no agendamento (decisão do Celso, 26/11/2026): só mudam se o serviço for trocado.
+      // Agendamentos antigos sem o campo congelado caem no valor do cadastro.
+      const mesmoSrv = !!atual && atual.srvId === srv.id;
+      let preco = mesmoSrv ? atual.preco : srv.preco;
+      const duracao = (mesmoSrv && atual.duracao) || srv.duracao;
+      const nomeSrv = (mesmoSrv && atual.nome) || srv.nome;
       if (input.preco != null && ctx.can('preco.editar')) {
         if (!isCentavos(input.preco)) throw new Error('Preço inválido.');
         preco = input.preco;
       }
       const item = {
         ...(atual || { id: uid(), status: 'marcado', notificado: false, criadoPor: R.userId(), criadoEm: agoraISO() }),
-        cliId, avulso, data: input.data, hora: input.hora, duracao: srv.duracao, profId: prof.id, srvId: srv.id, nome: srv.nome, preco, nota: clip(input.nota, 300),
+        cliId, avulso, data: input.data, hora: input.hora, duracao, profId: prof.id, srvId: srv.id, nome: nomeSrv, preco, nota: clip(input.nota, 300),
       };
       if (atual && (atual.data !== item.data || atual.hora !== item.hora || atual.profId !== item.profId)) {
         if (atual.status === 'confirmado') item.status = 'marcado';
