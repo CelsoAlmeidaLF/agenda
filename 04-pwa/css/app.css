@@ -7,12 +7,12 @@
   --line: #dcdde1;
   --line-2: #eceef1;
   --fg: #15171c;
-  --muted: #6b6f78;
+  --muted: #646871;
   --accent: #c2255c;
   --accent-2: #a61e4d;
   --accent-soft: #fbe4ec;
   --link: #1c6fd1;
-  --ok: #16a34a;
+  --ok: #15803d;
   --warn: #c2410c;
   --danger: #c62828;
   --in: #7a52d1;
@@ -145,6 +145,25 @@ button:disabled {
   margin: 0;
 }
 
+.field .err.campo {
+  display: block;
+  min-height: 0;
+  font-size: 13.5px;
+  color: var(--danger);
+}
+
+.inp[aria-invalid=true] {
+  border-color: var(--danger);
+}
+
+input::placeholder, textarea::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.top h1:focus {
+  outline: none;
+} /* o título recebe o foco ao trocar de tela, só para o leitor de tela anunciar */
 hr {
   border: 0;
   border-top: 1px solid var(--line);
@@ -600,6 +619,11 @@ textarea.inp {
   font-size: 14px;
 }
 
+@media (pointer: coarse) {
+  .btn.sm {
+    min-height: 44px;
+  }
+} /* alvo de toque de 44 px */
 .btn.pri {
   background: var(--accent);
   border-color: var(--accent);
@@ -696,16 +720,24 @@ textarea.inp {
   letter-spacing: -0.01em;
 }
 
+/* Status: a cor (--sc) é o marcador (borda e ponto); o texto fica escuro sobre fundo tingido, com contraste acima de 6:1 em todos os status (WCAG AA). */
 .pill {
   display: inline-block;
   padding: 2px 9px;
   border-radius: 6px;
   font-size: 13px;
   font-weight: 800;
-  color: #fff;
-  background: var(--sc);
+  color: var(--fg);
+  background: #fff;
 }
 
+@supports (color: color-mix(in srgb, red 50%, black)) {
+  .pill {
+    color: color-mix(in srgb, var(--sc) 50%, #000);
+    background: color-mix(in srgb, var(--sc) 18%, #fff);
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--sc) 60%, #fff);
+  }
+}
 .av {
   display: inline-grid;
   place-items: center;
@@ -1019,6 +1051,15 @@ textarea.inp {
   color: #fff;
 }
 
+.toast.idle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+} /* aviso de bloqueio por inatividade, com "Continuar" */
+.toast.idle .btn {
+  flex: none;
+}
+
 .update {
   position: fixed;
   z-index: 95;
@@ -1245,20 +1286,35 @@ textarea.inp {
   min-width: 0;
 }
 
-.gh span {
+.gh .gn {
   flex: 1;
   min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
 }
 
+.gh .nm {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gh .est {
+  background: none;
+  padding: 0;
+  border-radius: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+} /* "inativo" / "não atende" em segunda linha, nunca cortado */
 .gh .av {
   flex: none;
 }
 
-.gh small {
-  background: #9ea1a8;
+.gh .qt {
+  flex: none;
+  background: var(--muted);
   color: #fff;
   border-radius: 9px;
   padding: 0 7px;
@@ -1307,8 +1363,41 @@ textarea.inp {
   padding: 0;
 }
 
-.slot:hover {
+.slot:hover, .slot:focus-visible {
   background: rgba(194, 37, 92, 0.07);
+}
+
+.slot:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* "Novo horário": primeiro item de cada coluna na ordem do Tab; fica invisível até receber o foco. */
+.gnovo {
+  position: absolute;
+  top: 2px;
+  left: 3px;
+  right: 3px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  border: 1.5px solid var(--accent);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--accent-2);
+  font-weight: 800;
+  font-size: 13.5px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.gnovo:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+  box-shadow: var(--ring);
 }
 
 .slot:hover::after {
@@ -1358,6 +1447,28 @@ textarea.inp {
   color: #3d58b3;
   font-weight: 700;
   font-size: 13px;
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.ap .tm {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ap .stt {
+  flex: none;
+  font-style: normal;
+  font-weight: 800;
+  font-size: 11.5px;
+  color: color-mix(in srgb, var(--sc) 50%, #000);
+} /* status por texto, não só pela cor da borda */
+.ap:focus-visible, .blk:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  z-index: 4;
 }
 
 .ap b, .ap span, .blk b, .blk span {
@@ -1714,12 +1825,20 @@ textarea.inp {
   border: 0;
   border-radius: 7px;
   padding: 5px 10px;
-  background: var(--sc);
-  color: #fff;
+  background: #fff;
+  box-shadow: inset 0 0 0 1.5px var(--sc);
+  color: var(--fg);
   font-weight: 800;
   font-size: 13.5px;
 }
 
+@supports (color: color-mix(in srgb, red 50%, black)) {
+  .stbtn {
+    color: color-mix(in srgb, var(--sc) 50%, #000);
+    background: color-mix(in srgb, var(--sc) 18%, #fff);
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--sc) 60%, #fff);
+  }
+}
 .stbtn:disabled {
   opacity: 1;
 }
@@ -2562,4 +2681,3 @@ button.prow:hover, button.srow:hover {
     padding: 8px;
   }
 }
-
