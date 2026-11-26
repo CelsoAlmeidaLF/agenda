@@ -1,4 +1,4 @@
-# Studio Agenda — Segurança (v1.4.0)
+# Studio Agenda — Segurança (revisão de 26/11/2026)
 
 ## 1. Criptografia dos dados (em repouso)
 
@@ -10,7 +10,7 @@
 | Envelope | Cada profissional tem a sua cópia da DEK embrulhada com a própria KEK (store `keys`). |
 | Verificação do PIN | Não existe hash de PIN salvo. PIN errado = falha de autenticação do AES-GCM ao abrir a DEK. |
 | Registro | Cada registro é cifrado com IV aleatório de 12 bytes e o `id` (`tipo:uuid`) como dado autenticado (AAD). Trocar ou adulterar um registro é detectado ao decifrar e aparece em **Segurança › Registros com falha de integridade**. O tipo do registro é lido do `id` autenticado, nunca do campo em claro. |
-| O que fica legível no banco | Só o tipo do registro (ex.: `cli`), o id aleatório e, em `keys`, nome, sigla e cor do profissional para a tela de entrada. Nomes de clientes, telefones, valores e agenda ficam cifrados. |
+| O que fica legível no banco | O tipo do registro (ex.: `cli`) e o id aleatório; em `keys`, nome, sigla e cor do profissional, mais sal, IV, custo do KDF e o contador de tentativas; em `meta`, o nome do estabelecimento (a tela de entrada o mostra). Desde a revisão de 26/11/2026 **não se grava mais** a data da última troca de PIN nem a de criação do cofre. Nomes de clientes, telefones, valores e agenda ficam cifrados. O que sobra em claro é risco residual (§8, item 7). |
 
 ## 2. PIN e sessão
 
@@ -22,7 +22,7 @@
 - **Troca de PIN:** exige o PIN atual, e essa conferência conta tentativas como a entrada. Um gestor pode redefinir o PIN de outro profissional ou remover o acesso dele (ver §3).
 - **Inativar um profissional apaga o acesso por PIN dele.** Para voltar, o gestor cria um PIN novo.
 - **Troca da chave dos dados** (Segurança › Trocar a chave dos dados): depois de desligar alguém, recifra todos os registros com uma chave nova. Só quem fez a troca continua com acesso; os outros PINs são recriados pelo gestor. Cópias antigas do banco e backups antigos não abrem os dados novos.
-- **Esqueci o PIN:** não há recuperação (o PIN é a chave). Os caminhos são três: outro gestor redefine; restaurar um backup; ou apagar tudo e começar do zero (é preciso digitar "APAGAR").
+- **Esqueci o PIN:** não há recuperação (o PIN é a chave). Os caminhos são três: outro gestor redefine; restaurar um backup (exige a **senha do backup**; backups antigos exigem o PIN da época); ou apagar tudo e começar do zero (é preciso digitar **APAGAR TUDO**). Com a sessão aberta, apagar e restaurar exigem também a permissão de segurança e o PIN de quem está logado.
 
 ## 2.1 Biometria (digital ou rosto)
 
@@ -72,15 +72,19 @@
 
 ## 6. Backup
 
-- O arquivo exportado continua **cifrado**: são os mesmos registros AES-GCM e as chaves embrulhadas.
-- Para restaurar, é preciso informar o PIN de um profissional que existia na data do backup. Sem esse PIN, nada é alterado.
-- Antes de substituir, todos os registros do backup são verificados. Se algum estiver adulterado ou corrompido, a restauração é recusada.
-- A substituição acontece numa única transação: se falhar no meio, os dados atuais continuam como estavam.
-- Guarde o backup fora do aparelho. Restaurar **substitui** os dados atuais.
+- **Senha própria do backup (formato v2).** Ao exportar, a pessoa define uma senha de **no mínimo 12 caracteres** (uma frase com 4 palavras serve), digitada duas vezes, com o botão de olho para conferir. São recusadas senhas só numéricas, com poucos caracteres diferentes ou muito comuns. **Sem a senha o arquivo não abre e não existe recuperação**; a tela avisa isso. O PIN de 6 números **não** protege mais o arquivo.
+- **Como é cifrado:** senha (normalizada em NFKC) → PBKDF2-SHA256 com **1.000.000 de iterações** e sal aleatório de 16 bytes → AES-256-GCM com IV aleatório de 12 bytes. Os parâmetros do KDF entram como dado autenticado (AAD): alterar sal ou custo no arquivo impede a abertura. Dentro do envelope vão os metadados, os registros (já cifrados com a DEK), as chaves por PIN da equipe e a DEK. Em claro no arquivo ficam só `formato`, `v`, data da geração, algoritmo, custo e sal. Nome do estabelecimento, nomes da equipe e tipos de registro **não** aparecem.
+- **Formato antigo (v1, até a 1.6.2):** continua sendo **importado**, pedindo o PIN de um profissional da época, mas a tela avisa que é o formato antigo. Não é mais gerado. Um arquivo v1 já exportado continua com a proteção fraca do PIN: quem tem um deve exportar de novo com senha e apagar o antigo.
+- Custo aceito na importação: 100 mil a 5 milhões de iterações; fora disso o arquivo é recusado antes de gastar CPU (evita travar o aparelho com um arquivo forjado).
+- Antes de substituir, todos os registros do backup são verificados. Se algum estiver adulterado ou corrompido, a restauração é recusada. A substituição acontece numa única transação.
+- **Restaurar na tela de bloqueio** ("Esqueci o PIN") só com a senha do backup (ou o PIN da época, no formato antigo). Não há atalho.
+- Guarde o arquivo e a senha em lugares separados, fora do aparelho. Restaurar **substitui** os dados atuais.
 
-## 7. Configuração recomendada no servidor (produção)
+## 7. Cabeçalhos do servidor e anti-enquadramento
 
-Algumas proteções só funcionam como cabeçalho HTTP, não como `<meta>`:
+**No GitHub Pages não é possível definir cabeçalhos HTTP.** Vale só a CSP em `<meta>` do `index.html`, que **não** aceita `frame-ancestors`, `X-Frame-Options` nem `sandbox`. Para não deixar a tela de PIN e os botões de apagar/restaurar enquadráveis por outro site (clickjacking), o `js/antiframe.js` (script externo, compatível com a CSP) esconde a página se ela estiver dentro de um frame e tenta sair dele. É uma mitigação, não um cabeçalho: HSTS, `X-Content-Type-Options`, `Permissions-Policy` e COOP **não existem** nesse hospedamento.
+
+Se o app for publicado atrás de um servidor que permita cabeçalhos (Cloudflare, Netlify com `_headers`, Nginx), use:
 
 ```
 Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
@@ -93,9 +97,12 @@ Cross-Origin-Opener-Policy: same-origin
 
 ## 8. Limites conhecidos (seja transparente com o cliente)
 
-1. **PIN de 6 números é curto.** Se alguém copiar o banco do aparelho, pode tentar todos os PINs fora do app. Os 600 mil ciclos do PBKDF2 tornam isso lento, mas não impossível. Proteja o aparelho com senha ou biometria. Para mais segurança, a evolução natural é PIN + chave guardada em hardware (WebAuthn/Passkey) ou o app nativo com Android Keystore.
+1. **PIN de 6 números é curto, e isso foi medido.** Há 10^6 PINs possíveis. Medição nesta revisão (Node 20, OpenSSL, 1 núcleo de CPU): uma derivação PBKDF2-SHA256 de 600 mil iterações leva cerca de 115 ms e uma de 1 milhão, cerca de 187 ms; ou seja, uma CPU de 1 núcleo testa uns 9 PINs por segundo e esgotaria os 10^6 em ~1,3 dia, 16 núcleos em ~2 horas. Em GPU o número é muito maior: **estimativa (não medida aqui, hashcat não foi executado)**: a ordem de grandeza é de dezenas de milhares de tentativas por segundo por GPU de consumo (a partir da taxa publicada de SHA-256 dividida pelas 1,2 milhão de compressões de 600 mil iterações HMAC), o que esgota os 10^6 PINs em **cerca de 1 a 2 minutos**. Portanto "lento, mas não impossível" subestimava: com acesso offline a uma cópia do banco, o PIN protege pouco. Por isso o **backup, que é o arquivo que sai do aparelho, passou a ter senha própria longa** (§6). Para a cópia do banco no próprio aparelho, valem a senha/biometria do aparelho e a biometria do app (a chave PRF não depende do PIN). Quanto mais profissionais com PIN, mais alvos: o PIN mais fraco abre a chave dos dados de todos. Evolução natural: KDF resistente a GPU (Argon2id local) ou chave em hardware (WebAuthn/Android Keystore).
 2. **O contador de tentativas fica no próprio aparelho.** Ele protege contra quem usa o app, não contra quem manipula o banco diretamente (ver item 1).
 3. **Quem tem um PIN tem a chave dos dados.** As permissões valem para o uso pelo app e não podem ser contornadas importando os módulos pelo console. Mas uma pessoa com PIN e conhecimento técnico pode reescrever a decifragem fora do app e ler tudo. Por isso: dê PIN só para quem precisa e, ao desligar alguém, use **Trocar a chave dos dados**.
 4. **Dados só neste aparelho.** Não há sincronização entre aparelhos nesta versão. Faça backups regulares. A sincronização em nuvem (Firestore) está prevista nas Regras Técnicas (RT-13).
 5. **O navegador pode limpar os dados** se faltar espaço e o armazenamento não estiver como persistente. Instale o app na tela inicial e confirme o status em **Segurança › Armazenamento persistente**.
 6. **Memória:** o JavaScript não permite zerar memória de verdade. Por isso, o bloqueio recarrega a página para descartar os dados.
+7. **Dados em claro no IndexedDB e origem compartilhada (S-10).** Ficam legíveis no banco: tipo e id dos registros (a quantidade de clientes, agendamentos etc. é inferível), nome/sigla/cor da equipe e o nome do estabelecimento (necessários para a tela de entrada antes do PIN), o id da passkey e o sal da biometria. O app roda em `celsoalmeidalf.github.io`, origem compartilhada com outros apps do mesmo usuário do GitHub: IndexedDB, caches e escopo de passkeys são comuns. Um XSS em **qualquer** app dessa origem pode apagar ou sobrescrever o banco `studio-agenda`, ler esses metadados e induzir um pedido de biometria que pareça deste app (só decifra se a pessoa aprovar). A CSP deste app não protege contra isso. A correção estrutural é publicar o app em origem própria (domínio ou subdomínio); a decisão de **manter a origem** foi do Celso, então o risco fica aceito e depende de manter todos os apps da origem livres de XSS. Mitigações aplicadas: backup sem metadados em claro (§6), remoção das datas de PIN e de criação do cofre do banco, limite de custo do KDF na importação.
+8. **Apagar e restaurar na tela de bloqueio.** Quem tem o aparelho e abre o navegador consegue apagar os dados do site de qualquer jeito (limpar dados do navegador); o app não pode impedir isso. O app exige a frase APAGAR TUDO (evita toque acidental) e, para restaurar, a senha do backup. Em ambos os casos, **backup recente e fora do aparelho é a única defesa contra perda**.
+9. **Passkey sincronizada.** No Android, a passkey fica no Gerenciador de Senhas do Google (`residentKey: required`) e o segredo PRF pode ser sincronizado com a conta Google, o que desloca parte da confiança para essa conta.
