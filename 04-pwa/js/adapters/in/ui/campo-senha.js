@@ -23,7 +23,8 @@ export function campoSenha(label, attrs = {}, hint) {
   const { wrap, inp } = senhaInput(attrs);
   const id = inp.id || (inp.id = 'f' + Math.random().toString(36).slice(2, 9));
   const lab = h('label', { for: id }, label);
-  const hintEl = hint ? h('small', null, hint) : null;
+  const hintEl = hint ? h('small', { id: id + '-dica' }, hint) : null;
+  if (hint) inp.setAttribute('aria-describedby', id + '-dica');
   const el = h('div', { class: 'field' }, lab, wrap, hintEl);
   Object.defineProperty(el, 'value', { get: () => inp.value, set: (v) => { inp.value = v; } });
   el.input = inp; el.label = lab; el.hintEl = hintEl;
