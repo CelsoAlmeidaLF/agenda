@@ -1,12 +1,12 @@
 // Gestão: estabelecimento, horário, caixa, serviços, equipe, permissões e segurança.
+import { campoSenha, pinInput } from '../campo-senha.js';
 import { h, icon, money, parseMoney, centsToInput, fmtDateTime, onlyDigits, fmtPhone, DIAS } from '../base.js';
 import { can, PERM_CATALOG } from '../../../../domain/permissoes.js';
 import { CORES, AREAS, SERVICO_PRINCIPAL, UFS } from '../../../../domain/equipe.js';
 import { pinProblem } from '../../../../domain/pin.js';
-import { route, go, sheet, closeSheet, toast, run, field, input, select, avatar, emptyState, navRow, rerender, dangerBtn, pill } from '../kit.js';
+import { route, go, sheet, closeSheet, toast, erroCampo, run, field, input, select, avatar, emptyState, navRow, rerender, dangerBtn, pill } from '../kit.js';
 
 let S; // aplicação (casos de uso), injetada pela raiz de composição
-const pinInput = (attrs = {}) => input({ type: 'password', inputmode: 'numeric', maxlength: 6, ...attrs });
 
 export function registerGestao(app) {
   S = app;
@@ -37,7 +37,7 @@ export function registerGestao(app) {
     };
     const salvar = () => {
       const cnpj = onlyDigits(f.cnpj.value);
-      if (cnpj && cnpj.length !== 14) return toast('CNPJ deve ter 14 números.');
+      if (cnpj && cnpj.length !== 14) return erroCampo(f.cnpj, 'O CNPJ deve ter 14 números.');
       run(() => S.salvarEstabelecimento({ nome: f.nome.value, servicoPrincipal: f.servicoPrincipal.value, razao: f.razao.value.trim(), cnpj: f.cnpj.value.trim(),
         endereco: { cep: f.cep.value.trim(), rua: f.rua.value.trim(), num: f.num.value.trim(), comp: f.comp.value.trim(), bairro: f.bairro.value.trim(), cidade: f.cidade.value.trim(), uf: f.uf.value },
         tel1: onlyDigits(f.tel1.value), tel2: onlyDigits(f.tel2.value), email: f.email.value.trim() }), 'Dados salvos').catch(() => {});
@@ -130,8 +130,8 @@ export function registerGestao(app) {
       await cartaoBiometria()),
       footer: h('button', { class: 'bar pri', onclick: async () => {
         const prob = pinProblem(b.value);
-        if (prob) return toast(prob);
-        if (b.value !== c.value) return toast('Os novos PINs não são iguais.');
+        if (prob) return erroCampo(b, prob);
+        if (b.value !== c.value) return erroCampo(c, 'Os dois PINs novos não são iguais.');
         const ok = await run(() => S.trocarMeuPin(a.value, b.value), 'PIN alterado').then(() => true, () => false);
         if (ok) a.value = b.value = c.value = '';
       } }, h('span', null, 'Trocar PIN')) };
@@ -144,9 +144,17 @@ export function registerGestao(app) {
     const persisted = await navigator.storage?.persisted?.().catch(() => false);
     const est = await navigator.storage?.estimate?.().catch(() => null);
     const file = h('input', { type: 'file', accept: '.json,application/json', class: 'inp' });
-    const pinB = pinInput({ autocomplete: 'off', 'aria-label': 'PIN usado na época do backup' });
+    const bkSenha = campoSenha('Senha do backup', { autocomplete: 'new-password', maxlength: 200 }, 'Mínimo de 12 caracteres. Uma frase com 4 palavras serve. Não é o seu PIN.');
+    const bkSenha2 = campoSenha('Repita a senha do backup', { autocomplete: 'new-password', maxlength: 200 });
+    const rsSenha = campoSenha('Senha do backup a restaurar', { autocomplete: 'off', maxlength: 200 });
+    const rsPin = campoSenha('Seu PIN (confirma a restauração)', { autocomplete: 'current-password', inputmode: 'numeric', maxlength: 6 });
+    const apPin = campoSenha('Seu PIN (confirma o apagamento)', { autocomplete: 'current-password', inputmode: 'numeric', maxlength: 6 });
+    file.addEventListener('change', async () => {
+      const f = file.files[0]; const fmt = f ? S.tipoBackup(await f.text()) : 0;
+      rsSenha.label.textContent = fmt === 1 ? 'PIN do backup (formato antigo)' : 'Senha do backup a restaurar';
+    });
     const pinK = pinInput({ autocomplete: 'current-password', 'aria-label': 'Seu PIN' });
-    const conf = input({ placeholder: 'Digite APAGAR', maxlength: 10, 'aria-label': 'Confirmação' });
+    const conf = input({ placeholder: 'Digite APAGAR TUDO', maxlength: 20, 'aria-label': 'Confirmação' });
     return { title: 'Segurança', back: 'gestao', body: h('div', { class: 'stack' },
       h('div', { class: 'card pad stack-s' }, h('h3', { class: 'ch' }, icon('shield', 22), 'Proteção dos dados'),
         h('p', { class: 'small' }, 'Os dados ficam no banco do navegador (IndexedDB), cifrados com AES-256-GCM. A chave é aberta pelo PIN de cada profissional (PBKDF2-SHA256, 600 mil iterações).'),
@@ -157,30 +165,34 @@ export function registerGestao(app) {
       h('div', { class: 'card pad stack-s' }, field('Bloquear automaticamente após inatividade', lock),
         h('button', { class: 'btn', onclick: () => run(() => S.salvarBloqueioAutomatico(Number(lock.value)), 'Bloqueio automático salvo').catch(() => {}) }, 'Salvar')),
       h('div', { class: 'card pad stack-s' }, h('h3', { class: 'ch' }, 'Backup'),
-        h('p', { class: 'small muted' }, 'O arquivo continua criptografado. Para restaurar, será preciso o PIN de um profissional que existia na data do backup. Guarde fora deste aparelho.'),
+        h('p', { class: 'small aviso-bk' }, h('b', null, 'Sem a senha do backup o arquivo não abre, e não existe como recuperá-la. '), 'Anote a senha num lugar seguro, fora deste aparelho, e guarde o arquivo separado dela. O backup é criptografado pela senha, não pelo PIN.'),
+        bkSenha, bkSenha2,
         h('button', { class: 'btn pri', onclick: async () => {
-          const data = await run(() => S.exportarBackup()).catch(() => null);
+          const data = await run(() => S.exportarBackup(bkSenha.value, bkSenha2.value)).catch(() => null);
           if (!data) return;
+          bkSenha.value = bkSenha2.value = '';
           const url = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
           const a = h('a', { href: url, download: `studio-agenda-backup-${new Date().toISOString().slice(0, 10)}.json` });
           document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
-          toast('Backup gerado', true);
+          toast('Backup gerado. Guarde a senha: sem ela ele não abre.', true);
         } }, 'Baixar backup criptografado'),
-        file, field('PIN do backup', pinB, 'PIN de um profissional que existia na data do backup.'),
+        h('hr'),
+        h('p', { class: 'small muted' }, 'Restaurar substitui os dados atuais. Backups antigos (formato anterior) pedem o PIN de um profissional da época; os novos pedem a senha do backup.'),
+        file, rsSenha, rsPin,
         dangerBtn('Restaurar backup (substitui os dados atuais)', async () => {
           if (!file.files[0]) return toast('Escolha o arquivo de backup.');
-          try { await S.restaurarBackup(await file.files[0].text(), pinB.value); toast('Backup restaurado. Entre de novo.', true); setTimeout(() => { S.bloquear(); location.reload(); }, 800); } catch (err) { toast(err.message); }
+          try { await S.restaurarBackup(await file.files[0].text(), rsSenha.value, rsPin.value); toast('Backup restaurado. Entre de novo.', true); setTimeout(() => { S.bloquear(); location.reload(); }, 800); } catch (err) { toast(err.message); }
         })),
       can(S.me(), 'gestao.equipe') ? h('div', { class: 'card pad stack-s' }, h('h3', { class: 'ch' }, icon('key', 22), 'Trocar a chave dos dados'),
-        h('p', { class: 'small muted' }, 'Use depois de desligar alguém da equipe. Todos os dados são cifrados de novo com uma chave nova: cópias antigas do banco e backups antigos deixam de abrir os dados atuais. Só você continua com acesso; crie de novo o PIN de cada profissional em Gestão › Equipe. Faça um backup novo em seguida.'),
+        h('p', { class: 'small muted' }, 'Use depois de desligar alguém da equipe. Todos os dados são cifrados de novo com uma chave nova: cópias antigas do banco deixam de abrir os dados atuais e backups antigos restauram só o estado da época deles. Só você continua com acesso; crie de novo o PIN de cada profissional em Gestão › Equipe. Faça um backup novo em seguida.'),
         field('Seu PIN', pinK),
         dangerBtn('Trocar a chave e remover os outros PINs', async () => {
           try { const n = await S.trocarChaveDosDados(pinK.value); pinK.value = ''; toast(`Chave trocada. ${n} acesso(s) por PIN removido(s).`, true); rerender(); } catch (err) { toast(err.message); }
         })) : null,
       h('div', { class: 'card pad stack-s' }, h('h3', { class: 'ch' }, 'Apagar dados'),
         h('p', { class: 'small muted' }, 'Remove todos os dados e chaves deste aparelho. Não pode ser desfeito. Faça um backup antes.'),
-        conf,
-        dangerBtn('Apagar tudo deste aparelho', async () => { try { await S.apagarTudo(conf.value); location.hash = '#/setup'; location.reload(); } catch (err) { toast(err.message); } }))) };
+        conf, apPin,
+        dangerBtn('Apagar tudo deste aparelho', async () => { try { await S.apagarTudo(conf.value, apPin.value); location.hash = '#/setup'; location.reload(); } catch (err) { toast(err.message); } }))) };
   });
 
   route('auditoria', () => {
@@ -242,7 +254,7 @@ function editarProf(p, temLogin) {
   const proprio = p && p.id === me.id;
   const pin1 = proprio ? null : pinInput({ autocomplete: 'new-password', placeholder: temLogin ? 'Deixe vazio para manter' : '6 números' });
   const salvar = async () => {
-    if (pin1?.value) { const prob = pinProblem(pin1.value); if (prob) return toast(prob); }
+    if (pin1?.value) { const prob = pinProblem(pin1.value); if (prob) return erroCampo(pin1, prob); }
     try {
       const obj = await S.salvarProfissional({ id: p?.id, nome: n.value, sigla: sg.value, area: ar.value, comissao: Number(cm.value), cor, ativo: ativo.checked, atende: atende.checked });
       if (pin1?.value) await S.definirPin(obj.id, pin1.value);

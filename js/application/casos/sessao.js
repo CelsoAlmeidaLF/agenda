@@ -1,5 +1,6 @@
 // Casos de uso de sessão e segurança: configuração inicial, entrada, PIN, backup, troca de chave e exclusão.
 import { pinProblem } from '../../domain/pin.js';
+import { senhaBackupProblem } from '../../domain/senha-backup.js';
 import { DEFAULT_HORARIO } from '../../domain/agenda.js';
 import { PERM_ADMIN, PERM_PROFISSIONAL, PERM_RECEPCAO } from '../../domain/permissoes.js';
 import { CORES } from '../../domain/equipe.js';
@@ -12,6 +13,8 @@ function erroBiometria(e) {
   if (e?.name === 'SecurityError') return new Error('A biometria só funciona com o app aberto em HTTPS ou em localhost.');
   return e instanceof Error ? e : new Error('Não foi possível usar a biometria. Use o PIN.');
 }
+
+export const FRASE_APAGAR = 'APAGAR TUDO';
 
 export function casosSessao(ctx) {
   const R = ctx.cofre;
@@ -107,21 +110,33 @@ export function casosSessao(ctx) {
       await R.commit([{ putKey: me, pin: novo, manterBiometria: true }, audit('Trocou o próprio PIN', me.nome)]);
     },
 
-    async exportarBackup() {
+    // O backup tem senha própria (não o PIN): é o que protege o arquivo fora do aparelho. Sem ela, ele não abre.
+    async exportarBackup(senha, confirmacao) {
       need('seguranca');
-      const texto = await R.exportBackup();
+      const prob = senhaBackupProblem(senha);
+      if (prob) throw new Error(prob);
+      if (senha !== confirmacao) throw new Error('As duas senhas do backup não são iguais.');
+      const texto = await R.exportBackup(senha);
       await R.commit([audit('Exportou backup', '')]);
       return texto;
     },
-    // Com a sessão aberta exige a permissão de segurança; na tela "Esqueci o PIN" vale o PIN do próprio backup.
-    async restaurarBackup(texto, pin) {
-      if (R.isUnlocked()) need('seguranca');
-      if (!/^\d{6}$/.test(pin || '')) throw new Error('Informe o PIN de 6 números usado na época do backup.');
-      await R.importBackup(texto, pin);
+    // 0 = não é backup, 1 = formato antigo (pede o PIN da época), 2 = formato atual (pede a senha do backup).
+    tipoBackup: (texto) => R.formatoBackup(texto),
+    // Na tela "Esqueci o PIN" vale só o segredo do próprio backup: ninguém restaura sem a senha (ou, no formato
+    // antigo, o PIN da época). Com a sessão aberta exige também a permissão de segurança e o PIN de quem está logado.
+    async restaurarBackup(texto, segredo, pinAtual) {
+      const fmt = R.formatoBackup(texto);
+      if (!fmt) throw new Error('O arquivo não é um backup do Studio Agenda.');
+      if (fmt === -1) throw new Error('Versão de backup não suportada. Atualize o Studio Agenda.');
+      if (fmt === 1 && !/^\d{6}$/.test(segredo || '')) throw new Error('Este backup é do formato antigo: informe o PIN de 6 números usado na época do backup.');
+      if (fmt === 2 && (typeof segredo !== 'string' || !segredo)) throw new Error('Informe a senha do backup.');
+      if (R.isUnlocked()) { need('seguranca'); await R.verifyPin(String(pinAtual || '')); }
+      await R.importBackup(texto, segredo);
     },
-    async apagarTudo(confirmacao) {
-      if (R.isUnlocked()) need('seguranca');
-      if (String(confirmacao || '').trim().toUpperCase() !== 'APAGAR') throw new Error('Digite APAGAR para confirmar.');
+    // Apagar é irreversível: exige digitar a frase inteira e, com a sessão aberta, a permissão e o PIN de quem está logado.
+    async apagarTudo(confirmacao, pinAtual) {
+      if (String(confirmacao || '').trim().toUpperCase() !== FRASE_APAGAR) throw new Error(`Digite ${FRASE_APAGAR} para confirmar.`);
+      if (R.isUnlocked()) { need('seguranca'); await R.verifyPin(String(pinAtual || '')); }
       await R.wipe();
     },
     // Depois de desligar alguém da equipe: chave nova, acesso só para quem fez a troca; os outros PINs são recriados.

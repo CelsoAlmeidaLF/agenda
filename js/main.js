@@ -19,7 +19,7 @@ import { registerFinanceiro } from './adapters/in/ui/telas/financeiro.js';
 import { registerGestao } from './adapters/in/ui/telas/gestao.js';
 import { registerProdutos } from './adapters/in/ui/telas/produtos.js';
 
-const VERSAO = '1.6.2';
+const VERSAO = '1.7.0';
 const PUBLIC = new Set(['setup', 'login']);
 
 const app = createApp({ cofre: createCofreCifrado({ db }), relogio: relogioDoSistema, ids: idsAleatorios, biometria: createBiometriaWebAuthn({ nomeApp: 'Studio Agenda' }) });
@@ -63,13 +63,23 @@ function startIdleLock() {
   const bump = () => { last = Date.now(); };
   ['pointerdown', 'keydown', 'touchstart', 'wheel'].forEach((ev) => addEventListener(ev, bump, { passive: true }));
   clearInterval(timer);
-  timer = setInterval(check, 10000);
+  timer = setInterval(check, 5000);
   document.addEventListener('visibilitychange', check);
+}
+// Aviso 30 s antes de bloquear (WCAG 2.2.1): quem digita devagar ou usa leitor de tela tem como continuar. Não muda o prazo do bloqueio.
+const AVISO_MS = 30000;
+const fecharAviso = () => document.querySelector('.toast.idle')?.remove();
+function avisar() {
+  if (document.querySelector('.toast.idle')) return;
+  document.querySelector('.toast')?.remove();
+  document.body.append(h('div', { class: 'toast idle', role: 'alert' },
+    h('span', null, 'Por inatividade, o app será bloqueado em 30 segundos.'),
+    h('button', { class: 'btn sm', type: 'button', onclick: () => { last = Date.now(); fecharAviso(); } }, 'Continuar')));
 }
 function check() {
   if (!app.desbloqueado()) return;
-  const min = app.est()?.lockMin || 5;
-  if (Date.now() - last > min * 60000) bloquear();
+  const lim = (app.est()?.lockMin || 5) * 60000, ocioso = Date.now() - last;
+  if (ocioso > lim) { fecharAviso(); bloquear(); } else if (ocioso > lim - AVISO_MS) avisar(); else fecharAviso();
 }
 
 // ---------- Instância única ----------

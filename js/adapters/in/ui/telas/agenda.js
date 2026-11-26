@@ -32,7 +32,9 @@ export function visibleProfs(d) {
   return can(me, 'agenda.verTodos') ? all : all.filter((p) => p.id === me.id);
 }
 const emUso = (p) => p.ativo !== false && p.atende !== false; // false = coluna só para atendimentos já marcados
-const rotuloProf = (p) => (p.ativo === false ? `${p.nome} (inativo)` : p.atende === false ? `${p.nome} (não atende)` : p.nome);
+const estadoProf = (p) => (p.ativo === false ? 'inativo' : p.atende === false ? 'não atende' : '');
+const rotuloProf = (p) => (estadoProf(p) ? `${p.nome} (${estadoProf(p)})` : p.nome);
+const ABREV = { marcado: 'Marc.', confirmado: 'Conf.', espera: 'Esp.', iniciado: 'Inic.', atrasado: 'Atras.', cancelado: 'Canc.', pago: 'Pago' }; // sigla do status no cartão (o nome completo vai no aria-label)
 
 function pendentesLembrete(d) {
   return S.itensDoDia(d).filter((i) => i.tipo !== 'produto' && !i.notificado && ['marcado', 'confirmado'].includes(i.status) && can(S.me(), 'agenda.notificar', { profId: i.profId }));
@@ -71,27 +73,40 @@ export function registerAgenda(app) {
     if (!ivs.length) gaps.splice(0, gaps.length, [start, end]);
     const y = (m) => ((m - start) / slot) * RH;
 
+    // Primeiro horário livre da coluna (de agora em diante, se for hoje); serve de sugestão no botão "Novo horário".
+    const nextFree = (p) => {
+      const ocupado = (m) => itens.some((i) => i.profId === p.id && m >= toMin(i.hora) && m < toMin(i.hora) + i.duracao) || blqs.some((b) => b.profId === p.id && m >= toMin(b.inicio) && m < toMin(b.fim));
+      const aberto = (m) => ivs.some(([a, b]) => m >= a && m < b);
+      const de = d === today() ? Math.max(start, Math.ceil(nowMin() / slot) * slot) : start;
+      for (let m = de; m < end; m += slot) if (aberto(m) && !ocupado(m)) return fromMin(m);
+      return fromMin(Math.min(de, end - slot));
+    };
     const cols = ps.map((p) => {
       const col = h('div', { class: 'gcol' });
       col.style.setProperty('height', nSlots * RH + 'px');
-      for (const [a, b] of gaps) col.append(h('div', { class: 'hatch', style: { top: y(a) + 'px', height: y(b) - y(a) + 'px' } }));
-      if (emUso(p) && can(me, 'agenda.editar', { profId: p.id })) {
-        for (let k = 0; k < nSlots; k++) {
-          const hm = fromMin(start + k * slot);
-          col.append(h('button', { class: 'slot' + ((start + (k + 1) * slot) % 60 === 0 ? ' hr' : ''), style: { top: k * RH + 'px', height: RH + 'px' }, 'aria-label': `Novo em ${hm} com ${p.nome}`, onclick: () => slotMenu(d, hm, p) }));
-        }
-      }
+      col.setAttribute('role', 'group'); col.setAttribute('aria-labelledby', 'gh-' + p.id);
+      for (const [a, b] of gaps) col.append(h('div', { class: 'hatch', 'aria-hidden': 'true', style: { top: y(a) + 'px', height: y(b) - y(a) + 'px' } }));
+      const podeNovo = emUso(p) && can(me, 'agenda.editar', { profId: p.id });
+      // Ordem do DOM = ordem do Tab: "Novo horário" (visível só com foco), bloqueios e atendimentos; os 22 horários vazios vêm por último e saem do Tab.
+      if (podeNovo) col.append(h('button', { class: 'gnovo', type: 'button', onclick: () => slotMenu(d, nextFree(p), p, slot) }, icon('plus', 16), h('span', null, 'Novo horário'), h('span', { class: 'sr' }, ` com ${p.nome}`)));
       for (const b of blqs.filter((x) => x.profId === p.id)) {
-        col.append(h('button', { class: 'blk', style: { top: y(toMin(b.inicio)) + 2 + 'px', height: Math.max(26, y(toMin(b.fim)) - y(toMin(b.inicio)) - 4) + 'px' }, onclick: () => bloqueioSheet(d, p, b) },
+        col.append(h('button', { class: 'blk', 'aria-label': `Bloqueio das ${b.inicio} às ${b.fim}, ${p.nome}: ${b.motivo}`, style: { top: y(toMin(b.inicio)) + 2 + 'px', height: Math.max(26, y(toMin(b.fim)) - y(toMin(b.inicio)) - 4) + 'px' }, onclick: () => bloqueioSheet(d, p, b) },
           h('b', null, `${b.inicio} Bloqueio`), h('span', null, b.motivo)));
       }
       for (const it of itens.filter((x) => x.profId === p.id)) {
-        const top = y(toMin(it.hora)), hgt = Math.max(30, (it.duracao / slot) * RH - 4);
-        col.append(h('button', { class: 'ap st-' + it.status, style: { top: top + 2 + 'px', height: hgt + 'px', '--sc': STATUS[it.status].cor }, onclick: () => go('comanda', { id: it.comandaId }) },
-          h('span', { class: 't' }, `${it.hora} - ${fromMin(toMin(it.hora) + it.duracao)}`),
+        const top = y(toMin(it.hora)), hgt = Math.max(30, (it.duracao / slot) * RH - 4), fimIt = fromMin(toMin(it.hora) + it.duracao);
+        col.append(h('button', { class: 'ap st-' + it.status, 'aria-label': `${it.hora} às ${fimIt}, ${S.nomeCliente(it)}, ${it.nome}, com ${p.nome}, status ${STATUS[it.status].nome}${it.nota ? ', com nota interna' : ''}`,
+          style: { top: top + 2 + 'px', height: hgt + 'px', '--sc': STATUS[it.status].cor }, onclick: () => go('comanda', { id: it.comandaId }) },
+          h('span', { class: 't' }, h('span', { class: 'tm' }, `${it.hora} - ${fimIt}`), h('em', { class: 'stt', 'aria-hidden': 'true' }, ABREV[it.status])),
           h('b', null, S.nomeCliente(it)),
           h('span', null, it.nome),
-          it.nota ? h('i', { class: 'flag', 'aria-label': 'Tem nota interna' }) : null));
+          it.nota ? h('i', { class: 'flag', 'aria-hidden': 'true' }) : null));
+      }
+      if (podeNovo) {
+        for (let k = 0; k < nSlots; k++) {
+          const hm = fromMin(start + k * slot);
+          col.append(h('button', { class: 'slot' + ((start + (k + 1) * slot) % 60 === 0 ? ' hr' : ''), tabindex: '-1', style: { top: k * RH + 'px', height: RH + 'px' }, 'aria-label': `Novo em ${hm} com ${p.nome}`, onclick: () => (can(me, 'agenda.bloqueio', { profId: p.id }) ? slotMenu(d, hm, p, slot) : go('novo', { d, h: hm, p: p.id })) })); // sem permissão de bloqueio só há uma ação: pula a folha (U-12)
+        }
       }
       if (d === today()) { const nm = nowMin(); if (nm > start && nm < end) col.append(h('div', { class: 'now', style: { top: y(nm) + 'px' } })); }
       return col;
@@ -99,13 +114,15 @@ export function registerAgenda(app) {
 
     const grid = h('div', { class: 'grid', style: { '--n': String(Math.max(1, ps.length)), '--rh': RH + 'px' } },
       h('div', { class: 'gh corner' }),
-      ps.map((p) => h('div', { class: 'gh', style: { '--c': p.cor } }, avatar(p, 26), h('span', null, rotuloProf(p)), h('small', null, String(itens.filter((i) => i.profId === p.id).length)))),
-      h('div', { class: 'tcol' }, [...Array(nSlots)].map((_, k) => { const m = start + k * slot; return h('div', { class: 'tl' + (m % 60 ? ' half' : ''), style: { height: RH + 'px' } }, m % 60 ? '' : String(m / 60).padStart(2, '0')); })),
+      ps.map((p) => { const n = itens.filter((i) => i.profId === p.id).length; return h('div', { class: 'gh', id: 'gh-' + p.id, role: 'heading', 'aria-level': '2', 'aria-label': rotuloProf(p) + `, ${n} ${n === 1 ? 'atendimento' : 'atendimentos'}`, title: rotuloProf(p), style: { '--c': p.cor } },
+        avatar(p, 26), h('span', { class: 'gn' }, h('span', { class: 'nm' }, p.nome), estadoProf(p) ? h('small', { class: 'est' }, estadoProf(p)) : null), h('small', { class: 'qt', 'aria-hidden': 'true' }, String(n))); }),
+      h('div', { class: 'tcol', 'aria-hidden': 'true' }, [...Array(nSlots)].map((_, k) => { const m = start + k * slot; return h('div', { class: 'tl' + (m % 60 ? ' half' : ''), style: { height: RH + 'px' } }, m % 60 ? '' : String(m / 60).padStart(2, '0')); })),
       cols);
 
     return {
       title: dayTitle(d), sub: e.nome, actions: headerActions('agenda', d), wide: true,
       body: h('div', null, dateBar('agenda', d), fechado ? h('p', { class: 'note' }, 'O estabelecimento está fechado neste dia (veja Gestão › Horário de funcionamento).') : null,
+        !fechado && ps.length && !itens.length ? h('p', { class: 'note' }, 'Nenhum horário marcado neste dia. Toque em um horário da grade (ou em Novo horário, no topo da coluna) para agendar.') : null,
         ps.length ? h('div', { class: 'gwrap card' }, grid) : emptyState('equipe', 'Nenhum profissional na agenda', 'Cadastre a equipe em Gestão › Equipe.')),
       fab: can(me, 'agenda.editar', { profId: me.id }) || can(me, 'agenda.verTodos') ? { label: 'Agendar ou vender', onclick: () => go('novo', { d }) } : null,
       after: (main) => { const g = main.querySelector('.gwrap'); if (g && d === today()) g.scrollTop = Math.max(0, y(nowMin()) - 120); },
@@ -137,11 +154,13 @@ export function registerAgenda(app) {
   });
 }
 
-function slotMenu(d, hora, prof) {
+function slotMenu(d, hora, prof, passo = 30) {
   const me = S.me();
-  sheet(`${hora} · ${prof.nome}`, h('div', { class: 'stack' },
-    h('button', { class: 'btn pri block', onclick: () => { closeSheet(); go('novo', { d, h: hora, p: prof.id }); } }, 'Agendar cliente neste horário'),
-    can(me, 'agenda.bloqueio', { profId: prof.id }) ? h('button', { class: 'btn block', onclick: () => bloqueioSheet(d, prof, null, hora) }, 'Bloquear horário (ausência, almoço)') : null));
+  const hi = input({ type: 'time', value: hora, step: passo * 60, required: true });
+  sheet(`Novo horário · ${prof.nome}`, h('div', { class: 'stack' },
+    field('Horário', hi),
+    h('button', { class: 'btn pri block', onclick: () => { closeSheet(); go('novo', { d, h: hi.value || hora, p: prof.id }); } }, 'Agendar cliente neste horário'),
+    can(me, 'agenda.bloqueio', { profId: prof.id }) ? h('button', { class: 'btn block', onclick: () => bloqueioSheet(d, prof, null, hi.value || hora) }, 'Bloquear horário (ausência, almoço)') : null));
 }
 
 function bloqueioSheet(d, prof, b, hora) {

@@ -1,4 +1,4 @@
-# Studio Agenda — PWA (v1.6.1)
+# Studio Agenda — PWA (v1.7.0)
 
 Sistema de agenda, comandas, caixa e comissões para salões e estúdios.
 HTML + CSS + JavaScript puro (módulos ES), sem framework e sem dependências externas.
@@ -66,9 +66,12 @@ Na v1.3.0, o visual recebeu o acabamento do Studio Claro 1.1: cantos e sombras s
 Rodar a partir da pasta `studio-agenda-completo`:
 
 ```bash
-node --test 05-testes/unit/          # 31 testes de domínio, aplicação, cofre, dinheiro, biometria e produtos (Node 20+, sem navegador)
-python3 05-testes/e2e_cdp.py         # ponta a ponta no Chrome headless via CDP, com a CSP ativa
+node --test 05-testes/unit/          # unitários: domínio, aplicação, cofre, backup v2, dinheiro, biometria e produtos (Node 20+, sem navegador); 55 em 26/11/2026
+05-testes/rodar.sh                   # tudo: unit + autoteste da infra + e2e básico, backup v2, regressão e CRUD (Chrome headless via CDP)
+05-testes/rodar.sh --so-unit         # só unitários   (--so-e2e: só ponta a ponta)
 ```
+
+O e2e escolhe portas livres na hora e precisa de `python3`, Chrome (ou `CHROME=/caminho`) e do pacote `websockets`. As capturas vão para `05-testes/saida/`, que o git ignora.
 
 ## Telas e aparelhos
 
@@ -88,7 +91,7 @@ As regras ficam no template Studio Claro 1.3 (parte `12-telas-e-orientacao`).
 
 | Área | O que faz |
 |---|---|
-| Entrada | Configuração inicial, escolha do profissional, teclado de PIN, **entrada com biometria** (digital ou rosto, WebAuthn PRF), bloqueio após erros, "Esqueci o PIN" (restaurar backup ou apagar) |
+| Entrada | Configuração inicial, escolha do profissional, teclado de PIN, **entrada com biometria** (digital ou rosto, WebAuthn PRF), bloqueio após erros, "Esqueci o PIN" (restaurar backup com a senha dele, ou apagar digitando APAGAR TUDO) |
 | Agenda | Grade por profissional, horários fechados hachurados, linha da hora atual, bloqueios (almoço/ausência), lista de comandas do dia |
 | Agendar / Vender | Busca por nome ou celular, novo cliente, cliente avulso, favoritos, filtro de serviços do profissional, validação de conflito e de horário de funcionamento |
 | Produtos | Lista por categoria com busca (nome, categoria ou código), ficha com informações, consumo (unidade, preço de uso interno e para profissionais) e venda; ativar/desativar; comissão de venda por profissional. Venda na comanda pela aba **Produto** (quantidade e vendedor), sem ocupar horário na agenda. Relatório de produtos vendidos |
@@ -99,21 +102,13 @@ As regras ficam no template Studio Claro 1.3 (parte `12-telas-e-orientacao`).
 | Equipe | Saldo por profissional, conta corrente (comissões, gorjetas, recibos, adiantamentos), comissões pendentes |
 | Financeiro | Caixa do dia com valor inicial, entradas/saídas, categorias e dinheiro na gaveta; relatórios do mês e evolução de 6 meses |
 | Gestão | Estabelecimento, horário com vários intervalos, intervalo da agenda, fechamento de caixa, serviços, profissionais, PIN, permissões |
-| Segurança | Meu PIN e biometria, bloqueio automático, armazenamento persistente, backup criptografado, restauração, auditoria, apagar dados |
+| Segurança | Meu PIN e biometria, bloqueio automático, armazenamento persistente, backup cifrado com senha própria (formato v2; importa também o v1 antigo), restauração, auditoria, apagar dados, aviso antes do bloqueio por inatividade |
 
 ## Versões
 
-### 1.6.1 (18/11/2026)
+Versão atual: **1.7.0**. O histórico completo está em [`../CHANGELOG.md`](../CHANGELOG.md). A versão fica no código em `js/main.js` (`VERSAO`) e em `sw.js` (`VERSION`), e os dois precisam ser iguais.
 
-Correções do e2e de CRUD e agendamentos (branch `fix/testes-crud-agendamentos`):
-
-- Editar agendamento mantém o serviço, o profissional e o cliente que já estavam nele mesmo se foram inativados; o select mostra "(inativo)". Ativo só é exigido para escolher outro (B1, B3, B4).
-- Agendamento de profissional inativado ou sem "Atende clientes" continua na grade e na lista de comandas, com a coluna rotulada, até ser cancelado (B2).
-- Celular normalizado sem DDI 55 e duplicado (RN-13) detectado também com "+55", inclusive em clientes gravados antes (B5). Celular com letras dá "Celular inválido" (B7). E-mail com formato inválido é recusado (B8).
-- Preço com texto sem número ("abc") dá "Preço inválido" (B6). Promises sem tratamento nos botões de status, exclusão, bloqueio e lembrete (B9).
-- Decisões do Celso: preço do serviço obrigatório, 0 só digitado (R1); botão Reativar no cliente inativo (R4); agendar em horário passado pede confirmação (R5). Detalhes em `03-documentacao/01-regras-de-negocio.md`, seção 12.
-
-## Testado (v1.6.1)
+## Testado (v1.7.0)
 
 - **Unitários (`05-testes/unit/`):**
   - a aplicação não expõe o cofre;
@@ -127,7 +122,8 @@ Correções do e2e de CRUD e agendamentos (branch `fix/testes-crud-agendamentos`
   - validações nos casos de uso;
   - tipo de registro autenticado;
   - uma tentativa de PIN por vez e bloqueio;
-  - backup só com PIN e sem registros adulterados;
+  - backup sem registros adulterados;
+  - backup v2 com senha: ida e volta, senha errada, arquivo adulterado, custo do KDF fora da faixa e formato antigo;
   - troca da chave dos dados;
   - "1.500" lido como R$ 1.500,00;
   - pagamento parcial com o resto pendente;
@@ -151,5 +147,8 @@ Correções do e2e de CRUD e agendamentos (branch `fix/testes-crud-agendamentos`
   - layout: menu fixo no tablet em pé; no notebook, lista ao lado da ficha de cliente e relatórios em duas colunas;
   - segunda aba travada;
   - nenhuma tela com rolagem horizontal.
+- **E2E backup (`05-testes/e2e_backup_cdp.py`):** exportar com senha (regras da senha, arquivo sem dados em claro), restaurar com sessão aberta, Esqueci o PIN (arquivo inválido, senha errada, senha certa) e APAGAR TUDO.
+- **E2E regressão (`05-testes/e2e_regressao_cdp.py`):** achados U-01 a U-17 e S-11 (foco, contraste, toque, aviso de bloqueio, antienquadramento).
+- **E2E CRUD (`05-testes/e2e_crud_cdp.py`):** serviços, profissionais, clientes e agendamentos, separando BUG de REGRA.
 
-Detalhes de segurança em `SEGURANCA.md`.
+Detalhes de segurança em [`../03-documentacao/SEGURANCA.md`](../03-documentacao/SEGURANCA.md). Regras de negócio, requisitos e regras técnicas ficam só em `../03-documentacao/` (fonte única; não há mais cópia em `04-pwa/docs/`).

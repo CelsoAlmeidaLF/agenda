@@ -1,11 +1,11 @@
 // Configuração inicial, entrada com PIN e recuperação.
+import { campoSenha, pinInput } from '../campo-senha.js';
 import { h, icon } from '../base.js';
 import { pinProblem } from '../../../../domain/pin.js';
 import { route, go, toast, field, input, avatar, sheet, closeSheet } from '../kit.js';
 
 let S; // aplicação (casos de uso), injetada pela raiz de composição
 
-const pinInput = (attrs = {}) => input({ type: 'password', inputmode: 'numeric', maxlength: 6, pattern: '\\d{6}', placeholder: '••••••', ...attrs });
 
 export function registerAuth(app, { onLogin }) {
   S = app;
@@ -96,20 +96,24 @@ export function registerAuth(app, { onLogin }) {
 
 function recovery() {
   return h('button', { class: 'link muted small', onclick: () => {
-    const conf = input({ placeholder: 'Digite APAGAR', maxlength: 10 });
+    const conf = input({ placeholder: 'Digite APAGAR TUDO', maxlength: 20, 'aria-label': 'Confirmação para apagar' });
     const file = h('input', { type: 'file', accept: '.json,application/json', class: 'inp' });
-    const pinB = pinInput({ autocomplete: 'off', 'aria-label': 'PIN usado na época do backup' });
+    const senha = campoSenha('Senha do backup', { autocomplete: 'off', maxlength: 200 });
+    file.addEventListener('change', async () => {
+      const f = file.files[0]; const fmt = f ? S.tipoBackup(await f.text()) : 0;
+      senha.label.textContent = fmt === 1 ? 'PIN do backup (formato antigo, 6 números)' : 'Senha do backup';
+    });
     sheet('Esqueci o PIN', h('div', { class: 'stack' },
       h('p', null, 'Por segurança, o PIN não pode ser recuperado: ele é a chave que abre os dados criptografados.'),
       h('p', null, h('b', null, '1. '), 'Peça a um gestor que entre e redefina o seu PIN em Gestão › Equipe.'),
-      h('p', null, h('b', null, '2. '), 'Ou restaure um backup com o PIN de um profissional que existia na época do backup:'),
-      file, field('PIN do backup', pinB),
+      h('p', null, h('b', null, '2. '), 'Ou restaure um backup. É preciso a senha do backup (definida ao exportar); backups antigos pedem o PIN de um profissional da época. Sem a senha, o arquivo não abre.'),
+      file, senha,
       h('button', { class: 'btn', onclick: async () => {
         if (!file.files[0]) return toast('Escolha o arquivo de backup.');
-        try { await S.restaurarBackup(await file.files[0].text(), pinB.value); toast('Backup restaurado. Entre com o PIN.', true); closeSheet(); location.hash = '#/login'; location.reload(); } catch (e) { toast(e.message); }
+        try { await S.restaurarBackup(await file.files[0].text(), senha.value); toast('Backup restaurado. Entre com o PIN.', true); closeSheet(); location.hash = '#/login'; location.reload(); } catch (e) { toast(e.message); }
       } }, 'Restaurar backup'),
       h('hr'),
-      h('p', null, h('b', null, '3. '), 'Ou apague tudo deste aparelho e comece do zero. Isso não pode ser desfeito.'),
+      h('p', null, h('b', null, '3. '), 'Ou apague tudo deste aparelho e comece do zero. Isso não pode ser desfeito e os dados só voltam se você tiver um backup e a senha dele. Para confirmar, digite APAGAR TUDO.'),
       conf,
       h('button', { class: 'btn danger', onclick: async () => {
         try { await S.apagarTudo(conf.value); location.hash = '#/setup'; location.reload(); } catch (e) { toast(e.message); }
