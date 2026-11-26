@@ -5,7 +5,7 @@
 const PREFIXO = 'studio-agenda-completo-';
 const VERSION = PREFIXO + 'v1.6.2';
 const SHELL = [
-  './', './index.html', './manifest.webmanifest', './css/app.css', './css/campo-senha.css',
+  './', './index.html', './manifest.webmanifest', './css/app.css', './css/campo-senha.css', './js/antiframe.js',
   './js/adapters/in/ui/base.js',
   './js/adapters/in/ui/campo-senha.js',
   './js/adapters/in/ui/dom.js',
