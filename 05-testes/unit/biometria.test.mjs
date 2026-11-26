@@ -67,8 +67,11 @@ test('backup não leva a biometria e a troca da chave dos dados a remove', async
   const backup = JSON.parse(await m.app.exportarBackup(SENHA, SENHA));
   assert.equal(backup.v, 2);
   assert.ok(!('keys' in backup), 'chaves e metadados ficam dentro do envelope cifrado');
-  assert.ok(!JSON.stringify(backup).includes('bio'));
+  // Não procurar a palavra "bio" no texto: o envelope é base64 aleatório e contém "bio" por acaso (~10% das vezes, flaky).
+  const chaves = (o) => (o && typeof o === 'object' ? Object.entries(o).flatMap(([k, v]) => [k, ...chaves(v)]) : []);
+  assert.deepEqual(chaves(backup).filter((k) => /bio|credential|prf/i.test(k)), [], 'nenhum campo de biometria no envelope');
   const cred = (await m.cofre.bioInfo(m.adminId)).credentialId;
+  assert.ok(!JSON.stringify(backup).includes(String(cred)), 'o id da credencial não vai no backup');
   await m.app.trocarChaveDosDados(PIN_ADMIN);
   assert.equal(await m.app.minhaBiometria(), false);
   assert.ok(m.biometria.esquecidas.includes(cred));

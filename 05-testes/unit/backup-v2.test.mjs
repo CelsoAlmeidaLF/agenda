@@ -84,12 +84,19 @@ test('arquivo v2 alterado (ct, sal, iv, iter) ou com custo fora da faixa não ab
     iter: { ...arq, kdf: { ...arq.kdf, iter: arq.kdf.iter + 1 } },
   };
   for (const [nome, v] of Object.entries(variantes)) await assert.rejects(m.app.restaurarBackup(JSON.stringify(v), SENHA, PIN_ADMIN), /não abre este backup/, nome);
-  // Custo absurdo ou baixo demais: recusado sem gastar CPU no KDF (S-12).
-  for (const iter of [10_000_000, 1000, -5, 'x']) {
-    const t0 = Date.now();
-    await assert.rejects(m.app.restaurarBackup(JSON.stringify({ ...arq, kdf: { ...arq.kdf, iter } }), SENHA, PIN_ADMIN), /parâmetros não aceitos/);
-    assert.ok(Date.now() - t0 < 200, 'recusa antes de derivar a chave');
-  }
+  // Custo absurdo ou baixo demais: recusado sem gastar CPU no KDF (S-12). Sem relógio (flaky sob carga): espiona o
+  // deriveKey e exige que nenhuma derivação use o custo do arquivo adulterado (só a do PIN de quem restaura é permitida).
+  const derivadas = [];
+  const original = crypto.subtle.deriveKey.bind(crypto.subtle);
+  crypto.subtle.deriveKey = (alg, ...resto) => { derivadas.push(alg.iterations); return original(alg, ...resto); };
+  try {
+    for (const iter of [10_000_000, 1000, -5, 'x']) {
+      derivadas.length = 0;
+      await assert.rejects(m.app.restaurarBackup(JSON.stringify({ ...arq, kdf: { ...arq.kdf, iter } }), SENHA, PIN_ADMIN), /parâmetros não aceitos/);
+      assert.ok(!derivadas.includes(iter), `recusa antes de derivar a chave com iter=${iter} (derivou: ${derivadas})`);
+      assert.equal(derivadas.length, 1, `só a verificação do PIN atual deve derivar (prova que o espião funciona); derivou ${derivadas}`);
+    }
+  } finally { delete crypto.subtle.deriveKey; }
   await assert.rejects(m.app.restaurarBackup(JSON.stringify({ ...arq, v: 3 }), SENHA, PIN_ADMIN), /não suportada/);
   await assert.rejects(m.app.restaurarBackup('{"não":"é backup"}', SENHA, PIN_ADMIN), /não é um backup/);
 });
