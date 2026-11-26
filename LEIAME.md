@@ -12,6 +12,13 @@
 | `04-pwa/` | **Aplicação atual (v1.7.0):** HTML + CSS + JS com PWA, arquitetura hexagonal, IndexedDB criptografado, PIN e biometria por profissional, backup cifrado com senha própria, permissões, auditoria e produtos (lista, ficha, consumo, venda, comissão de venda e venda na comanda). | `python3 -m http.server 8080` dentro da pasta e abrir `http://localhost:8080`, ou servir por HTTPS. Veja `04-pwa/README.md`. |
 | `05-testes/` | Testes unitários (`unit/`, Node; 55 em 26/11/2026) e ponta a ponta via CDP: `e2e_cdp.py` (básico), `e2e_backup_cdp.py` (backup v2 e Esqueci o PIN), `e2e_regressao_cdp.py` (achados de 26/11) e `e2e_crud_cdp.py` (CRUD, separa BUG de REGRA), mais capturas de tela. Os scripts antigos de Playwright da v1.0.0 estão em `legado/`. | `05-testes/rodar.sh` roda tudo (`--so-unit` ou `--so-e2e` para uma parte). O e2e sobe o servidor e o Chrome sozinho em portas livres e precisa do pacote `websockets`. |
 
+## Para quem usa o app
+- Manual (instalar, uso diário, backup com senha, Esqueci o PIN): `03-documentacao/usuario/MANUAL.md`
+- Privacidade e LGPD: `03-documentacao/PRIVACIDADE-LGPD.md`
+
+## Para o time
+- Arquitetura: `03-documentacao/arquitetura.md` · Decisões registradas: `03-documentacao/adr/` · Pendências do dono do produto: `03-documentacao/DECISOES-PENDENTES.md` · Testes: `03-documentacao/TESTES.md`
+
 ## Ordem de leitura sugerida
 1. `03-documentacao/01-regras-de-negocio.md`
 2. `03-documentacao/02-requisitos-funcionais.md`

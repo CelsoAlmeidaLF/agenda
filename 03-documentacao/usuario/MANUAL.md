@@ -1,0 +1,108 @@
+---
+tipo: manual-do-usuario
+data: 2026-11-26
+autor: Paulo (Tech Lead)
+status: vigente (v1.7.0)
+---
+
+# Manual do Studio Agenda
+
+Para quem usa o app no dia a dia do salão ou estúdio. Endereço: **https://celsoalmeidalf.github.io/agenda/**
+
+> **Importante:** os dados ficam **só no aparelho** onde o app é usado. Se o aparelho quebrar ou for trocado, só um **backup** traz tudo de volta. Leia a parte 4.
+
+---
+
+## 1. Instalar
+
+O app é um site que vira aplicativo (PWA). Não precisa de loja.
+
+- **Android (Chrome):** abra o endereço, toque no menu de três pontos e depois em **Instalar app** (ou "Adicionar à tela inicial"). Use o Chrome atualizado; a biometria precisa dele e do bloqueio de tela ligado.
+- **iPhone (Safari):** abra o endereço, toque em **Compartilhar** e depois em **Adicionar à Tela de Início**. Use sempre pelo ícone. O Safari pode apagar dados de sites que ficam muitos dias sem uso.
+- **Computador (Chrome ou Edge):** abra o endereço e clique no ícone de instalar, na barra de endereço.
+
+Depois de instalar, entre em **Gestão › Segurança › Bloqueio, backup e dados** e ative o **Armazenamento persistente**. Isso pede ao navegador para não apagar os dados quando faltar espaço.
+
+**Atualizações** chegam sozinhas, na próxima abertura com internet. Os dados não são apagados. O app funciona sem internet depois da primeira abertura.
+
+Use **um aparelho só** para o estabelecimento (o do balcão ou o do dono). O app não sincroniza entre aparelhos.
+
+---
+
+## 2. Primeiro acesso
+
+1. Informe o nome do estabelecimento e o seu nome, e crie um **PIN de 6 números**. PINs fáceis (111111, 123456) são recusados.
+2. Se quiser treinar, marque **Incluir equipe, serviços e clientes de exemplo**. Não marque se for usar com dados reais.
+3. Entre com o PIN.
+4. Em **Gestão**, cadastre: horário de funcionamento, serviços (com preço e duração), profissionais e, para cada um, o PIN e as permissões.
+
+**Guarde o PIN.** Ele não pode ser recuperado (veja "Esqueci o PIN", na parte 5).
+
+---
+
+## 3. Uso diário
+
+### Entrar e sair
+- Escolha o seu nome e digite o PIN, ou use a **digital ou o rosto**, se você ativou em **Gestão › Meu PIN e biometria**.
+- O app **bloqueia sozinho** depois de alguns minutos sem uso (padrão: 5), com um aviso 30 segundos antes e o botão **Continuar**. Para bloquear na hora, use **Bloquear agora**, no menu.
+- Depois de 5 PINs errados, o acesso trava por um tempo que vai aumentando.
+
+### Agenda
+- A agenda do dia mostra uma coluna por profissional. Toque num horário livre ou em **Novo horário**, na coluna do profissional.
+- Busque o cliente pelo nome ou celular, ou crie um novo ou siga como avulso. Escolha o serviço e salve.
+- O app não deixa marcar por cima de outro atendimento do mesmo profissional, fora do horário de funcionamento ou num bloqueio (almoço, ausência).
+- Um horário que já passou só é aceito com confirmação.
+- **Lembretes por WhatsApp:** abre o WhatsApp com a mensagem pronta para cada cliente do dia que está na tela (abra a agenda de amanhã para avisar os de amanhã). Você envia e o app marca como avisado.
+
+### Comanda, fechamento e pagamento
+- A comanda junta tudo do cliente no dia. Nela você muda o status (Marcado, Confirmado, Em espera, Iniciado, Atrasado, Cancelado) e adiciona produtos pela aba **Produto**.
+- **Fechamento:** confira os itens, aplique desconto por item e gorjeta (indicando o profissional) e veja o total.
+- **Pagamento:** Pix, dinheiro, débito, crédito ou crédito do cliente, podendo dividir entre formas. O app só confirma quando o valor fecha ("Faltam R$ ..."). Também é possível pagar só uma parte ou **continuar sem pagamento**: o que falta vira débito na conta do cliente.
+
+### Caixa
+- Se o fechamento de caixa estiver ligado, abra o caixa do dia com o **valor inicial** antes de receber.
+- Em **Financeiro › Caixa** você lança entradas e saídas e vê o dinheiro na gaveta.
+
+### Equipe e relatórios
+- **Equipe:** saldo e conta corrente de cada profissional (comissões, gorjetas, recibos, adiantamentos).
+- **Relatórios:** faturamento do mês, atendimentos, comissões, serviços e produtos mais vendidos, evolução de 6 meses.
+
+---
+
+## 4. Backup e restauração (com senha)
+
+O backup é a **única** forma de recuperar os dados se o aparelho quebrar, for trocado ou o navegador apagar o site.
+
+### Fazer backup
+1. **Gestão › Segurança › Bloqueio, backup e dados › Backup.**
+2. Crie uma **senha do backup**: no mínimo 12 caracteres (uma frase com 4 palavras serve). **Não é o seu PIN.** Repita a senha.
+3. Toque em **Baixar backup criptografado**. O arquivo `studio-agenda-backup-AAAA-MM-DD.json` vai para os downloads.
+4. Guarde o arquivo **fora do aparelho** (e-mail para si mesmo, Google Drive, computador).
+5. Anote a senha num lugar seguro e **separado do arquivo**. **Sem a senha, o arquivo não abre, e não há como recuperá-la.**
+
+Sugestão: faça backup **toda semana** e sempre antes de trocar de aparelho.
+
+### Restaurar
+- **Com o app aberto:** Gestão › Segurança › Bloqueio, backup e dados › escolha o arquivo, digite a senha do backup (e o seu PIN) e toque em **Restaurar backup**. **Os dados atuais são substituídos** pelos do backup.
+- **Num aparelho novo ou sem PIN:** na tela de entrada, toque em **Esqueci o PIN** › **Restaurar backup** › escolha o arquivo e digite a senha do backup.
+- Depois de restaurar, entre com o PIN que cada profissional tinha **na data do backup**.
+- **Backup antigo** (feito até a versão 1.6.2): ele não tem senha. O app pede o PIN de um profissional da época. Depois de restaurar, faça um backup novo, com senha, e apague o antigo, que é menos protegido.
+
+---
+
+## 5. Esqueci o PIN
+
+O PIN é a chave dos dados e **não pode ser recuperado**. Há três caminhos:
+
+1. **Outro gestor redefine o seu PIN**, em Gestão › Profissionais. É o caminho mais simples.
+2. **Restaurar um backup**, pela tela de entrada (**Esqueci o PIN**). Precisa do arquivo e da senha do backup.
+3. **Apagar tudo e começar do zero**, pela tela de entrada (**Esqueci o PIN**), digitando **APAGAR TUDO**. Não pode ser desfeito. Os dados só voltam se houver backup e senha.
+
+---
+
+## 6. Segurança no dia a dia
+
+- Cada profissional usa o próprio PIN. Não compartilhe.
+- Quando alguém sair da equipe: **inative** a pessoa (o PIN dela deixa de valer) e, se quiser garantia total, use **Trocar a chave dos dados** (Segurança). Depois disso, os outros PINs são recriados pelo gestor, e backups e cópias antigas não abrem os dados novos.
+- Deixe o bloqueio de tela do aparelho ligado.
+- Privacidade e responsabilidades: veja `PRIVACIDADE-LGPD.md`.

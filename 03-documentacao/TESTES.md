@@ -1,0 +1,85 @@
+---
+tipo: guia-de-testes
+data: 2026-11-26
+autor: Paulo (Tech Lead)
+status: vigente (v1.7.0)
+---
+
+# Testes — Agenda genérica (Studio Agenda)
+
+Como rodar, o que cada suíte cobre e como ler o resultado. Os testes ficam em `05-testes/`, e todos os comandos abaixo rodam a partir da pasta `studio-agenda-completo/`.
+
+## Pré-requisitos
+
+| Para | Precisa de |
+|---|---|
+| Unitários | Node 20 ou mais novo. Sem navegador e sem `npm install` (zero dependências) |
+| Ponta a ponta (e2e) | `python3`, o pacote Python `websockets` (`pip install websockets`) e Chrome, Chromium ou Brave |
+
+## Comandos
+
+```bash
+05-testes/rodar.sh               # tudo: unit + autoteste da infra + 4 e2e; sai com 0 só se tudo passar
+05-testes/rodar.sh --so-unit     # só unitários
+05-testes/rodar.sh --so-e2e      # só infra + e2e
+node --test 05-testes/unit/      # unitários direto (55 testes em 26/11/2026)
+python3 05-testes/e2e_cdp.py     # um e2e isolado (vale para os outros arquivos e2e_*.py)
+```
+
+### Variáveis de ambiente
+
+| Variável | Para quê | Padrão |
+|---|---|---|
+| `CHROME` | caminho do navegador | o primeiro que achar entre `google-chrome`, `chromium` e `brave-browser` (a ordem varia por arquivo) |
+| `SA_APP` | servir outra cópia do app (ex.: uma versão congelada) | `04-pwa/` |
+| `SA_SAIDA` | pasta das capturas de tela | `05-testes/saida/` (ignorada pelo git) |
+| `SA_PORTA_APP`, `SA_PORTA_CDP` | fixar as portas | portas livres escolhidas na hora |
+| `SA_SECOES` | rodar só algumas seções do e2e de CRUD (ex.: `agendamentos,clientes`) | todas |
+
+Cada e2e sobe o próprio servidor estático e um Chrome headless com a CSP ativa. Nada fica rodando depois.
+
+## O que cada suíte cobre
+
+| Arquivo | Cobre | Como falha |
+|---|---|---|
+| `unit/seguranca.test.mjs` (14) | a aplicação não expõe o cofre; escalada de privilégio; troca de PIN; último gestor; inativar apaga o PIN; campos do estabelecimento; permissões de cliente e de comanda; validações nos casos de uso; integridade e tipo do registro; uma tentativa de PIN por vez; backup no formato antigo; troca da chave dos dados; regras puras do domínio | `node --test` padrão |
+| `unit/agenda-vinculos.test.mjs` (13) | B1 a B8 de 18/11 (vínculos inativos, celular com DDI, e-mail, preço inválido) e T-11 (duração e nome congelados ao editar) | idem |
+| `unit/backup-v2.test.mjs` (8) | regras da senha do backup; arquivo todo cifrado; ida e volta; senha errada; arquivo adulterado ou com custo fora da faixa; formato antigo; "Esqueci o PIN"; sem datas em claro | idem |
+| `unit/biometria.test.mjs` (6) | ativar, entrar sem PIN, segredo errado, troca de PIN, desativar, backup e troca de chave, app sem biometria | idem |
+| `unit/produtos.test.mjs` (6) | CA-06, CA-07, validações, permissões, produto e serviço na mesma comanda | idem |
+| `unit/dinheiro.test.mjs` (5) | "1.500" como R$ 1.500,00; pagamento parcial; item cancelado em comanda fechada; estorno só com o caixa aberto | idem |
+| `unit/decisoes-celso.test.mjs` (3) | R1 (preço obrigatório), R4 (reativar cliente), R5 (horário passado pede confirmação) | idem |
+| `infra_selftest.py` | portas livres e reconexão do CDP quando o WebSocket cai | código 1 |
+| `e2e_cdp.py` | fluxo básico em celular de 390 px: configuração com PIN fraco recusado, PIN errado, agenda, comanda, produto, pagamento parcial e caixa, biometria com autenticador virtual, layout em tablet e notebook, segunda aba travada, sem rolagem horizontal | para no primeiro erro |
+| `e2e_backup_cdp.py` | exportar com senha, restaurar com sessão aberta, Esqueci o PIN (arquivo inválido, senha errada, senha certa) e APAGAR TUDO | para no primeiro erro |
+| `e2e_regressao_cdp.py` | achados U-01 a U-17 e S-11 de 26/11 (foco, contraste, toque, aviso de bloqueio, antienquadramento) | PASS/FAIL por achado; código 1 se algum falhar |
+| `e2e_crud_cdp.py` | CRUD de serviços, profissionais, clientes e agendamentos (criar, remarcar, cancelar, conflitos, vínculos, persistência) | ver abaixo |
+| `legado/` | scripts Playwright da v1.0.0 | não rodam mais; só histórico |
+
+### Como ler o e2e de CRUD
+
+Cada verificação vira `PASS` ou `FAIL`, com um tipo:
+- **BUG:** o código não cumpre o esperado. Um `FAIL` desse tipo faz o processo sair com código 1.
+- **REGRA:** a regra de negócio é omissa ou ambígua. O check só documenta o comportamento atual e **não** reprova. A decisão é do Celso (ver `DECISOES-PENDENTES.md`).
+
+## Rastreabilidade dos critérios de aceite
+
+Os critérios CA-01 a CA-07 estão em `02-requisitos-funcionais.md`. Situação em 26/11/2026:
+
+| CA | O que exige | Coberto por | Situação |
+|---|---|---|---|
+| CA-01 · agendar sem conflito | recusar sobreposição e dizer com quem | `e2e_crud_cdp.py`, checks AGD-07 a AGD-10 (sobreposição, mesmo horário, encaixe colado permitido) | Coberto (a mensagem do app é "já tem um atendimento", não o texto literal do CA) |
+| CA-02 · fechar e pagar | caixa +R$ 100 em Pix, comissões de R$ 16,00 e R$ 24,00, itens Pago | nenhum teste com estes valores | **Sem teste automatizado** |
+| CA-03 · pagamento dividido | "Faltam R$ 5,00" e confirmar desabilitado | regra no código (`casos/financeiro.js` e `telas/comanda.js`); nenhum teste confere | **Sem teste automatizado** |
+| CA-04 · permissão de contatos | profissional sem acesso a contatos vê só o nome | `seguranca.test.mjs` cobre permissão de cliente e de comanda, mas não os contatos | **Sem teste automatizado** |
+| CA-05 · caixa com valor inicial | pedir o valor inicial antes de receber | `e2e_cdp.py` (pagamento parcial com abertura do caixa); `dinheiro.test.mjs` (estorno só com caixa aberto) | Parcial |
+| CA-06 · venda de produto com comissão | caixa, "Comissão de venda" de R$ 4,00, relatório, fora da grade | `produtos.test.mjs` (CA-06) e `e2e_cdp.py` (produto fora da agenda) | Coberto |
+| CA-07 · venda inativa | recusar ativar a venda sem preço | `produtos.test.mjs` (CA-07) | Coberto |
+
+Próximo passo sugerido para o QA: um teste unitário por CA descoberto (CA-02, CA-03, CA-04), com os valores literais do critério.
+
+## Antes de publicar
+
+1. `05-testes/rodar.sh` com `RESULTADO: TUDO OK`.
+2. Versão igual em `04-pwa/js/main.js` (`VERSAO`) e `04-pwa/sw.js` (`VERSION`), com a entrada no `CHANGELOG.md`.
+3. Arquivo novo em `04-pwa/js/` precisa entrar no `SHELL` do `sw.js`, senão funciona online e quebra offline. Hoje nenhum teste confere isso (achado T-15).

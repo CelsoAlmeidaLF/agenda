@@ -34,7 +34,7 @@
 ## 2. Modelo de dados
 
 - **RT-05 · Multiestabelecimento.** **Planejado, depende do ADR-002** (`.documents/AGENDAS/adr/ADR-002`; o app hoje é local, sem servidor). Hoje cada aparelho guarda um estabelecimento. Toda coleção fica sob `estabelecimentos/{estId}/...`. Nenhum documento existe fora de um estabelecimento.
-- **RT-06 · Entidades principais:**
+- **RT-06 · Entidades principais** (desenho-alvo de 22/10/2026; os nomes reais do código v1.7.0 estão na tabela "RT-06b" logo abaixo):
 
   | Entidade | Campos-chave |
   |---|---|
@@ -49,6 +49,24 @@
   | Lancamento | id, conta (caixa \| cliente:{id} \| profissional:{id}), tipo, valorCentavos (+/−), origem (fechamentoId…), data, autor |
   | Bloqueio | id, profissionalId, inicio, fim, motivo |
   | Auditoria | id, acao, entidade, antes, depois, autor, em |
+
+- **RT-06b · Registros reais (v1.7.0).** Cada registro é guardado cifrado no IndexedDB com id `tipo:uuid`. Os tipos e os campos são os gravados pelos casos de uso em `04-pwa/js/application/casos/`:
+
+  | Tipo | Entidade | Campos no código | Diferenças em relação ao RT-06 |
+  |---|---|---|---|
+  | `est` | Estabelecimento (registro único `est`) | nome, servicoPrincipal, razao, cnpj, endereco{cep, rua, num, comp, bairro, cidade, uf}, tel1, tel2, email, horario, slot, usaCaixa, lockMin, seqFech, seqProd | `usaFechamentoCaixa` vira `usaCaixa`; sem `plano`; `slot` é o intervalo da agenda; contadores `seqFech`/`seqProd` |
+  | `prof` | Profissional | nome, sigla, cor, area, comissao, ativo, atende, perm{} | `comissaoPct` vira `comissao`; `permissoes` vira `perm`; `atende` (atende clientes); favoritos ficam no cliente |
+  | `cli` | Cliente | nome, cel, email, obs, ativo, criadoEm, favoritos[] | `celular` vira `cel` (normalizado sem DDI 55) |
+  | `srv` | Serviço | nome, categoria, duracao, preco, profs[], ativo | `duracaoMin` vira `duracao`; `precoCentavos` vira `preco` (já em centavos); sem `comissaoPct` por serviço (RN-27 [A CONFIRMAR]) |
+  | `prod` | Produto | codigo, nome, categoria, ativo, consumo{unidade, precoInterno, precoProf}, venda{ativo, preco}, comissoes{profId: pct}, criadoEm, criadoPor, alteradoEm, alteradoPor | igual ao RT-06 |
+  | `comanda` | Comanda | cliId, avulso, data, status (aberta/fechada), fechId, criadaEm | `clienteId` vira `cliId`; `avulsoNome` vira `avulso`; `fechamentoId` vira `fechId` |
+  | `item` | Item da comanda | comandaId, tipo (`produto`; ausente = serviço), prodId, qtd, unit (só produto), cliId, avulso, data, hora, duracao, profId, srvId, nome, preco, nota, status, notificado, criadoPor, criadoEm | `inicio` vira `hora`; `notaInterna` vira `nota`; `duracao` e `nome` congelados no agendamento (T-11) |
+  | `fech` | Fechamento | numero, comandaId, cliId, avulso, data, linhas[], gorjeta{profId, valor}, bruto, desconto, total, pagamentos[{forma, valor}], pendente, autor, em, anulado{por, em} | gorjeta única com profissional, não lista; `dataFechamento` vira `data` |
+  | `lanc` | Lançamento | conta, tipo, valor, forma, origem, autor, em (e campos de contexto) | `valorCentavos` vira `valor` |
+  | `cx` | Caixa do dia (id = data) | data, inicial, abertoPor, em | não estava no RT-06 |
+  | `bloq` | Bloqueio | profId, data, inicio, fim, motivo | `profissionalId` vira `profId`; dia em `data` |
+  | `audit` | Auditoria | em, autor, acao, alvo, detalhe | sem `antes`/`depois`: o detalhe é texto curto |
+  | `keys` (store à parte) | Chave por profissional | chave dos dados embrulhada pelo PIN e, se houver, pela biometria | ver `SEGURANCA.md` §1 |
 
 - **RT-07 · Dinheiro em centavos inteiros** (RNF-23). Formatação só na borda, com `Intl.NumberFormat('pt-BR', {style:'currency', currency:'BRL'})`.
 - **RT-08 · Datas.** Persistir em ISO 8601 com fuso. A "data de negócio" (dia do caixa, dia da agenda) é `yyyy-mm-dd` calculada em America/Sao_Paulo.
@@ -81,7 +99,7 @@
 
 ## 6. Qualidade e entrega
 
-- **RT-26 · Testes:** unitários no `domain` e no `application` (sem DOM); testes de contrato para cada adapter de repositório; E2E dos fluxos CA-01 a CA-05 (ver Requisitos Funcionais).
+- **RT-26 · Testes:** unitários no `domain` e no `application` (sem DOM); testes de contrato para cada adapter de repositório; E2E dos fluxos CA-01 a CA-05 (ver Requisitos Funcionais). Rastreabilidade dos critérios de aceite em [`TESTES.md`](TESTES.md#rastreabilidade-dos-critérios-de-aceite): hoje CA-01, CA-05 (parcial), CA-06 e CA-07 têm teste automatizado; CA-02, CA-03 e CA-04 ainda não.
 - **RT-27 · Ambientes:** Hoje: desenvolvimento (localhost/SHTTPS) e produção no GitHub Pages. Homologação em projeto Firebase: **Planejado, depende do ADR-002** (`.documents/AGENDAS/adr/ADR-002`; o app hoje é local, sem servidor). Texto original: desenvolvimento (localhost/SHTTPS), homologação (projeto Firebase separado) e produção.
 - **RT-28 · Versionamento:** SemVer no app, hoje em **1.7.0** (`04-pwa/js/main.js` e `04-pwa/sw.js`, histórico no `CHANGELOG.md`). Migrações de esquema versionadas no adapter de persistência: ainda não existem (achado T-13).
 - **RT-29 · Observabilidade:** **Planejado, depende do ADR-002** (`.documents/AGENDAS/adr/ADR-002`; o app hoje é local, sem servidor). Hoje não há telemetria nem envio de log. registrar erros não tratados e falhas de sincronização com o ID do estabelecimento, sem dados pessoais no log.
