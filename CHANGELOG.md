@@ -13,6 +13,14 @@ Os códigos entre parênteses (S-, T-, U-, B-, R-) são achados de revisões: os
 - Telas passam a ler nome, cor e comportamento da configuração.
 - **Tela Status dos agendamentos** (Gestão › Estabelecimento): lista com selos (sistema, inicial, inativo, em uso), reordenação por botões subir e descer com aviso ao leitor de tela, escolha do status inicial, folha de edição (nome, cor com aviso de contraste abaixo de 4,5:1, três interruptores de comportamento, transições em checkboxes, ativar e desativar com aviso das setas, excluir desabilitado com o motivo) e "Novo status" com a opção de permitir chegar a ele a partir de todos. Estilos em `.designers/templates/studio-claro/scss/partes/_14-status.scss`. E2E novo `05-testes/e2e_status_cdp.py` (35 checks).
 
+### Correções da validação (QA-01 a QA-04, Thiago)
+- **QA-01, fechamento e cobrança (alta):** o fechamento e a prévia passam a incluir os itens cujo status **ocupa horário OU conta como pendente**. Só fica de fora quem tem as duas flags desligadas (o Cancelado da semente, então nada muda na configuração padrão). Antes, um status com "Ocupa horário" desligado e "Pendente" ligado deixava o item sem cobrança, preso em Comissões previstas. A anulação devolve o item a Confirmado enquanto ele entra no fechamento; se o gestor desligou as duas flags do Confirmado, volta para o status inicial (ou o primeiro status ativo que entre), para o item poder ser fechado de novo.
+- **QA-02, conflito ao ligar "Ocupa horário" (média):** ligar a flag num status que já tem itens confere os itens de hoje em diante com os demais que ocupam horário. Havendo conflito, recusa e diz quantos são e o primeiro (data, hora e profissional); nada é gravado.
+- **QA-03, restauração de backup (média/baixa):** `restaurarBackup` valida `est.statuses` e `statusInicial` com a mesma validação da edição (os 7 status de sistema, cores, transições, inicial) e recusa o backup inválido com mensagem clara, sem tocar na base. Limites novos: nome até 24 caracteres (já valia), identificador até 40, até 60 status, até 60 transições por status, ordem limitada.
+- **QA-04, escritas simultâneas (baixa):** `salvarStatus`, `excluirStatus`, `definirStatusInicial` e `reordenarStatus` passam por uma fila: cada uma lê a lista já gravada pela anterior e uma falha não trava as seguintes.
+- **Service worker:** o `install` usa `new Request(url, { cache: 'reload' })` no `addAll`, para o cache novo nunca guardar arquivo velho do cache HTTP do Pages (max-age=600). Versão segue 1.8.0, ainda não publicada.
+- Texto dos interruptores da tela Status: pendente de ajuste pelo Filipe (as duas flags agora também decidem a cobrança).
+
 ## [1.7.0] — 2026-11-26
 
 Versão de correção após a análise das agendas: segurança do backup, acessibilidade e testes estáveis.

@@ -1,4 +1,4 @@
-# Studio Agenda — PWA (v1.7.0)
+# Studio Agenda — PWA (v1.8.0)
 
 Sistema de agenda, comandas, caixa e comissões para salões e estúdios.
 HTML + CSS + JavaScript puro (módulos ES), sem framework e sem dependências externas.
@@ -106,9 +106,17 @@ As regras ficam no template Studio Claro 1.3 (parte `12-telas-e-orientacao`).
 
 ## Versões
 
-Versão atual: **1.7.0**. O histórico completo está em [`../CHANGELOG.md`](../CHANGELOG.md). A versão fica no código em `js/main.js` (`VERSAO`) e em `sw.js` (`VERSION`), e os dois precisam ser iguais.
+Versão atual: **1.8.0**. O histórico completo está em [`../CHANGELOG.md`](../CHANGELOG.md). A versão fica no código em `js/main.js` (`VERSAO`) e em `sw.js` (`VERSION`), e os dois precisam ser iguais.
 
-## Testado (v1.7.0)
+## Testado (v1.8.0)
+
+Números da validação do Thiago em 01/12/2026 e da suíte depois das correções QA-01 a QA-04:
+
+- **Unitários:** 107 testes, todos passando, nenhum `todo` (antes das correções: 103 testes, 13 `todo` dos bugs abertos).
+- **E2E:** regressão U-01 a U-17 38/38, tela de status 35/35, QA status (XSS, 360 px, service worker offline) 12/12, QA atualização 1.7.0 para 1.8.0 10/10, CRUD 156 checks (149 PASS, 0 BUG, 7 REGRA/dúvida conhecidos).
+- `bash 05-testes/rodar.sh`: TUDO OK. Cobertura de código em % não é medida (sem ferramenta configurada).
+
+Cobertura funcional herdada da 1.7.0:
 
 - **Unitários (`05-testes/unit/`):**
   - a aplicação não expõe o cofre;
