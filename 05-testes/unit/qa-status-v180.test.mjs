@@ -106,11 +106,10 @@ test('QA-R2a3 anulação devolve o item a um status que entra no fechamento (Con
   const f1 = await m.app.fechar(a.comandaId, { linhas: m.app.previaFechamento(a.comandaId), data: DIA, pagamentos: [{ forma: 'pix', valor: a.preco }] });
   await m.app.anularFechamento(f1.id);
   assert.equal(m.app.item(a.id).status, 'confirmado');
-  // gestor desliga as duas flags do Confirmado: a anulação não pode deixar o item fora do fechamento
-  await m.app.salvarStatus({ id: 'confirmado', ocupaHorario: false, pendente: false });
-  const f2 = await m.app.fechar(a.comandaId, { linhas: m.app.previaFechamento(a.comandaId), data: DIA, pagamentos: [{ forma: 'pix', valor: a.preco }] }).catch(() => null);
-  assert.equal(f2, null, 'item confirmado sem flags está fora do fechamento');
+  // com item aberto em Confirmado, desligar as duas flags é recusado (QA-05); movido o item, o gestor pode desligar
+  await assert.rejects(m.app.salvarStatus({ id: 'confirmado', ocupaHorario: false, pendente: false }), /Mova-os para outro status/);
   await m.app.mudarStatus(a.id, 'marcado');
+  await m.app.salvarStatus({ id: 'confirmado', ocupaHorario: false, pendente: false });
   const f3 = await m.app.fechar(a.comandaId, { linhas: m.app.previaFechamento(a.comandaId), data: DIA, pagamentos: [{ forma: 'pix', valor: a.preco }] });
   await m.app.anularFechamento(f3.id);
   assert.equal(m.app.item(a.id).status, 'marcado');
@@ -421,26 +420,29 @@ test('RT-1 matriz das flags: entra no fechamento sse ocupa OU pendente; item ate
   }
 });
 
-test('RT-1b caminho restante: desligar as DUAS flags de status que já tem item aberto tira o item da cobrança', { todo: 'QA-05' }, async () => {
+test('RT-1b caminho restante: desligar as DUAS flags de status que já tem item aberto tira o item da cobrança', async () => {
   const m = await prontoComoAdmin();
   const a = await mkAg(m, '09:00'); const b = await mkAg(m, '11:00', { cliId: a.cliId });
   await m.app.mudarStatus(b.id, 'iniciado'); // atendimento em andamento
-  let aceitou = true;
-  try { await m.app.salvarStatus({ id: 'iniciado', ocupaHorario: false, pendente: false }); } catch { aceitou = false; }
-  if (aceitou) {
-    await fechaTudo(m, a.comandaId);
-    assert.equal(m.app.item(b.id).status, 'pago', 'item Iniciado ficou sem cobrança após mudança de flags');
-  }
+  await assert.rejects(m.app.salvarStatus({ id: 'iniciado', ocupaHorario: false, pendente: false }), /1 item aberto.*22\/10\/2026 às 11:00, Camila Rocha.*Mova-os para outro status antes/);
+  assert.equal(m.app.statusDe('iniciado').ocupaHorario, true, 'nada foi gravado');
+  // desligar só uma das flags segue livre; o item continua cobrado
+  await m.app.salvarStatus({ id: 'iniciado', ocupaHorario: false });
+  await m.app.salvarStatus({ id: 'iniciado', ocupaHorario: true, pendente: false });
+  await m.app.salvarStatus({ id: 'iniciado', ativo: false });
+  await fechaTudo(m, a.comandaId);
+  assert.equal(m.app.item(b.id).status, 'pago');
+  // sem itens abertos, desligar as duas é livre; depois de mover os itens também
+  const x = await m.app.salvarStatus({ nome: 'Livre', cor: '#112233' });
+  await m.app.salvarStatus({ id: x.id, ocupaHorario: false, pendente: false });
 });
 
 test('RT-2 anulação com Confirmado alterado: volta ao inicial; sem inicial cobrável, ao primeiro ativo cobrável; e fecha de novo', async () => {
   // a) Confirmado sem as duas flags -> inicial (Marcado)
   let m = await prontoComoAdmin();
-  let a = await mkAg(m, '09:00'); await m.app.mudarStatus(a.id, 'confirmado');
+  let a = await mkAg(m, '09:00'); // nasce em Marcado, sem item em Confirmado
   await m.app.salvarStatus({ id: 'confirmado', ocupaHorario: false, pendente: false });
-  let { f } = await fechaTudo(m, a.comandaId).catch((e) => ({ f: null, e }));
-  // Confirmado deixou de ser cobrável: o item não fecha (comanda sem itens cobráveis) -> usa o item em outro status
-  if (!f) { await m.app.mudarStatus(a.id, 'marcado'); ({ f } = await fechaTudo(m, a.comandaId)); }
+  let { f } = await fechaTudo(m, a.comandaId);
   await m.app.anularFechamento(f.id);
   assert.equal(m.app.item(a.id).status, 'marcado');
   ({ f } = await fechaTudo(m, a.comandaId)); // pode fechar de novo
@@ -448,14 +450,13 @@ test('RT-2 anulação com Confirmado alterado: volta ao inicial; sem inicial cob
   // b) Confirmado e inicial sem flags, outro ativo cobrável -> primeiro ativo cobrável pela ordem
   m = await prontoComoAdmin();
   a = await mkAg(m, '09:00');
+  await m.app.mudarStatus(a.id, 'espera'); // sai de Marcado antes de desligar as flags dele (QA-05)
   await m.app.salvarStatus({ id: 'confirmado', ocupaHorario: false, pendente: false });
   await m.app.salvarStatus({ id: 'marcado', ocupaHorario: false, pendente: false });
-  await assert.rejects(fechaTudo(m, a.comandaId)); // marcado já não cobra
-  await m.app.salvarStatus({ id: 'marcado', pendente: true });
   ({ f } = await fechaTudo(m, a.comandaId));
-  await m.app.salvarStatus({ id: 'marcado', pendente: false });
   await m.app.anularFechamento(f.id);
   const volta = m.app.item(a.id).status;
+  assert.equal(volta, 'espera');
   assert.equal(m.app.statusDe(volta).ativo, true);
   assert.ok(volta !== 'pago' && volta !== 'cancelado', volta);
   assert.ok(m.app.statusDe(volta).ocupaHorario || m.app.statusDe(volta).pendente, 'voltou para status não cobrável: ' + volta);

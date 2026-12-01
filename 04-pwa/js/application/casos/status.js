@@ -83,6 +83,14 @@ export function casosStatus(ctx, d) {
           throw new Error(`Não dá para ligar "Ocupa horário" em "${nome}": ${cs.length === 1 ? '1 conflito de horário' : `${cs.length} conflitos de horário`} com itens que já ocupam a agenda. O primeiro: ${dataBR(a.data)} às ${a.hora}, ${ctx.nomeProf(a.profId)} (conflita com ${o.hora}). Mude ou cancele um dos itens antes.`);
         }
       }
+      // Deixar de ser cobrável (as duas flags desligadas) com itens abertos no status os tiraria do fechamento sem aviso (QA-05).
+      if (atual && (atual.ocupaHorario || atual.pendente) && !flags.ocupaHorario && !flags.pendente) {
+        const abertos = R.all('item').filter((i) => i.status === atual.id).sort((x, y) => (x.data + x.hora).localeCompare(y.data + y.hora));
+        if (abertos.length) {
+          const p = abertos[0];
+          throw new Error(`Não dá para desligar "Ocupa horário" e "Conta como pendente" juntos em "${nome}": ${abertos.length === 1 ? '1 item aberto usa' : `${abertos.length} itens abertos usam`} este status e ficariam fora da cobrança. O primeiro: ${dataBR(p.data)} às ${p.hora}, ${ctx.nomeProf(p.profId)}. Mova-os para outro status antes.`);
+        }
+      }
       // Desativar tira o status dos destinos dos outros (senão a lista fica apontando para um status desativado).
       if (atual && atual.ativo && !ativo) for (const s of nova) if (s.id !== obj.id) s.transicoes = s.transicoes.filter((t) => t !== obj.id);
       await gravar(nova, atual ? 'Editou status' : 'Criou status', nome, `${cor}${ativo ? '' : ' · desativado'}`);
