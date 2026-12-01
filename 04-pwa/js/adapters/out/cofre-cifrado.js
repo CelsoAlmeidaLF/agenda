@@ -284,7 +284,9 @@ export function createCofreCifrado({ db }) {
 
   // Restaura só se o segredo abrir o backup (v2: senha; v1: PIN) e todos os registros passarem na verificação
   // de integridade. A troca é feita numa única transação: se falhar, os dados atuais continuam como estavam.
-  async function importBackup(text, segredo) {
+  // `validar(get)` (opcional) confere o conteúdo já decifrado; get(tipo, id) lê um registro do backup. Se devolver texto, recusa
+  // com essa mensagem antes de tocar na base.
+  async function importBackup(text, segredo, validar) {
     if (tentando) throw new Error('Aguarde a verificação anterior.');
     tentando = true;
     try {
@@ -308,8 +310,10 @@ export function createCofreCifrado({ db }) {
         dek = await dekDoV1(pacote.keys, String(segredo ?? ''));
       } else throw new Error('Versão de backup não suportada. Atualize o Studio Agenda.');
       const { keys, recs, meta } = pacote;
-      const { bad } = await decryptAll(dek, recs);
+      const { out, bad } = await decryptAll(dek, recs);
       if (bad) throw new Error(`O backup tem ${bad} registro(s) adulterado(s) ou corrompido(s). Nada foi alterado.`);
+      const problema = typeof validar === 'function' ? validar((type, id) => out.get(type)?.get(id) || null) : null;
+      if (problema) throw new Error(`${problema} Nada foi alterado.`);
       await db.replace(['recs', 'keys', 'meta'], [
         ...meta.map((m) => ({ store: 'meta', val: m })),
         ...keys.map((k) => ({ store: 'keys', val: k })),

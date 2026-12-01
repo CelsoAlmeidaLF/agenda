@@ -8,7 +8,7 @@
 //                 commit(ops) grava tudo ou nada. ops: {put: tipo, obj} | {del: tipo, id} |
 //                 {putKey: prof, pin} | {delKey: profId} | {keyLabel: prof}
 //   Chaves:       hasLogin(profId), verifyPin(pin) (PIN de quem está na sessão), rotateDEK(pin) -> nº de acessos removidos
-//   Backup:       exportBackup(senha) -> texto (v2, cifrado pela senha), importBackup(texto, segredo: senha v2 ou PIN v1),
+//   Backup:       exportBackup(senha) -> texto (v2, cifrado pela senha), importBackup(texto, segredo: senha v2 ou PIN v1, validar?(get) -> mensagem|null),
 //                 formatoBackup(texto) -> 0|1|2, wipe()
 //   Biometria:    bioInfo(profId) -> {credentialId, prfSalt}|null, loginBio(profId, segredo) -> prof,
 //                 enableBio(pin, {credentialId, prfSalt, secret}) -> id anterior|null, disableBio() -> id anterior|null

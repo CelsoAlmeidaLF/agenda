@@ -236,12 +236,16 @@ test('flags por status: ocupaHorario, pendente e lembrete decidem o comportament
   // Voltar para um status que ocupa horário passa pela validação de conflito.
   await m.app.salvarStatus({ id: tel.id, transicoes: ['marcado'] });
   await assert.rejects(m.app.mudarStatus(a.id, 'marcado'), /já tem um atendimento/);
+  // Ligar "Ocupa horário" com o item em conflito é recusado (QA-02); liberado o horário, liga.
+  await assert.rejects(m.app.salvarStatus({ id: tel.id, ocupaHorario: true, pendente: true, lembrete: false }), /1 conflito/);
+  await m.app.mudarStatus(b.id, 'cancelado');
   // Editar o comportamento depois: agora ocupa e é pendente.
   const ed = await m.app.salvarStatus({ id: tel.id, ocupaHorario: true, pendente: true, lembrete: false });
   assert.deepEqual([ed.ocupaHorario, ed.pendente, ed.lembrete], [true, true, false]);
   // Cancelado também é editável: deixar de liberar o horário.
-  await m.app.salvarStatus({ id: 'cancelado', ocupaHorario: true });
-  assert.equal(m.app.statusDe('cancelado').ocupaHorario, true);
+  // Há um cancelado às 09:00 e outro item ocupando 09:00: ligar a flag do Cancelado criaria conflito e é recusado.
+  await assert.rejects(m.app.salvarStatus({ id: 'cancelado', ocupaHorario: true }), /1 conflito/);
+  assert.equal(m.app.statusDe('cancelado').ocupaHorario, false);
 });
 
 test('status inicial configurável: novos agendamentos, RN-07, e travas', async () => {

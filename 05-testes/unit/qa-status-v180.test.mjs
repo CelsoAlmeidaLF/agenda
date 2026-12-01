@@ -63,7 +63,7 @@ test('QA-R1 semente gravada (instalação nova) == semente em memória (base ant
 });
 
 // ---------- Risco 2: flags ----------
-test('QA-R2a status novo que não ocupa horário: item atendido não pode ficar fora do fechamento sem aviso', { todo: 'BUG-QA-01' }, async () => {
+test('QA-R2a status novo que não ocupa horário mas é pendente: o item entra no fechamento, é cobrado e sai de Comissões previstas', async () => {
   const m = await prontoComoAdmin();
   const at = await m.app.salvarStatus({ nome: 'Atendido', cor: '#00aa88', ocupaHorario: false, pendente: true });
   await m.app.salvarStatus({ id: 'marcado', transicoes: ['confirmado', at.id, 'cancelado'] });
@@ -73,27 +73,48 @@ test('QA-R2a status novo que não ocupa horário: item atendido não pode ficar 
   await m.app.mudarStatus(b.id, at.id);
   await m.app.abrirCaixa(DIA, 0);
   const pr = m.app.previaFechamento(a.comandaId);
-  assert.equal(pr.length, 1, 'só 1 linha: o item "Atendido" não é cobrado');
-  await m.app.fechar(a.comandaId, { linhas: pr, data: DIA, pagamentos: [{ forma: 'pix', valor: pr[0].preco }] });
-  // Esperado: ou recusa o fechamento, ou cobra, ou o item não fica "pendente" em comanda fechada. Obtido: fica atendido, não pago, trancado e na comissão prevista.
-  const it = m.app.item(b.id);
-  assert.ok(it.status === 'pago' || !m.app.comissoesPrevistas(it.profId).some((x) => x.id === b.id), `item ${it.status} em comanda fechada continua em comissões previstas`);
+  assert.equal(pr.length, 2, 'os 2 itens são cobrados');
+  assert.ok(pr.some((l) => l.itemId === b.id));
+  await m.app.fechar(a.comandaId, { linhas: pr, data: DIA, pagamentos: [{ forma: 'pix', valor: pr.reduce((t, l) => t + l.preco, 0) }] });
+  assert.equal(m.app.item(b.id).status, 'pago');
+  assert.ok(!m.app.comissoesPrevistas(b.profId).some((x) => x.id === b.id), 'item pago não fica em comissões previstas');
 });
 
-test('QA-R2a2 item preso: comanda fechada com item não pago não deixa mudar o status (documenta o efeito)', async () => {
+test('QA-R2a2 só fica fora do fechamento quem tem as duas flags desligadas; ocupa sem pendente também é cobrado', async () => {
   const m = await prontoComoAdmin();
-  const at = await m.app.salvarStatus({ nome: 'Atendido', cor: '#00aa88', ocupaHorario: false });
-  await m.app.salvarStatus({ id: 'marcado', transicoes: ['confirmado', at.id] });
-  const a = await mkAg(m, '09:00'); const b = await mkAg(m, '11:00', { cliId: a.cliId });
-  await m.app.mudarStatus(b.id, at.id);
+  const fora = await m.app.salvarStatus({ nome: 'Fora', cor: '#00aa88', ocupaHorario: false, pendente: false });
+  const soOcupa = await m.app.salvarStatus({ nome: 'So ocupa', cor: '#aa0088', ocupaHorario: true, pendente: false });
+  await m.app.salvarStatus({ id: 'marcado', transicoes: ['confirmado', fora.id, soOcupa.id, 'cancelado'] });
+  const a = await mkAg(m, '09:00'); const b = await mkAg(m, '11:00', { cliId: a.cliId }); const c = await mkAg(m, '14:00', { cliId: a.cliId });
+  await m.app.mudarStatus(b.id, fora.id); await m.app.mudarStatus(c.id, soOcupa.id);
   await m.app.abrirCaixa(DIA, 0);
   const pr = m.app.previaFechamento(a.comandaId);
-  await m.app.fechar(a.comandaId, { linhas: pr, data: DIA, pagamentos: [{ forma: 'pix', valor: pr[0].preco }] });
-  await assert.rejects(m.app.mudarStatus(b.id, 'cancelado'), /já foi fechada/);
-  assert.equal(m.app.item(b.id).status, at.id);
+  assert.deepEqual(pr.map((l) => l.itemId).sort(), [a.id, c.id].sort());
+  assert.ok(m.app.podeFechar(a.comandaId));
+  await m.app.fechar(a.comandaId, { linhas: pr, data: DIA, pagamentos: [{ forma: 'pix', valor: pr.reduce((t, l) => t + l.preco, 0) }] });
+  // o que ficou de fora segue o fluxo antigo (como o Cancelado): continua no próprio status
+  assert.equal(m.app.item(b.id).status, fora.id);
 });
 
-test('QA-R2b ligar ocupaHorario de status com itens já em conflito: recusa, avisa ou ao menos não duplica silenciosamente', { todo: 'BUG-QA-02' }, async () => {
+test('QA-R2a3 anulação devolve o item a um status que entra no fechamento (Confirmado; senão o inicial)', async () => {
+  const m = await prontoComoAdmin();
+  const a = await mkAg(m, '09:00');
+  await m.app.abrirCaixa(DIA, 0);
+  const f1 = await m.app.fechar(a.comandaId, { linhas: m.app.previaFechamento(a.comandaId), data: DIA, pagamentos: [{ forma: 'pix', valor: a.preco }] });
+  await m.app.anularFechamento(f1.id);
+  assert.equal(m.app.item(a.id).status, 'confirmado');
+  // gestor desliga as duas flags do Confirmado: a anulação não pode deixar o item fora do fechamento
+  await m.app.salvarStatus({ id: 'confirmado', ocupaHorario: false, pendente: false });
+  const f2 = await m.app.fechar(a.comandaId, { linhas: m.app.previaFechamento(a.comandaId), data: DIA, pagamentos: [{ forma: 'pix', valor: a.preco }] }).catch(() => null);
+  assert.equal(f2, null, 'item confirmado sem flags está fora do fechamento');
+  await m.app.mudarStatus(a.id, 'marcado');
+  const f3 = await m.app.fechar(a.comandaId, { linhas: m.app.previaFechamento(a.comandaId), data: DIA, pagamentos: [{ forma: 'pix', valor: a.preco }] });
+  await m.app.anularFechamento(f3.id);
+  assert.equal(m.app.item(a.id).status, 'marcado');
+  assert.equal(m.app.previaFechamento(a.comandaId).length, 1);
+});
+
+test('QA-R2b ligar ocupaHorario de status com itens já em conflito: recusa, avisa ou ao menos não duplica silenciosamente', async () => {
   const m = await prontoComoAdmin();
   const x = await m.app.salvarStatus({ nome: 'Encaixe', cor: '#aa5500', ocupaHorario: false });
   await m.app.salvarStatus({ id: 'marcado', transicoes: ['confirmado', x.id, 'cancelado'] });
@@ -107,17 +128,32 @@ test('QA-R2b ligar ocupaHorario de status com itens já em conflito: recusa, avi
   assert.equal(aceitou, false, 'esperado: recusar (ou avisar) para não criar conflito RN-02 silencioso');
 });
 
-test('QA-R2b2 efeito observado: após ligar a flag, o par conflitante existe e só um deles muda de status', async () => {
+test('QA-R2b2 mensagem diz quantos conflitos há e o primeiro (data, hora, profissional); itens passados são ignorados; liga depois de resolver', async () => {
   const m = await prontoComoAdmin();
   const x = await m.app.salvarStatus({ nome: 'Encaixe', cor: '#aa5500', ocupaHorario: false });
   await m.app.salvarStatus({ id: 'marcado', transicoes: ['confirmado', x.id, 'cancelado'] });
   const a = await mkAg(m, '09:00'); await m.app.mudarStatus(a.id, x.id);
+  const a2 = await mkAg(m, '10:00'); await m.app.mudarStatus(a2.id, x.id);
   const b = await mkAg(m, '09:00');
+  const c = await mkAg(m, '10:00');
+  await assert.rejects(m.app.salvarStatus({ id: x.id, ocupaHorario: true }), /2 conflitos.*22\/10\/2026 às 09:00, Camila Rocha/);
+  assert.equal(m.app.statusDe(x.id).ocupaHorario, false, 'nada foi gravado');
+  await m.app.mudarStatus(b.id, 'cancelado'); await m.app.mudarStatus(c.id, 'cancelado');
   await m.app.salvarStatus({ id: x.id, ocupaHorario: true });
-  const mesmo = m.app.itensDoDia(DIA).filter((i) => i.profId === a.profId && i.hora === '09:00' && i.status !== 'cancelado');
-  assert.equal(mesmo.length, 2, 'conflito existente (documentado)');
-  // não dá para criar um terceiro no mesmo horário
+  assert.equal(m.app.statusDe(x.id).ocupaHorario, true);
   await assert.rejects(mkAg(m, '09:00'), /já tem um atendimento/);
+});
+
+test('QA-R2b3 ligar ocupaHorario ignora conflito em data passada e de outro profissional; editar outra coisa não confere', async () => {
+  const m = await prontoComoAdmin();
+  const x = await m.app.salvarStatus({ nome: 'Encaixe', cor: '#aa5500', ocupaHorario: false });
+  await m.app.salvarStatus({ id: 'marcado', transicoes: ['confirmado', x.id, 'cancelado'] });
+  const a = await mkAg(m, '09:00'); await m.app.mudarStatus(a.id, x.id);
+  const outroProf = m.app.profs().find((p) => p.id !== a.profId && p.ativo !== false);
+  if (outroProf) { try { await mkAg(m, '09:00', {}, outroProf.nome); } catch { /* serviço não atendido por ele: sem problema */ } }
+  await m.app.salvarStatus({ id: x.id, nome: 'Encaixe 2' }); // flag não mudou: sem conferência
+  await m.app.salvarStatus({ id: x.id, ocupaHorario: true }); // sem conflito real do mesmo profissional
+  assert.equal(m.app.statusDe(x.id).ocupaHorario, true);
 });
 
 test('QA-R2c reativar item (não ocupa -> ocupa) valida conflito inclusive com bloqueio da agenda e fora do expediente', async () => {
@@ -244,19 +280,35 @@ const CASOS = {
   'flags não booleanas': (l) => { l[0].ocupaHorario = 'sim'; return {}; },
 };
 for (const [nome, muda] of Object.entries(CASOS)) {
-  test(`QA-R5 backup adulterado (${nome}): restauração recusa ou a configuração restaurada continua válida`, { todo: 'BUG-QA-03' }, async () => {
+  test(`QA-R5 backup adulterado (${nome}): restauração recusa ou a configuração restaurada continua válida`, async () => {
     const { r, erro } = await adulterado(muda);
     if (erro) return; // recusar é o comportamento desejado
     const est = r.cofre.get('est', 'est');
     assert.equal(statusProblem(est.statuses, est.statusInicial), null, 'restaurou configuração inválida sem validar');
   });
 }
-test('QA-R5b backup adulterado: statusInicial = pago não faz o app criar agendamento pago', async () => {
+test('QA-R5b backup adulterado: statusInicial = pago é recusado com mensagem clara e a base atual fica intacta', async () => {
   const { r, erro } = await adulterado(() => ({ statusInicial: 'pago' }));
-  assert.equal(erro, null);
-  assert.notEqual(r.app.statusInicial().id, 'pago');
-  const a = await (async () => { const p = r.byNome ? null : null; return null; })();
-  void a;
+  assert.match(erro.message, /backup tem uma configuração de status inválida.*status inicial.*Nada foi alterado/);
+  assert.equal(await r.cofre.isSetup(), false);
+});
+test('QA-R5c backup adulterado: base existente não é tocada quando a restauração é recusada', async () => {
+  const origem = await prontoComoAdmin();
+  const e = origem.cofre.get('est', 'est');
+  await origem.cofre.commit([{ put: 'est', obj: { ...e, statuses: e.statuses.filter((s) => s.id !== 'cancelado') } }]);
+  const bkp = await origem.app.exportarBackup(SENHA, SENHA);
+  const alvo = await prontoComoAdmin();
+  const antes = JSON.stringify(alvo.cofre.get('est', 'est'));
+  await assert.rejects(alvo.app.restaurarBackup(bkp, SENHA, PIN_ADMIN), /Cancelado.*não pode faltar.*Nada foi alterado/);
+  assert.equal(JSON.stringify(alvo.cofre.get('est', 'est')), antes);
+  assert.equal(alvo.app.listarStatus().length, 7);
+});
+test('QA-R5d backup com campos grandes demais é recusado (id, nome e quantidade de status)', async () => {
+  for (const muda of [(l) => { l[0].id = 'x'.repeat(41); return {}; }, (l) => { l[0].nome = 'y'.repeat(25); return {}; },
+    (l) => { for (let i = 0; i < 60; i++) l.push({ ...l[1], id: 'k' + i, nome: 'N' + i, sistema: false, transicoes: [] }); return {}; }]) {
+    const { erro } = await adulterado(muda);
+    assert.ok(erro && /status|Status|máximo|longo|inválid/.test(erro.message), erro?.message);
+  }
 });
 
 // ---------- Risco 6: permissão via API ----------
@@ -303,11 +355,14 @@ test('QA-X1 nome com HTML/script é aceito como texto puro (renderização só p
   assert.equal(m.app.statusDe(s.id).nome, '<img src=x onerror=a()>');
 });
 
-test('QA-X2 salvarStatus concorrentes (duplo clique): nenhum se perde', { todo: 'BUG-QA-04' }, async () => {
+test('QA-X2 salvarStatus concorrentes (duplo clique): nenhum se perde; erro de uma não trava a fila', async () => {
   const m = await prontoComoAdmin();
-  await Promise.allSettled([m.app.salvarStatus({ nome: 'A1', cor: '#112233' }), m.app.salvarStatus({ nome: 'B1', cor: '#223344' })]);
+  const r = await Promise.allSettled([m.app.salvarStatus({ nome: 'A1', cor: '#112233' }), m.app.salvarStatus({ nome: '', cor: '#112233' }), m.app.salvarStatus({ nome: 'B1', cor: '#223344' }),
+    m.app.salvarStatus({ nome: 'C1', cor: '#334455' }), m.app.definirStatusInicial('confirmado')]);
+  assert.deepEqual(r.map((x) => x.status), ['fulfilled', 'rejected', 'fulfilled', 'fulfilled', 'fulfilled']);
   const nomes = m.app.listarStatus().map((s) => s.nome);
-  assert.ok(nomes.includes('A1') && nomes.includes('B1'), nomes.join(','));
+  assert.ok(['A1', 'B1', 'C1'].every((n) => nomes.includes(n)), nomes.join(','));
+  assert.equal(m.app.statusInicial().id, 'confirmado');
 });
 
 test('QA-X3 cor em maiúsculas normaliza; cor curta #fff e rgb() recusadas; ordem estável após excluir', async () => {

@@ -1,5 +1,5 @@
 import { normalizaCelular } from '../../domain/validacao.js';
-import { statusConfig, isActive } from '../../domain/status.js';
+import { statusConfig, cobravel } from '../../domain/status.js';
 // Leituras internas da aplicação, sem filtro de permissão. Só os casos de uso usam estas funções;
 // a interface recebe as versões filtradas de consultas.js.
 export function dados(ctx) {
@@ -17,8 +17,8 @@ export function dados(ctx) {
     const n = normalizaCelular(cel);
     return !!n && R.all('cli').some((x) => x.id !== exceptId && x.ativo !== false && normalizaCelular(x.cel) === n);
   };
-  // Configuração de status e os itens que ocupam horário (flag do status), para os casos de uso.
+  // Configuração de status e os itens que entram no fechamento (status que ocupa horário OU conta como pendente), para os casos de uso.
   const statusLista = () => statusConfig(ctx.est());
-  const ocupam = (itens) => { const l = statusLista(); return itens.filter((i) => isActive(i, l)); };
-  return { statusLista, ocupam, profs, itensDaComanda, saldo, caixaDia, caixaAberto, lancsCaixaDia, ehMeuCliente, nomeCliente, celularEmUso };
+  const cobraveis = (itens) => { const l = statusLista(); return itens.filter((i) => cobravel(i, l)); };
+  return { statusLista, cobraveis, profs, itensDaComanda, saldo, caixaDia, caixaAberto, lancsCaixaDia, ehMeuCliente, nomeCliente, celularEmUso };
 }

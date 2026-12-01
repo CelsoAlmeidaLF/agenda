@@ -6,6 +6,8 @@
 export const PAPEL = Object.freeze({ INICIAL: 'marcado', CONFIRMADO: 'confirmado', CANCELADO: 'cancelado', PAGO: 'pago' });
 
 export const NOME_MAX = 24;
+export const ID_MAX = 40;
+export const LISTA_MAX = 60; // limite de status por estabelecimento (protege o cofre e o backup)
 export const COR_RE = /^#[0-9a-f]{6}$/i;
 
 // Comportamento por status (flags): ocupaHorario (bloqueia a agenda do profissional), pendente (atendimento ainda por acontecer,
@@ -73,7 +75,21 @@ export function nextStatuses(id, lista = STATUS_SEMENTE) {
   return (de.transicoes || []).filter((t) => { const d = lista.find((s) => s.id === t); return d && d.ativo !== false && !ehPago(t); });
 }
 // Item que ocupa horário (e entra no fechamento): decidido pelo comportamento do status do item.
+// Usado na checagem de conflito de horário (RN-02).
 export const isActive = (it, lista = STATUS_SEMENTE) => ocupaHorario(it.status, lista);
+// Entra no fechamento da comanda (e na prévia): o status ocupa horário OU conta como pendente. Só fica de fora quem tem as duas
+// flags desligadas (o Cancelado da semente). Assim um item atendido nunca fica sem cobrança nem preso em Comissões previstas.
+export const entraNoFechamento = (id, lista = STATUS_SEMENTE) => ocupaHorario(id, lista) || pendente(id, lista);
+export const cobravel = (it, lista = STATUS_SEMENTE) => entraNoFechamento(it.status, lista);
+// Status para onde o item volta ao anular o fechamento: Confirmado (como sempre foi) enquanto ele entrar no fechamento; se o
+// gestor desligou as duas flags dele, o status inicial e, por último, o primeiro status ativo que entre. Assim o item anulado
+// pode ser fechado de novo em vez de ficar preso fora do fechamento.
+export function statusAposAnulacao(lista, inicial = PAPEL.INICIAL) {
+  const serve = (id) => { const s = lista.find((x) => x.id === id); return !!s && s.ativo !== false && !ehPago(id) && entraNoFechamento(id, lista); };
+  if (serve(PAPEL.CONFIRMADO)) return PAPEL.CONFIRMADO;
+  if (serve(inicial)) return inicial;
+  return lista.find((s) => serve(s.id))?.id ?? PAPEL.CONFIRMADO;
+}
 
 // Sigla do cartão da agenda: a da semente enquanto o nome não foi trocado; senão, deriva do nome.
 export function abreviacao(st) {
@@ -94,10 +110,13 @@ export function nomeProblem(nome) {
 // Valida a lista inteira (a que vai ser gravada) e o status inicial. Devolve a mensagem do primeiro problema ou null.
 export function statusProblem(lista, inicial = PAPEL.INICIAL) {
   if (!Array.isArray(lista)) return 'Lista de status inválida.';
+  if (lista.length > LISTA_MAX) return `No máximo ${LISTA_MAX} status.`;
   const ids = new Set();
   const nomes = new Set();
   for (const s of lista) {
     if (!s || typeof s.id !== 'string' || !s.id) return 'Status sem identificador.';
+    if (s.id.length > ID_MAX) return 'Identificador de status longo demais.';
+    if (typeof s.nome !== 'string') return 'Nome de status inválido.';
     if (ids.has(s.id)) return 'Há status repetido na lista.';
     ids.add(s.id);
     const pn = nomeProblem(s.nome);
@@ -106,9 +125,9 @@ export function statusProblem(lista, inicial = PAPEL.INICIAL) {
     if (nomes.has(chave)) return `Já existe um status chamado "${s.nome.trim()}".`;
     nomes.add(chave);
     if (!COR_RE.test(s.cor || '')) return `Cor inválida em "${s.nome}". Use o formato #rrggbb.`;
-    if (!Number.isInteger(s.ordem)) return 'Ordem inválida.';
+    if (!Number.isInteger(s.ordem) || Math.abs(s.ordem) > 100000) return 'Ordem inválida.';
     if (typeof s.ativo !== 'boolean') return `Situação inválida em "${s.nome}".`;
-    if (!Array.isArray(s.transicoes)) return `Transições inválidas em "${s.nome}".`;
+    if (!Array.isArray(s.transicoes) || s.transicoes.length > LISTA_MAX || s.transicoes.some((t) => typeof t !== 'string')) return `Transições inválidas em "${s.nome}".`;
     if (typeof s.sistema !== 'boolean') return 'Marca de sistema inválida.';
     for (const f of ['ocupaHorario', 'pendente', 'lembrete']) if (typeof s[f] !== 'boolean') return `Comportamento inválido em "${s.nome}" (${f}).`;
   }
@@ -120,6 +139,7 @@ export function statusProblem(lista, inicial = PAPEL.INICIAL) {
   }
   const pago = lista.find((x) => x.id === PAPEL.PAGO);
   if (!pago.ocupaHorario || pago.pendente || pago.lembrete) return `O comportamento de "${pago.nome}" é fixo e não pode ser alterado.`;
+  if (typeof inicial !== 'string') return 'O status inicial não existe.';
   const ini = lista.find((x) => x.id === inicial);
   if (!ini) return 'O status inicial não existe.';
   if (ehPago(ini.id)) return `"${ini.nome}" só é definido pelo fechamento e não pode ser o status inicial.`;
@@ -139,6 +159,14 @@ export function statusProblem(lista, inicial = PAPEL.INICIAL) {
     if (ehPago(s.id) && s.transicoes.length) return `De "${s.nome}" só se sai anulando o fechamento: não tem transições.`;
   }
   return null;
+}
+
+// Valida a configuração de status de um registro `est` (backup restaurado). Sem a lista e sem status inicial vale a semente (base
+// anterior à 1.8.0). Devolve a mensagem do primeiro problema ou null.
+export function configStatusProblem(est) {
+  if (!est || typeof est !== 'object') return null;
+  if (est.statuses === undefined && est.statusInicial === undefined) return null;
+  return statusProblem(est.statuses === undefined ? semente() : est.statuses, est.statusInicial === undefined ? PAPEL.INICIAL : est.statusInicial);
 }
 
 export { limpar as copiarStatus };

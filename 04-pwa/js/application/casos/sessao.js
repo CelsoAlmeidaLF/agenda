@@ -2,7 +2,7 @@
 import { pinProblem } from '../../domain/pin.js';
 import { senhaBackupProblem } from '../../domain/senha-backup.js';
 import { DEFAULT_HORARIO } from '../../domain/agenda.js';
-import { semente as statusSemente } from '../../domain/status.js';
+import { semente as statusSemente, configStatusProblem } from '../../domain/status.js';
 import { PERM_ADMIN, PERM_PROFISSIONAL, PERM_RECEPCAO } from '../../domain/permissoes.js';
 import { CORES } from '../../domain/equipe.js';
 import { clip, initials } from '../../shared/texto.js';
@@ -132,7 +132,8 @@ export function casosSessao(ctx) {
       if (fmt === 1 && !/^\d{6}$/.test(segredo || '')) throw new Error('Este backup é do formato antigo: informe o PIN de 6 números usado na época do backup.');
       if (fmt === 2 && (typeof segredo !== 'string' || !segredo)) throw new Error('Informe a senha do backup.');
       if (R.isUnlocked()) { need('seguranca'); await R.verifyPin(String(pinAtual || '')); }
-      await R.importBackup(texto, segredo);
+      // A configuração de status do backup passa pela mesma validação da edição: backup inválido é recusado sem tocar na base.
+      await R.importBackup(texto, segredo, (get) => { const p = configStatusProblem(get('est', 'est')); return p ? `O backup tem uma configuração de status inválida (${p.replace(/\.$/, '')}).` : null; });
     },
     // Apagar é irreversível: exige digitar a frase inteira e, com a sessão aberta, a permissão e o PIN de quem está logado.
     async apagarTudo(confirmacao, pinAtual) {

@@ -27,6 +27,29 @@ export const overlap = (a1, a2, b1, b2) => a1 < b2 && b1 < a2;
 
 // RN-02 e RN-03: devolve mensagem de problema ou null
 // statusLista: configuração de status (quem ocupa horário); sem ela vale a semente.
+// Conflitos RN-02 que passariam a existir se o status `statusId` passasse a ocupar horário: pares (item no status × outro item que
+// ocupa horário) do mesmo profissional, no mesmo dia e com horários sobrepostos, de `desde` (hoje) em diante. `statusLista` já é a
+// lista nova (com a flag ligada). Cada par conta uma vez. Devolve a lista ordenada por data e hora; o primeiro é o mais próximo.
+export function conflitosAoOcupar({ items, statusId, statusLista, desde }) {
+  const servico = (i) => i.tipo !== 'produto';
+  const doStatus = items.filter((i) => servico(i) && i.status === statusId && i.data >= desde);
+  const out = [];
+  const vistos = new Set();
+  for (const a of doStatus) {
+    const as = toMin(a.hora), ae = as + a.duracao;
+    for (const o of items) {
+      if (o.id === a.id || !servico(o) || o.profId !== a.profId || o.data !== a.data || !isActive(o, statusLista)) continue;
+      const os = toMin(o.hora);
+      if (!overlap(as, ae, os, os + o.duracao)) continue;
+      const chave = [a.id, o.id].sort().join('|');
+      if (vistos.has(chave)) continue;
+      vistos.add(chave);
+      out.push({ item: a, outro: o });
+    }
+  }
+  return out.sort((x, y) => (x.item.data + x.item.hora).localeCompare(y.item.data + y.item.hora));
+}
+
 export function scheduleProblem({ est, items, bloqueios, item, nomeDe, statusLista }) {
   const s = toMin(item.hora), e = s + item.duracao;
   if (!withinOpening(est, item.data, s, e)) {

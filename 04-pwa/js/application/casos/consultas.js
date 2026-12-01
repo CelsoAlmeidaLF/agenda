@@ -59,7 +59,7 @@ export function consultas(ctx, d) {
       return c;
     },
     podeFechar(cid) {
-      const ativos = d.ocupam(d.itensDaComanda(cid));
+      const ativos = d.cobraveis(d.itensDaComanda(cid));
       return ativos.length > 0 && can(me(), 'comanda.fechar', { soProprios: ativos.every((i) => i.profId === R.userId()) });
     },
     itensDoCliente: (cid) => R.all('item').filter((i) => i.cliId === cid && podeVerItem(i)).sort((a, b) => (b.data + b.hora).localeCompare(a.data + a.hora)),
