@@ -147,8 +147,8 @@ function editarStatus(s, aposSalvar) {
 
   // Comportamento
   const bloq = travado;
-  const swOcupa = interruptor('Ocupa horário', 'Bloqueia a agenda do profissional e entra na checagem de conflito. Ao mudar um item para um status que ocupa horário, o app confere se o horário está livre.', s ? s.ocupaHorario : true, { desabilitado: bloq });
-  const swPend = interruptor('Conta como pendente', 'Conta como atendimento em aberto, ainda não pago, nas consultas de pendências.', s ? s.pendente : true, { desabilitado: bloq });
+  const swOcupa = interruptor('Ocupa horário', 'Bloqueia a agenda do profissional e confere conflito de horário, entra no fechamento e é cobrado. Ao ligar num status que já tem itens, o app confere os conflitos.', s ? s.ocupaHorario : true, { desabilitado: bloq });
+  const swPend = interruptor('Conta como pendente', 'Atendimento em aberto: entra no fechamento e na comissão prevista.', s ? s.pendente : true, { desabilitado: bloq });
   const swLemb = interruptor('Recebe lembrete', 'Entra na lista de lembretes por WhatsApp.', s ? s.lembrete : false, { desabilitado: bloq });
 
   // Transições
@@ -228,7 +228,7 @@ function editarStatus(s, aposSalvar) {
     travado ? h('p', { class: 'note' }, 'Pago é um status do sistema, definido só pelo fechamento da comanda. Aqui ele é só para consulta.') : null,
     fNome, fCor,
     h('div', { class: 'stack-s' }, h('div', { class: 'previa' }, h('span', { class: 'muted small' }, 'Como aparece:'), previa), razaoTxt, caixaContraste),
-    h('fieldset', { class: 'pg stfs' }, h('legend', null, 'O que este status faz'), swOcupa.el, swPend.el, swLemb.el),
+    h('fieldset', { class: 'pg stfs' }, h('legend', null, 'O que este status faz'), swOcupa.el, swPend.el, swLemb.el, h('p', { class: 'muted small' }, 'Com os dois primeiros desligados, o item fica fora do fechamento, como o Cancelado.')),
     fTrans,
     swAtivo ? swAtivo.el : null, avisoAtivo, boxTodos,
     novo ? h('small', { class: 'muted' }, 'Sugestão para status novo: ocupa horário e conta como pendente ligados, lembrete desligado.') : null,

@@ -220,6 +220,17 @@ async def principal():
     await abrir_status(p, 'Atrasado')
     chk('ST-34', '320px: sem rolagem horizontal na folha', await p.js("(() => { const s = document.querySelector('.sheet-b'); return s.scrollWidth <= s.clientWidth + 1; })()"), await p.js("[document.querySelector('.sheet-b').scrollWidth, document.querySelector('.sheet-b').clientWidth]"))
     await fechar_folha(p)
+
+    # Erro vindo do salvarStatus (ex.: conflito ao ligar "Ocupa horário") aparece no rodapé da folha, legível em 360px
+    await p.cmd('Emulation.setDeviceMetricsOverride', width=360, height=740, deviceScaleFactor=1, mobile=True)
+    await p.ir('#/status'); await p.esperar("document.querySelector('.strow')")
+    await abrir_status(p, 'Iniciado')
+    chk('ST-35', 'texto de ajuda: fechamento e nota dos dois desligados', await p.js("(() => { const t = document.querySelector('.sheet-root').textContent; return t.includes('entra no fechamento e é cobrado') && t.includes('Com os dois primeiros desligados, o item fica fora do fechamento'); })()"))
+    await p.js("document.querySelector('.sheet-root .sheet-f .err-folha').replaceChildren(Object.assign(document.createElement('p'), { className: 'err campo', textContent: 'Conflito: Renata já tem atendimento às 10:00 com Camila. Não é possível ocupar este horário.', role: 'alert' }))")
+    r = await p.js("(() => { const e = document.querySelector('.sheet-root .err-folha .err'); const b = e.getBoundingClientRect(), f = document.querySelector('.sheet-root .sheet-f').getBoundingClientRect(); return { dentro: b.left >= f.left && b.right <= f.right + 1, visivel: b.height > 0, cor: getComputedStyle(e).color }; })()")
+    chk('ST-36', 'erro longo do caso de uso cabe no rodapé da folha em 360px', r['dentro'] and r['visivel'], r)
+    await foto(p, '09-erro-conflito-360.png')
+    await fechar_folha(p)
     erros = [e for e in p.erros if e and 'favicon' not in e]
     chk('GER', 'nenhum erro de console durante o fluxo', not erros, erros[:4])
 
