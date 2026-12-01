@@ -16,7 +16,7 @@ export function registerGestao(app) {
     // Tela larga: os grupos ficam em duas colunas.
     const body = h('div', { class: 'duo' },
       h('p', { class: 'divider span-2' }, 'OPERAÇÃO'),
-      grp('Estabelecimento', can(me, 'gestao.est') && navRow('Geral', () => go('estabelecimento')), can(me, 'gestao.est') && navRow('Horário de funcionamento', () => go('horario')), can(me, 'gestao.est') && navRow('Agenda e caixa', () => go('preferencias'))),
+      grp('Estabelecimento', can(me, 'gestao.est') && navRow('Geral', () => go('estabelecimento')), can(me, 'gestao.est') && navRow('Horário de funcionamento', () => go('horario')), can(me, 'gestao.est') && navRow('Agenda e caixa', () => go('preferencias')), can(me, 'gestao.status') && navRow('Status dos agendamentos', () => go('status'))),
       grp('Serviços', can(me, 'gestao.itens') && navRow('Lista de serviços', () => go('servicos'))),
       grp('Produtos', can(me, 'gestao.itens') && navRow('Lista de produtos', () => go('produtos'))),
       grp('Equipe', can(me, 'gestao.equipe') && navRow('Lista de profissionais', () => go('profissionais'))),

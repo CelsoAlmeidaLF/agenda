@@ -21,6 +21,7 @@ if [ "$modo" != "--so-unit" ]; then
   etapa "e2e básico (PIN, agenda, comanda, biometria, 360/320px)" python3 e2e_cdp.py
   etapa "e2e backup v2 e Esqueci o PIN" python3 e2e_backup_cdp.py
   etapa "e2e regressão dos achados (U-01..U-17, S-11)" python3 e2e_regressao_cdp.py
+  etapa "e2e tela de status (RN-06: lista, ordem, edição, contraste, a11y)" python3 e2e_status_cdp.py
   etapa "e2e CRUD (serviços, profissionais, clientes, agendamentos)" python3 e2e_crud_cdp.py
 fi
 echo

@@ -11,6 +11,7 @@ Os códigos entre parênteses (S-, T-, U-, B-, R-) são achados de revisões: os
 - Status inicial configurável (`statusInicial`, padrão `marcado`), também destino da RN-07.
 - Novos casos de uso: `listarStatus`, `salvarStatus`, `excluirStatus`, `reordenarStatus`, `definirStatusInicial` (permissão `gestao.status` = Configurações do estabelecimento).
 - Telas passam a ler nome, cor e comportamento da configuração.
+- **Tela Status dos agendamentos** (Gestão › Estabelecimento): lista com selos (sistema, inicial, inativo, em uso), reordenação por botões subir e descer com aviso ao leitor de tela, escolha do status inicial, folha de edição (nome, cor com aviso de contraste abaixo de 4,5:1, três interruptores de comportamento, transições em checkboxes, ativar e desativar com aviso das setas, excluir desabilitado com o motivo) e "Novo status" com a opção de permitir chegar a ele a partir de todos. Estilos em `.designers/templates/studio-claro/scss/partes/_14-status.scss`. E2E novo `05-testes/e2e_status_cdp.py` (35 checks).
 
 ## [1.7.0] — 2026-11-26
 

@@ -2681,3 +2681,264 @@ button.prow:hover, button.srow:hover {
     padding: 8px;
   }
 }
+/* ---------- Status dos agendamentos (Studio Agenda v1.8.0) ---------- */
+/* A cor do status (--sc) é marcador: ponto e borda. O texto continua escuro (ver contraste na tela). */
+.stlist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.strow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 64px;
+  padding: 4px 6px 4px 14px;
+  border-bottom: 1px solid var(--line-2);
+  background: var(--card);
+}
+
+.strow:last-child {
+  border-bottom: 0;
+}
+
+.strow.off .stn b {
+  color: var(--muted);
+}
+
+.stdot {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--sc);
+  box-shadow: 0 0 0 1px rgba(20, 22, 28, 0.25);
+}
+
+.stdot.sm {
+  width: 12px;
+  height: 12px;
+  margin-right: 8px;
+  vertical-align: -1px;
+  display: inline-block;
+}
+
+.stmain {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 4px 6px 4px 8px;
+  border: 0;
+  background: none;
+  text-align: left;
+  border-radius: var(--radius-sm);
+}
+
+.stmain:hover {
+  background: #fafafb;
+}
+
+.stn {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.stn b {
+  font-weight: 700;
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.tag {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #eceef1;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.tag.uso {
+  background: var(--accent-soft);
+  color: var(--accent-2);
+}
+
+.stmv {
+  display: flex;
+  flex: none;
+}
+
+.stmv .hbtn:disabled {
+  opacity: 0.35;
+}
+
+.swrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 10px 0;
+  cursor: pointer;
+}
+
+.swrow.off {
+  cursor: default;
+}
+
+.swt {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.swt b {
+  font-weight: 700;
+}
+
+.swt small {
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
+.swrow input[role=switch] {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  position: relative;
+  width: 48px;
+  height: 28px;
+  margin: 0;
+  border-radius: 999px;
+  background: #fff;
+  border: 2px solid #80848d;
+  transition: background 0.16s var(--ease), border-color 0.16s var(--ease);
+  cursor: inherit;
+}
+
+.swrow input[role=switch]::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #80848d;
+  transition: transform 0.16s var(--ease), background 0.16s var(--ease);
+}
+
+.swrow input[role=switch]:checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.swrow input[role=switch]:checked::before {
+  transform: translateX(20px);
+  background: #fff;
+}
+
+.swrow input[role=switch]:disabled {
+  opacity: 0.55;
+}
+
+.swrow input[role=switch]:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .swrow input[role=switch], .swrow input[role=switch]::before {
+    transition: none;
+  }
+}
+.stfs {
+  min-width: 0;
+  padding: 0;
+}
+
+.stfs .chk {
+  padding: 8px 0;
+}
+
+.stfs legend {
+  padding: 0;
+}
+
+.chk .bloco {
+  display: block;
+  font-weight: 400;
+  margin-top: 2px;
+}
+
+.corpick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.colorpick {
+  width: 48px;
+  height: 44px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: #fff;
+  cursor: pointer;
+}
+
+.hex {
+  font-size: 14px;
+  color: var(--fg);
+}
+
+.previa {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.gtitle.sm {
+  font-size: 16px;
+}
+
+.exclui {
+  padding-top: 6px;
+  border-top: 1px solid var(--line-2);
+}
+
+.err-folha {
+  flex: 1 1 100%;
+}
+
+.err-folha .err.campo {
+  min-height: 0;
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+
+.aviso-c:empty {
+  display: none;
+}
+
+@media (max-width: 360px) {
+  .strow {
+    padding-left: 10px;
+  }
+  .swrow {
+    gap: 10px;
+  }
+}

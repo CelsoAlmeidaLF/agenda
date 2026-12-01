@@ -19,7 +19,7 @@ Como rodar, o que cada suíte cobre e como ler o resultado. Os testes ficam em `
 ## Comandos
 
 ```bash
-05-testes/rodar.sh               # tudo: unit + autoteste da infra + 4 e2e; sai com 0 só se tudo passar
+05-testes/rodar.sh               # tudo: unit + autoteste da infra + 5 e2e; sai com 0 só se tudo passar
 05-testes/rodar.sh --so-unit     # só unitários
 05-testes/rodar.sh --so-e2e      # só infra + e2e
 node --test 05-testes/unit/      # unitários direto (55 testes em 26/11/2026)
@@ -53,6 +53,7 @@ Cada e2e sobe o próprio servidor estático e um Chrome headless com a CSP ativa
 | `e2e_cdp.py` | fluxo básico em celular de 390 px: configuração com PIN fraco recusado, PIN errado, agenda, comanda, produto, pagamento parcial e caixa, biometria com autenticador virtual, layout em tablet e notebook, segunda aba travada, sem rolagem horizontal | para no primeiro erro |
 | `e2e_backup_cdp.py` | exportar com senha, restaurar com sessão aberta, Esqueci o PIN (arquivo inválido, senha errada, senha certa) e APAGAR TUDO | para no primeiro erro |
 | `e2e_regressao_cdp.py` | achados U-01 a U-17 e S-11 de 26/11 (foco, contraste, toque, aviso de bloqueio, antienquadramento) | PASS/FAIL por achado; código 1 se algum falhar |
+| `e2e_status_cdp.py` | tela Status dos agendamentos (RN-06, v1.8.0): lugar no menu, lista, ordem por botões, status inicial, edição, contraste, transições, desativar, excluir, foco, 360 e 320px | PASS/FAIL por check; código 1 se algum falhar |
 | `e2e_crud_cdp.py` | CRUD de serviços, profissionais, clientes e agendamentos (criar, remarcar, cancelar, conflitos, vínculos, persistência) | ver abaixo |
 | `legado/` | scripts Playwright da v1.0.0 | não rodam mais; só histórico |
 

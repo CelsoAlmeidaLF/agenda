@@ -18,6 +18,7 @@ const SHELL = [
   './js/adapters/in/ui/telas/financeiro.js',
   './js/adapters/in/ui/telas/gestao.js',
   './js/adapters/in/ui/telas/produtos.js',
+  './js/adapters/in/ui/telas/status.js',
   './js/adapters/out/biometria-webauthn.js',
   './js/adapters/out/cofre-cifrado.js',
   './js/adapters/out/indexeddb.js',
