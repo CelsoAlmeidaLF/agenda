@@ -91,6 +91,9 @@ test('QA-R2a2 só fica fora do fechamento quem tem as duas flags desligadas; ocu
   const pr = m.app.previaFechamento(a.comandaId);
   assert.deepEqual(pr.map((l) => l.itemId).sort(), [a.id, c.id].sort());
   assert.ok(m.app.podeFechar(a.comandaId));
+  // comissões previstas = entra no fechamento e não está pago: o item só-ocupa aparece, o de fora não
+  const prev = m.app.comissoesPrevistas(a.profId).map((x) => x.id);
+  assert.ok(prev.includes(c.id) && !prev.includes(b.id));
   await m.app.fechar(a.comandaId, { linhas: pr, data: DIA, pagamentos: [{ forma: 'pix', valor: pr.reduce((t, l) => t + l.preco, 0) }] });
   // o que ficou de fora segue o fluxo antigo (como o Cancelado): continua no próprio status
   assert.equal(m.app.item(b.id).status, fora.id);

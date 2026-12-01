@@ -1,6 +1,6 @@
 // Consultas para a interface. A visibilidade (RN-42, RN-43) é aplicada aqui, na aplicação, e não só na tela.
 import { can } from '../../domain/permissoes.js';
-import { pendente } from '../../domain/status.js';
+import { cobravel, ehPago } from '../../domain/status.js';
 import { comissao, pctComissao } from '../../domain/financeiro.js';
 import { norm, onlyDigits } from '../../shared/texto.js';
 import { Denied } from '../erros.js';
@@ -77,7 +77,7 @@ export function consultas(ctx, d) {
     comissoesPrevistas(profId) {
       exige(can(me(), 'equipe.ver', { profId }));
       const p = R.get('prof', profId);
-      return R.all('item').filter((i) => i.profId === profId && i.data <= ctx.hoje() && pendente(i.status, d.statusLista()))
+      return R.all('item').filter((i) => i.profId === profId && i.data <= ctx.hoje() && !ehPago(i.status) && cobravel(i, d.statusLista()))
         .sort((a, b) => b.data.localeCompare(a.data))
         .map((i) => ({ ...i, comissaoPrevista: comissao({ preco: i.preco, desconto: 0 }, pctComissao(i, p, i.tipo === 'produto' ? R.get('prod', i.prodId) : null)) }));
     },
