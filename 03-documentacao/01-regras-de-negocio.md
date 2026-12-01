@@ -23,7 +23,7 @@
 ## 1. Agenda e agendamentos
 
 - **RN-01** Um item de comanda tem obrigatoriamente: cliente (ou avulso), profissional, serviço, data, hora de início e duração. A hora de término é `início + duração do serviço`.
-- **RN-02** Um profissional não pode ter dois itens que se sobreponham no tempo. Exceção: itens em status com a flag `ocupaHorario` desligada (na configuração padrão, só *Cancelado*; RN-06.2).
+- **RN-02** Um profissional não pode ter dois itens que se sobreponham no tempo. Exceção: itens em status com a flag `ocupaHorario` desligada (na configuração padrão, só *Cancelado*; RN-06.2). Ligar `ocupaHorario` num status que já tem itens confere os itens dele **de hoje em diante** contra os outros itens que ocupam horário; havendo conflito, a gravação é recusada, com a quantidade de conflitos e o primeiro (data, hora e profissional), e nada muda.
 - **RN-03** Não é permitido agendar dentro de um **bloqueio** do profissional nem fora do **horário de funcionamento** do estabelecimento. A agenda mostra esses períodos hachurados.
 - **RN-04** O horário de funcionamento é definido por dia da semana e pode ter vários intervalos no mesmo dia (ex.: 09:00–12:00 e 13:00–19:00). Dia sem intervalo = estabelecimento fechado.
 - **RN-05** A grade da agenda usa o intervalo configurado (15, 30 ou 60 min). O intervalo só afeta a exibição; a duração do serviço pode ser qualquer múltiplo de 5 min.
@@ -44,11 +44,13 @@
   A tabela antiga desta regra (versão 0.2, 22/10/2026) não valia: o código sempre foi mais permissivo. A semente é a do código.
 
   **RN-06.2 · Campos de um status.** `id` (gerado, nunca muda), `nome` (1 a 24 caracteres, único no estabelecimento), `cor`, `ordem` (posição na lista e no seletor da comanda), `ativo`, `transições` (para quais status pode ir), `sistema` (sim para os 7 da semente) e as flags:
-  - `ocupaHorario`: o item bloqueia o horário do profissional e entra na validação de conflito (RN-02, RN-03);
+  - `ocupaHorario`: o item bloqueia o horário do profissional e entra na validação de conflito (RN-02, RN-03). Ligar a flag num status com itens confere os conflitos de hoje em diante (RN-02);
   - `pendente`: o item conta como atendimento em aberto, ainda não pago, nas consultas de pendências;
+
+  **Cobrança.** O item **entra no fechamento** (é cobrado) se o status tiver `ocupaHorario` **ou** `pendente` ligado. Só fica fora quem tem as duas desligadas (na semente, só *Cancelado*). A **comissão prevista** do profissional é a dos itens que entram no fechamento, com data até hoje, e ainda não estão pagos.
   - `lembrete`: o item entra na lista de lembretes por WhatsApp (RN-37).
 
-  O comportamento do app decide **pela flag**, nunca pelo id ou pelo nome do status. As únicas exceções são `pago` e `confirmado` (RN-06.5).
+  O comportamento do app decide **pela flag**, nunca pelo id ou pelo nome do status. As únicas exceções são `pago` e `confirmado` (RN-06.5), e mesmo a anulação só usa `confirmado` enquanto ele entra no fechamento (RN-24).
 
   **RN-06.3 · Transições livres.** Qualquer status pode ter como destino qualquer outro status **ativo**, inclusive os de `cancelado`. Não há saída obrigatória para nenhum status. A **única trava** é `pago`: não é destino nem origem de mudança manual. Só o fechamento põe um item em `pago` e só a anulação o tira (RN-24). Mudar um item de um status que não ocupa horário para um que ocupa (ex.: reativar um cancelado) **valida o conflito de novo** (RN-02, RN-03). Sem horário livre, a mudança é recusada.
 
@@ -59,7 +61,7 @@
   | Status | Pode desativar? | O que é fixo |
   |---|---|---|
   | `marcado` | Não | Nada além de não poder ser excluído nem desativado. Deixou de ser obrigatoriamente o inicial (RN-06.4). |
-  | `confirmado` | Não | Destino dos itens quando um fechamento é anulado (RN-24) e status de criação da venda de produto (RN-56). |
+  | `confirmado` | Não | Destino dos itens quando um fechamento é anulado, enquanto entrar no fechamento (RN-24), e status de criação da venda de produto (RN-56). |
   | `cancelado` | Não | Nada além de não poder ser excluído nem desativado. As saídas e as flags são editáveis. |
   | `pago` | Não | Tudo: sem transições, flags travadas, só fechamento e anulação. |
   | `espera`, `atrasado`, `iniciado` | Sim, se não for o status inicial | Nada. |
@@ -75,7 +77,11 @@
   - algum status tem `pago` como destino, ou `pago` ganha transições ou flags diferentes das travadas;
   - o status inicial não existe, está desativado ou é `pago`;
   - o nome está vazio, tem mais de 24 caracteres ou repete o de outro status (comparação sem diferenciar maiúsculas e minúsculas e sem os espaços das pontas);
-  - tentam excluir um status de sistema, desativar `marcado`, `confirmado`, `cancelado`, `pago` ou o status inicial, ou excluir um status em uso.
+  - tentam excluir um status de sistema, desativar `marcado`, `confirmado`, `cancelado`, `pago` ou o status inicial, ou excluir um status em uso;
+  - ligam `ocupaHorario` num status cujos itens, de hoje em diante, conflitam com outros itens que ocupam horário (RN-02);
+  - passam dos limites: identificador até 40 caracteres, até 60 status, até 60 transições por status.
+
+  **RN-06.10 · Backup.** Restaurar um backup valida a configuração de status com as mesmas regras da RN-06.8 e exige os 7 status de sistema e um status inicial válido. Configuração inválida faz o backup ser **recusado inteiro**, com mensagem, sem alterar nada na base. Backup sem lista de status (anterior à v1.8.0) usa a semente.
 
   **RN-06.9 · Quem edita.** Só quem pode mexer nas Configurações do estabelecimento (permissão "Configurações do estabelecimento", `gestao_est`, RN-40 a RN-44). A alteração entra na auditoria.
 
@@ -92,6 +98,10 @@
   - Borda: desativar `espera` com itens nele. Os itens continuam "Em espera", com as flags dele; o status some das opções dos outros.
   - Borda: um status sem nenhuma saída é aceito. Itens nele só mudam pelo fechamento ou depois que a configuração ganhar uma saída.
   - Borda: restaurar um backup feito antes da versão com status editáveis. Sem lista no backup, vale a semente (RN-06.1).
+  - Inválido: restaurar um backup em que falta o status `pago`, ou com o inicial apontando para um status inexistente. O backup inteiro é recusado e a base fica como estava (RN-06.10).
+  - Borda: status novo com `ocupaHorario` desligado e `pendente` ligado. O item não bloqueia a agenda, mas entra no fechamento e na comissão prevista.
+  - Inválido: ligar `ocupaHorario` em "Encaixe pendente" quando um item dele, amanhã às 10:00, cai em cima de outro do mesmo profissional. A tela diz quantos conflitos há e mostra o primeiro.
+  - Borda: o gestor desliga as duas flags de Confirmado e anula um fechamento. Os itens voltam ao status inicial (ou ao primeiro status ativo que entre no fechamento), não a Confirmado.
 
 - **RN-07** Alterar data, hora ou profissional de um item no status `confirmado` volta o item ao **status inicial configurado** (RN-06.4; padrão `marcado`) e marca o lembrete como pendente. Em qualquer outro status, só o lembrete volta a pendente.
 - **RN-08** Agendamento recorrente ("Configurar repetição") gera itens independentes; editar um não altera os outros, salvo escolha explícita "este e os próximos". **[A CONFIRMAR]**
@@ -116,7 +126,7 @@
 - **RN-21** A **gorjeta** vai integralmente para o profissional indicado e não entra na base de comissão.
 - **RN-22** A **data de fechamento** padrão é hoje. Pode ser outra (ex.: fechar ontem); essa data define em que dia o valor entra no caixa e em que mês entra no faturamento.
 - **RN-23** O pagamento pode ser dividido entre várias formas (ex.: R$ 50 Pix + R$ 85 crédito). A soma tem que ser igual ao total. "Continuar sem pagamento" deixa a comanda **fechada com saldo pendente**, lançado como débito na conta corrente do cliente. Se parte já foi paga, essa parte entra no caixa e só o restante vira débito.
-- **RN-24** Anular um fechamento estorna o caixa, as comissões e os movimentos de conta corrente gerados por ele, e devolve os itens do status `pago` para o status `confirmado` (RN-06.5). Só o fechamento põe um item em `pago` e só a anulação o tira. Exige a permissão "Realizar e anular fechamentos" e registra quem e quando.
+- **RN-24** Anular um fechamento estorna o caixa, as comissões e os movimentos de conta corrente gerados por ele, e devolve os itens do status `pago` para o status `confirmado`, enquanto ele entrar no fechamento (`ocupaHorario` ou `pendente` ligado, RN-06.2). Se o gestor desligou as duas flags de `confirmado`, os itens voltam ao status inicial ou, se ele também não entrar, ao primeiro status ativo (pela ordem) que entre no fechamento, para poderem ser fechados de novo. Só o fechamento põe um item em `pago` e só a anulação o tira. Exige a permissão "Realizar e anular fechamentos" e registra quem e quando.
 - **RN-25** Pagar com **crédito do cliente** só é possível até o saldo disponível na conta corrente do cliente.
 - **RN-26** Todo fechamento recebe um número sequencial único por estabelecimento (ex.: nº 000521).
 
@@ -208,4 +218,5 @@ Resultado do e2e de CRUD e agendamentos. Registradas em 18/11/2026, **decidido p
 ## 13. Decisões de 01/12/2026 (decidido pelo Celso)
 
 - **RN-06 · ciclo de status (1ª decisão):** "Os status devem ser editáveis em Configurações." A tabela do código vira a configuração padrão (RN-06.1).
-- **RN-06 · ciclo de status (2ª decisão, mesmo dia):** status mais flexíveis. Transições livres entre status ativos, com `pago` como única trava; comportamento por flags editáveis (`ocupaHorario`, `pendente`, `lembrete`); status inicial configurável (padrão `marcado`). Ficam **revogadas** três regras da primeira redação: saída obrigatória para `cancelado`, `cancelado` só voltando para `marcado` e lembrete fixo em `marcado` e `confirmado`. Regras em RN-06.1 a RN-06.9; RN-02, RN-07 e RN-24 ajustadas. Arquitetura em `adr/ADR-008-status-configuraveis-no-cofre.md`. Implementação: RF-75, feito na v1.8.0 (tela Gestão › Estabelecimento › Status dos agendamentos).
+- **RN-06 · ciclo de status (2ª decisão, mesmo dia):** status mais flexíveis. Transições livres entre status ativos, com `pago` como única trava; comportamento por flags editáveis (`ocupaHorario`, `pendente`, `lembrete`); status inicial configurável (padrão `marcado`). Ficam **revogadas** três regras da primeira redação: saída obrigatória para `cancelado`, `cancelado` só voltando para `marcado` e lembrete fixo em `marcado` e `confirmado`. Regras em RN-06.1 a RN-06.10; RN-02, RN-07 e RN-24 ajustadas. Arquitetura em `adr/ADR-008-status-configuraveis-no-cofre.md`. Implementação: RF-75, feito na v1.8.0 (tela Gestão › Estabelecimento › Status dos agendamentos).
+- **RN-06 · ajustes da validação da v1.8.0 (QA-01 a QA-03, Thiago, 01/12/2026):** cobrança por `ocupaHorario` OU `pendente`; anulação volta a Confirmado só enquanto ele entrar no fechamento; comissão prevista = item que entra no fechamento e não está pago; ligar `ocupaHorario` confere conflitos de hoje em diante; backup com configuração de status inválida é recusado inteiro (RN-02, RN-06.2, RN-06.8, RN-06.10, RN-24).

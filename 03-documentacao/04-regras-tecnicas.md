@@ -71,7 +71,8 @@
 - **RT-07 · Dinheiro em centavos inteiros** (RNF-23). Formatação só na borda, com `Intl.NumberFormat('pt-BR', {style:'currency', currency:'BRL'})`.
 - **RT-08 · Datas.** Persistir em ISO 8601 com fuso. A "data de negócio" (dia do caixa, dia da agenda) é `yyyy-mm-dd` calculada em America/Sao_Paulo.
 - **RT-09 · Saldo é derivado.** O saldo de uma conta corrente é a soma dos lançamentos. Se houver cache de saldo, ele é recalculável e nunca a fonte da verdade.
-- **RT-10 · Nada é apagado no financeiro.** Anulação gera lançamentos de estorno com a mesma origem (RN-24, RN-36).
+- **RT-10 · Nada é apagado no financeiro.** Anulação gera lançamentos de estorno com a mesma origem (RN-24, RN-36). O status para onde os itens voltam na anulação segue a RN-24 (Confirmado enquanto entrar no fechamento).
+- **RT-10b · Restauração de backup tudo ou nada (v1.8.0, QA-03).** `restaurarBackup` valida `est.statuses` e `est.statusInicial` (RN-06.8, RN-06.10) **antes** de gravar qualquer registro; inválido, recusa com mensagem e a base não muda. Escritas na configuração de status (`salvarStatus`, `excluirStatus`, `definirStatusInicial`, `reordenarStatus`) passam por uma fila: cada uma lê a lista gravada pela anterior e uma falha não trava as seguintes (QA-04).
 - **RT-11 · Numeração de fechamento** por contador transacional por estabelecimento (sem lacunas em condições normais).
 
 ## 3. Persistência e sincronização
