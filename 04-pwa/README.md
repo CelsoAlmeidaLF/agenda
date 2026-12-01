@@ -63,7 +63,7 @@ Na v1.3.0, o visual recebeu o acabamento do Studio Claro 1.1: cantos e sombras s
 
 ## Testes
 
-Rodar a partir da pasta `studio-agenda-completo`:
+Rodar a partir da pasta `agenda` (raiz do repositório):
 
 ```bash
 node --test 05-testes/unit/          # unitários: domínio, aplicação, cofre, backup v2, dinheiro, biometria e produtos (Node 20+, sem navegador); 55 em 26/11/2026

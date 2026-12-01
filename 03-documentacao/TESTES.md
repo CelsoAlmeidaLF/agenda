@@ -7,7 +7,7 @@ status: vigente (v1.7.0)
 
 # Testes — Agenda genérica (Studio Agenda)
 
-Como rodar, o que cada suíte cobre e como ler o resultado. Os testes ficam em `05-testes/`, e todos os comandos abaixo rodam a partir da pasta `studio-agenda-completo/`.
+Como rodar, o que cada suíte cobre e como ler o resultado. Os testes ficam em `05-testes/`, e todos os comandos abaixo rodam a partir da pasta `agenda/` (raiz do repositório).
 
 ## Pré-requisitos
 
