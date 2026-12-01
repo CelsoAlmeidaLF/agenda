@@ -1,6 +1,6 @@
 # Studio Agenda — Regras de Negócio
 
-> Versão 0.3 · 26/11/2026 (cabeçalho atualizado; regras sem mudança de conteúdo desde as decisões de 18/11/2026, seção 12) · Versão 0.2: 22/10/2026 · Fonte: protótipo de telas (34 telas + 4 telas de produtos), MVP `agenda-studio.html` e PWA (hoje v1.7.0)
+> Versão 0.4 · 01/12/2026 (RN-06 reescrita: status editáveis em Configurações; RN-07 e RN-24 citam os papéis; seção 13) · Versão 0.3: 26/11/2026 · Versão 0.2: 22/10/2026 · Fonte: protótipo de telas (34 telas + 4 telas de produtos), MVP `agenda-studio.html` e PWA (hoje v1.7.0)
 > Itens marcados **[A CONFIRMAR]** são decisões propostas que dependem do dono do produto.
 
 ## Glossário
@@ -23,22 +23,62 @@
 ## 1. Agenda e agendamentos
 
 - **RN-01** Um item de comanda tem obrigatoriamente: cliente (ou avulso), profissional, serviço, data, hora de início e duração. A hora de término é `início + duração do serviço`.
-- **RN-02** Um profissional não pode ter dois itens que se sobreponham no tempo. Exceção: itens com status *Cancelado*.
+- **RN-02** Um profissional não pode ter dois itens que se sobreponham no tempo. Exceção: itens no status de papel `cancelado` (*Cancelado* na configuração padrão, RN-06.3).
 - **RN-03** Não é permitido agendar dentro de um **bloqueio** do profissional nem fora do **horário de funcionamento** do estabelecimento. A agenda mostra esses períodos hachurados.
 - **RN-04** O horário de funcionamento é definido por dia da semana e pode ter vários intervalos no mesmo dia (ex.: 09:00–12:00 e 13:00–19:00). Dia sem intervalo = estabelecimento fechado.
 - **RN-05** A grade da agenda usa o intervalo configurado (15, 30 ou 60 min). O intervalo só afeta a exibição; a duração do serviço pode ser qualquer múltiplo de 5 min.
-- **RN-06** Ciclo de status do item:
+- **RN-06** Ciclo de status do item. **Os status são editáveis em Configurações** (decidido pelo Celso em 01/12/2026). A lista de status fica na configuração do estabelecimento, dentro do cofre cifrado, e vai junto no backup (ADR-008). Mudar o status de um item exige a comanda aberta.
 
-  | De | Para | Observação |
-  |---|---|---|
-  | Marcado | Confirmado, Em espera, Atrasado, Iniciado, Cancelado | Status inicial ao criar. |
-  | Confirmado | Em espera, Atrasado, Iniciado, Cancelado | Normalmente após lembrete ao cliente. |
-  | Em espera / Atrasado | Iniciado, Cancelado | |
-  | Iniciado | (fechamento) | Atendimento em curso. |
-  | Pago | — | Só sai de *Pago* anulando o fechamento (RN-24). |
-  | Cancelado | Marcado | Reativar libera de novo a validação de conflito. |
+  **RN-06.1 · Configuração padrão (semente).** É a tabela de `04-pwa/js/domain/agenda.js` (`STATUS` e `TRANS`) na v1.7.0. Quem já usa o app continua com ela até editar algo; nada muda sozinho.
 
-- **RN-07** Alterar data, hora ou profissional de um item já confirmado volta o item a *Marcado* e marca o lembrete como pendente.
+  | Status (id) | Nome | Cor | Pode ir para | Papel fixo |
+  |---|---|---|---|---|
+  | `marcado` | Marcado | `#1eaee8` | Confirmado, Em espera, Atrasado, Iniciado, Cancelado | inicial |
+  | `confirmado` | Confirmado | `#5b73c4` | Marcado, Em espera, Atrasado, Iniciado, Cancelado | destino da anulação e da venda de produto |
+  | `espera` | Em espera | `#d9a800` | Confirmado, Iniciado, Atrasado, Cancelado | nenhum |
+  | `atrasado` | Atrasado | `#f08a24` | Confirmado, Em espera, Iniciado, Cancelado | nenhum |
+  | `iniciado` | Iniciado | `#7cb342` | Confirmado, Cancelado | nenhum |
+  | `cancelado` | Cancelado | `#7d7f86` | Marcado | libera o horário |
+  | `pago` | Pago | `#16a34a` | nenhum (só sai anulando o fechamento, RN-24) | resultado do fechamento |
+
+  A tabela antiga desta regra (versão 0.2, 22/10/2026) não valia: o código sempre foi mais permissivo (Confirmado volta a Marcado, Em espera vai a Confirmado, Iniciado vai a Confirmado e a Cancelado). A semente é a do código.
+
+  **RN-06.2 · Campos de um status.** `id` (gerado, nunca muda), `nome` (1 a 24 caracteres, único no estabelecimento), `cor`, `ordem` (posição na lista e no seletor da comanda), `ativo`, `transições` (para quais status pode ir) e `sistema` (sim para os 7 da semente).
+
+  **RN-06.3 · Status de sistema.** Os 7 da semente podem ser renomeados, ter a cor trocada e ter as transições de saída editadas. **Não podem ser excluídos.** O papel de cada um é fixo e não depende do nome:
+
+  | Status | Pode desativar? | Transições de saída | Papel |
+  |---|---|---|---|
+  | `marcado` | Não | editáveis | Status inicial de todo agendamento novo. A RN-07 continua: remarcar um item confirmado o devolve a este status. |
+  | `confirmado` | Não | editáveis | Destino dos itens quando um fechamento é anulado (RN-24) e status de criação da venda de produto (RN-56). |
+  | `cancelado` | Não | fixa: só para o inicial (`marcado`) | Libera o horário (RN-02). Reativar volta ao inicial e passa de novo pela validação de conflito. |
+  | `pago` | Não | nenhuma, não editável | Só o fechamento põe e só a anulação tira (RN-24). Nunca é destino de mudança manual. |
+  | `espera`, `atrasado`, `iniciado` | Sim | editáveis | Nenhum papel especial. |
+
+  **RN-06.4 · Status novos.** Criados pelo estabelecimento, sem papel especial: comportam-se como status ativo comum, ou seja, **ocupam o horário** (RN-02) e **contam como pendentes** (atendimento ainda não pago). Só podem ser **excluídos se nenhum item usa**; se algum item usa, só podem ser desativados.
+
+  **RN-06.5 · Status desativado.** Some das opções de destino (seletor da comanda e edição de transições). Itens que já estão nele continuam exibindo o nome e a cor, e podem sair dele pelas transições que ele tem.
+
+  **RN-06.6 · Validação ao salvar a configuração.** A gravação é recusada, com mensagem, se:
+  - um destino de transição não existe ou está desativado;
+  - algum status tem `pago` como destino;
+  - algum status (exceto `pago` e o próprio `cancelado`) fica sem saída para `cancelado`;
+  - o nome está vazio, tem mais de 24 caracteres ou repete o de outro status (comparação sem diferenciar maiúsculas e minúsculas e sem os espaços das pontas);
+  - tentam excluir um status de sistema, desativar `marcado`, `confirmado` ou `cancelado`, ou excluir um status em uso.
+
+  **RN-06.7 · Quem edita.** Só quem pode mexer nas Configurações do estabelecimento (permissão "Configurações do estabelecimento", `gestao_est`, RN-40 a RN-44). A alteração entra na auditoria.
+
+  **Exemplos e casos de borda**
+  - Válido: renomear `atrasado` para "Chegou atrasado" e trocar a cor. Itens antigos com esse status passam a mostrar o nome novo.
+  - Válido: criar "Aguardando sinal", com saída para Confirmado e Cancelado, e incluí-lo como destino de Marcado. Um item nele bloqueia o horário do profissional.
+  - Válido: tirar Atrasado das saídas de Iniciado. Iniciado continua com saída para Cancelado.
+  - Inválido: tirar Cancelado das saídas de Em espera ("todo status precisa poder ser cancelado").
+  - Inválido: pôr Pago como destino de Iniciado ("Pago só pelo fechamento").
+  - Inválido: excluir "Aguardando sinal" com três itens nele. O app oferece desativar.
+  - Borda: desativar `espera` com itens nele. Os itens continuam "Em espera" na comanda; o status some das opções dos outros.
+  - Borda: restaurar um backup feito antes da versão com status editáveis. Sem lista no backup, vale a semente (RN-06.1).
+
+- **RN-07** Alterar data, hora ou profissional de um item no status de papel `confirmado` volta o item ao status inicial (`marcado`), seja qual for o nome configurado (RN-06.3), e marca o lembrete como pendente. Em qualquer outro status, só o lembrete volta a pendente.
 - **RN-08** Agendamento recorrente ("Configurar repetição") gera itens independentes; editar um não altera os outros, salvo escolha explícita "este e os próximos". **[A CONFIRMAR]**
 - **RN-09** Ao escolher um profissional, a lista de serviços mostra por padrão só os serviços que ele executa; o filtro pode ser desmarcado.
 - **RN-10** O cliente pode ter **profissionais favoritos**; eles aparecem primeiro na escolha de profissional para esse cliente.
@@ -61,7 +101,7 @@
 - **RN-21** A **gorjeta** vai integralmente para o profissional indicado e não entra na base de comissão.
 - **RN-22** A **data de fechamento** padrão é hoje. Pode ser outra (ex.: fechar ontem); essa data define em que dia o valor entra no caixa e em que mês entra no faturamento.
 - **RN-23** O pagamento pode ser dividido entre várias formas (ex.: R$ 50 Pix + R$ 85 crédito). A soma tem que ser igual ao total. "Continuar sem pagamento" deixa a comanda **fechada com saldo pendente**, lançado como débito na conta corrente do cliente. Se parte já foi paga, essa parte entra no caixa e só o restante vira débito.
-- **RN-24** Anular um fechamento estorna o caixa, as comissões e os movimentos de conta corrente gerados por ele. Exige a permissão "Realizar e anular fechamentos" e registra quem e quando.
+- **RN-24** Anular um fechamento estorna o caixa, as comissões e os movimentos de conta corrente gerados por ele, e devolve os itens do status `pago` para o status de papel `confirmado` (RN-06.3). Só o fechamento põe um item em `pago` e só a anulação o tira. Exige a permissão "Realizar e anular fechamentos" e registra quem e quando.
 - **RN-25** Pagar com **crédito do cliente** só é possível até o saldo disponível na conta corrente do cliente.
 - **RN-26** Todo fechamento recebe um número sequencial único por estabelecimento (ex.: nº 000521).
 
@@ -148,4 +188,8 @@ Resultado do e2e de CRUD e agendamentos. Registradas em 18/11/2026, **decidido p
 - **RN-13 (complemento)** O celular é comparado sem o DDI 55 (`+55 11 98888-7777` e `(11) 98888-7777` são o mesmo número), inclusive contra clientes gravados antes.
 - **RN-47 (complemento)** Editar um agendamento mantém serviço, profissional e cliente que já estão nele, mesmo inativados; "ativo" é exigido só para escolher outro. Agendamento de profissional inativado continua visível na agenda e nas comandas até ser cancelado.
 - **Decidido NÃO mudar:** nome repetido de serviço/profissional continua aceito (R2); não há "Excluir" para serviço, profissional ou cliente sem uso, só inativar (R3); o mesmo cliente pode ficar com dois profissionais ao mesmo tempo (R6); homônimo com outro celular é aceito (R7).
-- **Pendentes:** RN-30 e RN-06 seguem sem decisão do Celso.
+- **Pendentes:** RN-30 segue sem decisão do Celso. A RN-06 foi decidida em 01/12/2026 (seção 13).
+
+## 13. Decisão de 01/12/2026 (decidido pelo Celso)
+
+- **RN-06 · ciclo de status:** "Os status devem ser editáveis em Configurações." A tabela do código vira a configuração padrão (RN-06.1) e o estabelecimento edita a lista dentro das regras RN-06.2 a RN-06.7. RN-07 e RN-24 passam a citar os papéis fixos. Arquitetura em `adr/ADR-008-status-configuraveis-no-cofre.md`. Implementação: RF-75, em desenvolvimento.

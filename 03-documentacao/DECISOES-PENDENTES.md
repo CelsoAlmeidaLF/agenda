@@ -1,6 +1,6 @@
 ---
 tipo: decisoes-pendentes
-data: 2026-11-26
+data: 2026-12-01
 autor: Paulo (Tech Lead)
 status: vigente
 ---
@@ -14,13 +14,12 @@ Origens consolidadas aqui:
 - itens em aberto da revisão de 22/10 (`05-revisao-2026-10-22.md`, que fica como registro histórico, sem alteração);
 - a seção 4 da análise de 26/11/2026 (`.documents/AGENDAS/analise-2026-11-26/03-documentacao.md`).
 
-Última revisão: 26/11/2026 (v1.7.0).
+Última revisão: 01/12/2026 (item 1, RN-06, decidido e movido para a seção 4; os números dos outros itens foram mantidos).
 
 ## 1. Regras de negócio
 
 | # | Regra | O que decidir | Como o código faz hoje (v1.7.0) | Recomendação registrada (não é decisão) | Desde |
 |---|---|---|---|---|---|
-| 1 | RN-06 · ciclo de status | Vale a tabela do documento ou a do código? | Código mais permissivo (`domain/agenda.js`): Confirmado volta a Marcado, Iniciado pode ir a Cancelado, etc. | Adotar a do código e reescrever a tabela | 22/10 |
 | 2 | RN-08 · recorrência | Fechar como "Fora do escopo"? O escopo fechado de 22/10 lista recorrência como fora, mas a RN ainda está [A CONFIRMAR]. Mesma pendência para o RF-09. | Não existe | Fechar como fora do escopo | 22/10 |
 | 3 | RN-27 · percentual próprio por serviço | Comissão só por profissional ou também por serviço? | Só por profissional (produto tem a sua) | Manter só por profissional até um salão pedir | 22/10 |
 | 4 | RN-30 · comissão de fechamento sem pagamento | A comissão sai no fechamento ou só no pagamento? | Sai no fechamento | Decisão de negócio: a do código é mais simples; a da regra protege o salão de pagar comissão de calote | 22/10 |
@@ -56,3 +55,4 @@ Origens consolidadas aqui:
 | Cópia de `docs/` em `04-pwa/` (revisão de 22/10, "em aberto") | Removida: `03-documentacao/` é a fonte única | 26/11/2026 (v1.7.0) |
 | PIN sem olho (22/10) | Substituída em parte: a v1.7.0 pôs o olho nos campos de PIN e senha (U-05, U-36); o teclado numérico da entrada segue sem olho. Ver ADR-003 | 26/11/2026 |
 | R1, R4, R5 (decisões de 18/11) | Decididas pelo Celso; RN-61 a RN-63 | 18/11/2026 |
+| 1 · RN-06, ciclo de status (22/10) | Celso, 01/12/2026: status editáveis em Configurações. A tabela do código vira a semente; RN-06 reescrita (RN-06.1 a RN-06.7), RF-17 revisto, RF-75 novo, ADR-008 | 01/12/2026 |

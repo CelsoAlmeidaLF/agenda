@@ -1,6 +1,6 @@
 # Studio Agenda — Requisitos Funcionais
 
-> Versão 0.3 · 26/11/2026 (status revisados para a PWA v1.7.0; versão 0.2 de 22/10/2026) · Prioridade MoSCoW: **M** = obrigatório no MVP, **S** = deveria ter, **C** = poderia ter, **W** = fora desta versão.
+> Versão 0.4 · 01/12/2026 (RF-17 revisto e RF-75 novo: status editáveis) · Versão 0.3 · 26/11/2026 (status revisados para a PWA v1.7.0; versão 0.2 de 22/10/2026) · Prioridade MoSCoW: **M** = obrigatório no MVP, **S** = deveria ter, **C** = poderia ter, **W** = fora desta versão.
 > A coluna **Tela** remete ao número da tela no protótipo; a coluna **RN** remete às regras de negócio.
 > **Status na PWA v1.7.0:** **Feito**, **Parcial**, **Pendente**, **Fora do escopo** e **Planejado, depende do ADR-002** (precisa de servidor; ver `.documents/AGENDAS/adr/ADR-002`).
 > Linhas que ainda mostram **MVP** ou **Protótipo** não foram reconferidas em 26/11/2026 (MVP = estava no `01-mvp/agenda-studio.html`; Protótipo = só no canvas). Revisão pendente com o e2e.
@@ -30,7 +30,7 @@
 | RF-14 | Escolher o serviço agrupado por categoria, filtrando pelos serviços do profissional. | 7 | RN-09 | M | Feito |
 | RF-15 | Marcar o profissional como favorito do cliente. | 23 | RN-10 | C | Feito |
 | RF-16 | Exibir a comanda com todos os itens do cliente no dia, valor total e atalhos de WhatsApp e ligação. | 3 | RN-17 | M | Feito |
-| RF-17 | Alterar o status do item (Marcado, Confirmado, Em espera, Iniciado, Atrasado, Cancelado). | 4 | RN-06 | M | Feito (transições: ver RN-06 [A CONFIRMAR]) |
+| RF-17 | Alterar o status do item, com a comanda aberta, só para os destinos ativos que a configuração de status permite a partir do status atual (semente: Marcado, Confirmado, Em espera, Iniciado, Atrasado, Cancelado). *Pago* nunca aparece como opção. | 4 | RN-06 | M | Feito com a tabela fixa do código; lista configurável em desenvolvimento (RF-75) |
 | RF-18 | Editar ou excluir um item da comanda. | 3 | RN-07 | M | Feito |
 
 ## 3. Fechamento e pagamento
@@ -99,6 +99,7 @@
 | RF-53 | Cadastro de descontos pré-definidos. | 24 | RN-20 | W | Fora do escopo |
 | RF-54 | Produtos: ver a seção 12. Linhas, marcas, fornecedores e estoque estão fora do escopo. | 24 | RN-54 | M | Feito |
 | RF-55 | Permissões por profissional nas 8 áreas. | 29 | RN-40–44 | M | Feito |
+| RF-75 | Configurar status dos itens: listar, criar, renomear, trocar cor, reordenar, ativar/desativar, editar transições e excluir status sem uso, com as validações e papéis fixos da RN-06. Lista guardada no cofre e no backup; semente igual à tabela da v1.7.0. Só com "Configurações do estabelecimento". | — (sem tela no protótipo) | RN-06, RN-07, RN-24 | M | Em desenvolvimento (decisão do Celso de 01/12/2026) |
 
 ## 9. Notificações
 

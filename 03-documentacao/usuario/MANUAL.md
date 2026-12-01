@@ -55,7 +55,8 @@ Use **um aparelho só** para o estabelecimento (o do balcão ou o do dono). O ap
 - **Lembretes por WhatsApp:** abre o WhatsApp com a mensagem pronta para cada cliente do dia que está na tela (abra a agenda de amanhã para avisar os de amanhã). Você envia e o app marca como avisado.
 
 ### Comanda, fechamento e pagamento
-- A comanda junta tudo do cliente no dia. Nela você muda o status (Marcado, Confirmado, Em espera, Iniciado, Atrasado, Cancelado) e adiciona produtos pela aba **Produto**.
+- A comanda junta tudo do cliente no dia. Nela você muda o status (de fábrica: Marcado, Confirmado, Em espera, Iniciado, Atrasado, Cancelado) e adiciona produtos pela aba **Produto**. *Pago* aparece sozinho quando a comanda é fechada.
+- **Editar os status** *(em desenvolvimento, ainda não está no app)*: em **Gestão › Estabelecimento**, na parte **Status**, quem tem acesso às configurações do estabelecimento poderá renomear, trocar a cor, mudar a ordem, criar status novos e escolher para quais status cada um pode ir. Marcado, Confirmado, Cancelado e Pago não podem ser excluídos; um status em uso não pode ser excluído, só desativado. O caminho exato da tela será confirmado quando ela for publicada.
 - **Fechamento:** confira os itens, aplique desconto por item e gorjeta (indicando o profissional) e veja o total.
 - **Pagamento:** Pix, dinheiro, débito, crédito ou crédito do cliente, podendo dividir entre formas. O app só confirma quando o valor fecha ("Faltam R$ ..."). Também é possível pagar só uma parte ou **continuar sem pagamento**: o que falta vira débito na conta do cliente.
 
