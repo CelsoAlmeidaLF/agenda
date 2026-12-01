@@ -2,6 +2,7 @@
 import { pinProblem } from '../../domain/pin.js';
 import { senhaBackupProblem } from '../../domain/senha-backup.js';
 import { DEFAULT_HORARIO } from '../../domain/agenda.js';
+import { semente as statusSemente } from '../../domain/status.js';
 import { PERM_ADMIN, PERM_PROFISSIONAL, PERM_RECEPCAO } from '../../domain/permissoes.js';
 import { CORES } from '../../domain/equipe.js';
 import { clip, initials } from '../../shared/texto.js';
@@ -24,7 +25,7 @@ export function casosSessao(ctx) {
   function registrosIniciais(estNome, adminNome, comExemplos) {
     const admin = { id: uid(), nome: clip(adminNome, 60), sigla: initials(adminNome), cor: CORES[0], area: 'Gerência', comissao: 0, ativo: true, perm: { ...PERM_ADMIN } };
     const recs = [
-      { type: 'est', obj: { id: 'est', nome: clip(estNome, 80), servicoPrincipal: 'Estética', razao: '', cnpj: '', endereco: { cep: '', rua: '', num: '', comp: '', bairro: '', cidade: '', uf: 'SP' }, tel1: '', tel2: '', email: '', horario: DEFAULT_HORARIO, slot: 30, usaCaixa: true, lockMin: 5, seqFech: 0 } },
+      { type: 'est', obj: { id: 'est', nome: clip(estNome, 80), servicoPrincipal: 'Estética', razao: '', cnpj: '', endereco: { cep: '', rua: '', num: '', comp: '', bairro: '', cidade: '', uf: 'SP' }, tel1: '', tel2: '', email: '', horario: DEFAULT_HORARIO, slot: 30, usaCaixa: true, lockMin: 5, seqFech: 0, statuses: statusSemente(), statusInicial: 'marcado' } },
       { type: 'prof', obj: admin },
       { type: 'audit', obj: { id: uid(), em: agoraISO(), autor: admin.id, acao: 'Configuração inicial', alvo: 'Estabelecimento', detalhe: '' } },
     ];

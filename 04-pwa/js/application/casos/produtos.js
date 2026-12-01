@@ -1,4 +1,5 @@
 // Casos de uso de produtos: cadastro, comissão de venda e venda na comanda (RN-54 a RN-60).
+import { PAPEL, ehPago } from '../../domain/status.js';
 import { UNIDADES_CONSUMO, QTD_MAX_PRODUTO } from '../../domain/financeiro.js';
 import { isData, isCentavos, isCelular } from '../../domain/validacao.js';
 import { clip, onlyDigits } from '../../shared/texto.js';
@@ -71,7 +72,7 @@ export function casosProdutos(ctx, d) {
       if (atual) {
         if (atual.tipo !== 'produto') throw new Error('Este item é um serviço. Edite pelo agendamento.');
         need('produto.vender', { profId: atual.profId }, 'Você não pode alterar este produto na comanda.');
-        if (atual.status === 'pago') throw new Error('Este item já foi pago. Anule o fechamento para editar.');
+        if (ehPago(atual.status)) throw new Error('Este item já foi pago. Anule o fechamento para editar.');
       }
       const data = atual?.data || input.data || ctx.hoje();
       if (!isData(data)) throw new Error('Data inválida.');
@@ -100,7 +101,7 @@ export function casosProdutos(ctx, d) {
       const item = {
         ...(atual || { id: uid(), criadoPor: R.userId(), criadoEm: agoraISO(), hora: data === ctx.hoje() ? fromMin(agora.getHours() * 60 + agora.getMinutes()) : '12:00', notificado: true }),
         tipo: 'produto', prodId: prod.id, srvId: null, nome: prod.nome, qtd, unit: prod.venda.preco, preco: prod.venda.preco * qtd, duracao: 0,
-        cliId: comanda.cliId, avulso: comanda.avulso, data: comanda.data, profId: prof.id, status: 'confirmado', comandaId: comanda.id, nota: clip(input.nota, 300),
+        cliId: comanda.cliId, avulso: comanda.avulso, data: comanda.data, profId: prof.id, status: PAPEL.CONFIRMADO, comandaId: comanda.id, nota: clip(input.nota, 300),
       };
       ops.push({ put: 'item', obj: item }, audit(atual ? 'Editou produto na comanda' : 'Vendeu produto', `${qtd}× ${prod.nome}`, `${d.nomeCliente(comanda)} · ${prof.nome} · ${money(item.preco)}`));
       await R.commit(ops);

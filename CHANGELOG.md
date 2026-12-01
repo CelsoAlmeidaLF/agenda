@@ -3,6 +3,15 @@
 Formato inspirado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão SemVer, escrita no código em dois lugares que precisam ser iguais: `VERSAO` em `04-pwa/js/main.js` e `VERSION` em `04-pwa/sw.js`.
 Os códigos entre parênteses (S-, T-, U-, B-, R-) são achados de revisões: os de 26/11/2026 estão em `.documents/AGENDAS/analise-2026-11-26/`, e os B/R de 18/11 em `03-documentacao/01-regras-de-negocio.md`, seção 12.
 
+## [1.8.0] — 2026-12-01
+
+### Agenda
+- **Status editáveis em Configurações (RN-06):** a lista de status fica no cofre cifrado (`est.statuses`) e vai no backup. A semente é a tabela antiga; base ou backup sem a lista usa a semente. Cada status tem nome (1 a 24 caracteres, único), cor, ordem, ativo, transições e os comportamentos `ocupaHorario`, `pendente` e `lembrete`. Os 7 de sistema não são excluídos; `marcado`, `confirmado`, `cancelado`, `pago` e o status inicial não são desativados.
+- Transições livres entre status ativos. `pago` só vem do fechamento e só sai pela anulação.
+- Status inicial configurável (`statusInicial`, padrão `marcado`), também destino da RN-07.
+- Novos casos de uso: `listarStatus`, `salvarStatus`, `excluirStatus`, `reordenarStatus`, `definirStatusInicial` (permissão `gestao.status` = Configurações do estabelecimento).
+- Telas passam a ler nome, cor e comportamento da configuração.
+
 ## [1.7.0] — 2026-11-26
 
 Versão de correção após a análise das agendas: segurança do backup, acessibilidade e testes estáveis.

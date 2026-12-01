@@ -75,6 +75,8 @@ export function can(user, action, ctx = {}) {
     case 'caixa.abrir': return p.caixa === 2 && p.caixa_abrir;
     case 'relatorios': return p.relatorios === 1;
     case 'gestao.est': return p.gestao_est === 1;
+    // Status do agendamento (RN-06): fica com quem edita as configurações do estabelecimento.
+    case 'gestao.status': return p.gestao_est === 1;
     case 'gestao.itens': return p.gestao_itens === 1;
     case 'gestao.equipe': return p.gestao_equipe === 1;
     case 'gestao.perm': return p.gestao_equipe === 1 && p.gestao_perm;

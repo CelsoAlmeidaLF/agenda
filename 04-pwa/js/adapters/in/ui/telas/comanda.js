@@ -1,7 +1,7 @@
 // Agendar/Vender, adicionar à comanda, comanda, status, fechamento e pagamento.
 import { h, icon, today, toMin, fromMin, money, parseMoney, centsToInput, norm, fmtPhone, fmtDate, onlyDigits } from '../base.js';
 import { can } from '../../../../domain/permissoes.js';
-import { STATUS, nextStatuses, isActive } from '../../../../domain/agenda.js';
+import { ehPago } from '../../../../domain/status.js';
 import { FORMAS, comandaTotals } from '../../../../domain/financeiro.js';
 import { isCelular } from '../../../../domain/validacao.js';
 import { NeedCaixa, HorarioPassado } from '../../../../application/erros.js';
@@ -144,7 +144,7 @@ export function registerComanda(app) {
     const itens = S.itensDaComanda(id);
     const cli = c.cliId ? S.cliente(c.cliId) : null;
     const podeContato = cli && can(me, 'cliente.contatos', { ehMeuCliente: S.ehMeuCliente(cli.id) });
-    const ativos = itens.filter(isActive);
+    const ativos = itens.filter((i) => S.statusDe(i.status).ocupaHorario);
     const total = ativos.reduce((s, i) => s + i.preco, 0);
     const fech = c.fechId ? S.fechamento(c.fechId) : null;
     const saldoCli = cli && can(me, 'cliente.saldo') ? S.saldo('cli:' + cli.id) : null;
@@ -156,13 +156,13 @@ export function registerComanda(app) {
     const cards = itens.map((it) => {
       if (it.tipo === 'produto') return produtoCard(it, c, id);
       const podeEd = can(me, 'agenda.editar', { profId: it.profId });
-      return h('div', { class: 'card item' + (it.nota ? ' hl' : '') + (it.status === 'cancelado' ? ' off' : '') },
+      return h('div', { class: 'card item' + (it.nota ? ' hl' : '') + (!S.statusDe(it.status).ocupaHorario ? ' off' : '') },
         h('div', { class: 'item-h' }, h('span', { class: 'hr' }, it.hora, h('small', null, ` - ${fromMin(toMin(it.hora) + it.duracao)}`)),
-          h('button', { class: 'stbtn', style: { '--sc': STATUS[it.status].cor }, disabled: !podeEd || it.status === 'pago', onclick: () => statusSheet(it) }, STATUS[it.status].nome, it.status !== 'pago' && podeEd ? icon('down', 16) : null)),
+          h('button', { class: 'stbtn', style: { '--sc': S.statusDe(it.status).cor }, disabled: !podeEd || ehPago(it.status), onclick: () => statusSheet(it) }, S.statusDe(it.status).nome, !ehPago(it.status) && podeEd ? icon('down', 16) : null)),
         h('div', { class: 'item-r' }, icon('scissors', 20), h('b', null, it.nome), h('span', { class: 'muted' }, money(it.preco))),
         h('div', { class: 'item-r' }, avatar(S.prof(it.profId), 24), h('span', null, S.nomeProf(it.profId))),
         it.nota ? h('div', { class: 'item-r note-i' }, icon('edit', 18), h('i', null, it.nota)) : null,
-        podeEd && it.status !== 'pago' ? h('div', { class: 'acts-row end' },
+        podeEd && !ehPago(it.status) ? h('div', { class: 'acts-row end' },
           h('button', { class: 'btn sm', onclick: () => go('adicionar', { item: it.id }) }, icon('edit', 16), 'Editar'),
           dangerBtn('Excluir', () => run(() => S.removerItem(it.id), 'Item excluído').then(() => (aindaVisivel(id) ? rerender() : go('agenda', { d: c.data }))).catch(() => {}), 'btn sm danger')) : null);
     });
@@ -279,9 +279,9 @@ export function abrirCaixaSheet(data, then) {
 
 // Produto vendido na comanda: sem horário de atendimento e sem status (RN-56).
 function produtoCard(it, c, id) {
-  const podeEd = can(S.me(), 'produto.vender', { profId: it.profId }) && it.status !== 'pago';
+  const podeEd = can(S.me(), 'produto.vender', { profId: it.profId }) && !ehPago(it.status);
   return h('div', { class: 'card item prod' + (it.nota ? ' hl' : '') },
-    h('div', { class: 'item-h' }, h('span', { class: 'hr' }, it.hora, h('small', null, ' · venda')), it.status === 'pago' ? pill('Pago', STATUS.pago.cor) : pill('Produto', 'var(--prod)')),
+    h('div', { class: 'item-h' }, h('span', { class: 'hr' }, it.hora, h('small', null, ' · venda')), ehPago(it.status) ? pill(S.statusDe('pago').nome, S.statusDe('pago').cor) : pill('Produto', 'var(--prod)')),
     h('div', { class: 'item-r' }, icon('cart', 20), h('b', null, `${it.qtd}× ${it.nome}`), h('span', { class: 'muted' }, money(it.preco))),
     h('div', { class: 'item-r' }, avatar(S.prof(it.profId), 24), h('span', null, 'Vendido por ' + S.nomeProf(it.profId))),
     it.nota ? h('div', { class: 'item-r note-i' }, icon('edit', 18), h('i', null, it.nota)) : null,
@@ -338,10 +338,11 @@ function produtoForm({ d, p, atual }) {
 }
 
 function statusSheet(it) {
-  const opts = nextStatuses(it.status);
+  const opts = S.statusDestinos(it.status); // só destinos ativos da configuração; pago nunca aparece
+  const atual = S.statusDe(it.status);
   sheet(`${it.hora} · ${it.nome}`, h('div', { class: 'opts' },
-    h('div', { class: 'opt cur' }, h('i', { class: 'dot', style: { '--sc': STATUS[it.status].cor } }), h('b', null, STATUS[it.status].nome), icon('check', 20)),
-    opts.map((s) => h('button', { class: 'opt', onclick: () => run(() => S.mudarStatus(it.id, s), `Status: ${STATUS[s].nome}`).then(() => { closeSheet(); rerender(); }).catch(() => {}) }, h('i', { class: 'dot', style: { '--sc': STATUS[s].cor } }), h('span', null, STATUS[s].nome)))));
+    h('div', { class: 'opt cur' }, h('i', { class: 'dot', style: { '--sc': atual.cor } }), h('b', null, atual.nome), icon('check', 20)),
+    opts.map((s) => h('button', { class: 'opt', onclick: () => run(() => S.mudarStatus(it.id, s.id), `Status: ${s.nome}`).then(() => { closeSheet(); rerender(); }).catch(() => {}) }, h('i', { class: 'dot', style: { '--sc': s.cor } }), h('span', null, s.nome)))));
 }
 
 function novoClienteSheet(nome, cel, seguir) {

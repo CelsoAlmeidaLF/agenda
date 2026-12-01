@@ -1,5 +1,5 @@
 // Casos de uso financeiros: caixa, fechamento, pagamento, anulação, contas correntes e relatórios (RN-17 a RN-36).
-import { isActive } from '../../domain/agenda.js';
+import { PAPEL } from '../../domain/status.js';
 import { comandaTotals, comissao, pctComissao, FORMAS, FORMAS_CAIXA, TIPOS_LANC_CAIXA, TIPOS_LANC_CLIENTE, TIPOS_LANC_PROF } from '../../domain/financeiro.js';
 import { isData, isMes, isCentavos, isPositivo } from '../../domain/validacao.js';
 import { clip } from '../../shared/texto.js';
@@ -35,12 +35,12 @@ export function casosFinanceiro(ctx, d) {
 
     // ---------- Fechamento e pagamento ----------
     previaFechamento(comandaId) {
-      return d.itensDaComanda(comandaId).filter(isActive).map((i) => ({ itemId: i.id, tipo: i.tipo || 'servico', prodId: i.prodId || null, nome: i.tipo === 'produto' ? `${i.qtd}× ${i.nome}` : i.nome, profId: i.profId, preco: i.preco, desconto: 0 }));
+      return d.ocupam(d.itensDaComanda(comandaId)).map((i) => ({ itemId: i.id, tipo: i.tipo || 'servico', prodId: i.prodId || null, nome: i.tipo === 'produto' ? `${i.qtd}× ${i.nome}` : i.nome, profId: i.profId, preco: i.preco, desconto: 0 }));
     },
     async fechar(comandaId, { linhas, gorjeta, data, pagamentos, semPagamento }) {
       const comanda = R.get('comanda', comandaId);
       if (!comanda || comanda.status !== 'aberta') throw new Error('Esta comanda não está aberta.');
-      const itens = d.itensDaComanda(comandaId).filter(isActive);
+      const itens = d.ocupam(d.itensDaComanda(comandaId));
       if (!itens.length) throw new Error('A comanda não tem itens para fechar.');
       const soProprios = itens.every((i) => i.profId === R.userId());
       need('comanda.fechar', { soProprios }, 'Você não tem permissão para fechar esta comanda.');
@@ -91,7 +91,7 @@ export function casosFinanceiro(ctx, d) {
       const fech = { id: uid(), numero: seq, comandaId, cliId: comanda.cliId, avulso: comanda.avulso, data, linhas: ls, gorjeta: g, bruto: t.bruto, desconto: t.desc, total: t.total, pagamentos: pags.map((p) => ({ forma: p.forma, valor: p.valor })), pendente, autor: R.userId(), em: agoraISO(), anulado: null };
       const numero = String(seq).padStart(6, '0');
       const ops = [{ put: 'fech', obj: fech }, { put: 'est', obj: { ...e, seqFech: seq } }, { put: 'comanda', obj: { ...comanda, status: 'fechada', fechId: fech.id } }];
-      for (const it of itens) ops.push({ put: 'item', obj: { ...it, status: 'pago', preco: ls.find((l) => l.itemId === it.id).preco } });
+      for (const it of itens) ops.push({ put: 'item', obj: { ...it, status: PAPEL.PAGO, preco: ls.find((l) => l.itemId === it.id).preco } });
       for (const p of fech.pagamentos) {
         if (p.forma === 'credito_cliente') ops.push(lanc({ conta: 'cli:' + comanda.cliId, data, cat: 'Pagamento com crédito do cliente', valor: -p.valor, forma: p.forma, desc: `Fechamento nº ${numero}`, origem: fech.id }));
         else ops.push(lanc({ conta: 'caixa', data, cat: 'Fechamento', valor: p.valor, forma: p.forma, desc: `Fechamento nº ${numero} · ${nomeCli}`, origem: fech.id }));
@@ -115,7 +115,7 @@ export function casosFinanceiro(ctx, d) {
       const ops = [{ put: 'fech', obj: { ...f, anulado: { por: R.userId(), em: agoraISO() } } }];
       const c = R.get('comanda', f.comandaId);
       if (c) ops.push({ put: 'comanda', obj: { ...c, status: 'aberta', fechId: null } });
-      for (const l of f.linhas) { const it = R.get('item', l.itemId); if (it) ops.push({ put: 'item', obj: { ...it, status: 'confirmado' } }); }
+      for (const l of f.linhas) { const it = R.get('item', l.itemId); if (it) ops.push({ put: 'item', obj: { ...it, status: PAPEL.CONFIRMADO } }); }
       for (const l of origem) ops.push(lanc({ conta: l.conta, data: hoje, cat: 'Estorno', valor: -l.valor, forma: l.forma, desc: `Anulação do fechamento nº ${numero}`, origem: fechId }));
       ops.push(audit('Anulou fechamento', `Fechamento nº ${numero}`, money(f.total)));
       await R.commit(ops);

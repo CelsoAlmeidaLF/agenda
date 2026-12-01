@@ -1,6 +1,6 @@
 // Consultas para a interface. A visibilidade (RN-42, RN-43) é aplicada aqui, na aplicação, e não só na tela.
 import { can } from '../../domain/permissoes.js';
-import { isActive } from '../../domain/agenda.js';
+import { pendente } from '../../domain/status.js';
 import { comissao, pctComissao } from '../../domain/financeiro.js';
 import { norm, onlyDigits } from '../../shared/texto.js';
 import { Denied } from '../erros.js';
@@ -59,7 +59,7 @@ export function consultas(ctx, d) {
       return c;
     },
     podeFechar(cid) {
-      const ativos = d.itensDaComanda(cid).filter(isActive);
+      const ativos = d.ocupam(d.itensDaComanda(cid));
       return ativos.length > 0 && can(me(), 'comanda.fechar', { soProprios: ativos.every((i) => i.profId === R.userId()) });
     },
     itensDoCliente: (cid) => R.all('item').filter((i) => i.cliId === cid && podeVerItem(i)).sort((a, b) => (b.data + b.hora).localeCompare(a.data + a.hora)),
@@ -77,7 +77,7 @@ export function consultas(ctx, d) {
     comissoesPrevistas(profId) {
       exige(can(me(), 'equipe.ver', { profId }));
       const p = R.get('prof', profId);
-      return R.all('item').filter((i) => i.profId === profId && i.data <= ctx.hoje() && ['confirmado', 'iniciado', 'marcado', 'atrasado', 'espera'].includes(i.status))
+      return R.all('item').filter((i) => i.profId === profId && i.data <= ctx.hoje() && pendente(i.status, d.statusLista()))
         .sort((a, b) => b.data.localeCompare(a.data))
         .map((i) => ({ ...i, comissaoPrevista: comissao({ preco: i.preco, desconto: 0 }, pctComissao(i, p, i.tipo === 'produto' ? R.get('prod', i.prodId) : null)) }));
     },

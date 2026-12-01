@@ -1,5 +1,6 @@
 // Casos de uso de clientes, agendamentos, status, lembretes e bloqueios (RN-01 a RN-17).
-import { scheduleProblem, nextStatuses } from '../../domain/agenda.js';
+import { scheduleProblem } from '../../domain/agenda.js';
+import { PAPEL, nextStatuses, statusInicial, ehPago, ocupaHorario } from '../../domain/status.js';
 import { isData, isHora, isCelular, isCentavos, isEmail, normalizaCelular } from '../../domain/validacao.js';
 import { clip, onlyDigits } from '../../shared/texto.js';
 import { HorarioPassado } from '../erros.js';
@@ -83,7 +84,7 @@ export function casosAgenda(ctx, d) {
       if (atual) {
         if (atual.tipo === 'produto') throw new Error('Este item é um produto. Edite pela aba Produto.');
         need('agenda.editar', { profId: atual.profId });
-        if (atual.status === 'pago') throw new Error('Este item já foi pago. Anule o fechamento para editar.');
+        if (ehPago(atual.status)) throw new Error('Este item já foi pago. Anule o fechamento para editar.');
       }
       if (!isData(input.data) || !isHora(input.hora)) throw new Error('Data ou hora inválida.');
       // Data/hora no passado só com confirmação explícita (decisão do Celso, 18/11/2026). Ao editar, só pergunta se o horário mudou.
@@ -115,14 +116,14 @@ export function casosAgenda(ctx, d) {
         preco = input.preco;
       }
       const item = {
-        ...(atual || { id: uid(), status: 'marcado', notificado: false, criadoPor: R.userId(), criadoEm: agoraISO() }),
+        ...(atual || { id: uid(), status: statusInicial(est()), notificado: false, criadoPor: R.userId(), criadoEm: agoraISO() }),
         cliId, avulso, data: input.data, hora: input.hora, duracao, profId: prof.id, srvId: srv.id, nome: nomeSrv, preco, nota: clip(input.nota, 300),
       };
       if (atual && (atual.data !== item.data || atual.hora !== item.hora || atual.profId !== item.profId)) {
-        if (atual.status === 'confirmado') item.status = 'marcado';
+        if (atual.status === PAPEL.CONFIRMADO) item.status = statusInicial(est()); // RN-07
         item.notificado = false; // RN-07
       }
-      const problema = scheduleProblem({ est: est(), items: R.all('item'), bloqueios: R.all('bloq'), item, nomeDe: nomeProf });
+      const problema = scheduleProblem({ est: est(), items: R.all('item'), bloqueios: R.all('bloq'), item, nomeDe: nomeProf, statusLista: d.statusLista() });
       if (problema) throw new Error(problema);
 
       // Comanda: mesmo cliente + mesma data (RN-17). Avulso sempre ganha comanda própria, a menos que já esteja nela.
@@ -146,10 +147,13 @@ export function casosAgenda(ctx, d) {
       const it = exigeItem(itemId);
       if (it.tipo === 'produto') throw new Error('Produtos não têm status de atendimento.');
       need('agenda.editar', { profId: it.profId });
-      if (!nextStatuses(it.status).includes(status)) throw new Error('Mudança de status não permitida.');
+      if (ehPago(status)) throw new Error('O status Pago só é definido pelo fechamento da comanda.');
+      const lista = d.statusLista();
+      if (!nextStatuses(it.status, lista).includes(status)) throw new Error('Mudança de status não permitida.');
       if (R.get('comanda', it.comandaId)?.status !== 'aberta') throw new Error('A comanda deste item já foi fechada. Anule o fechamento para mudar o status.');
-      if (status === 'marcado' && it.status === 'cancelado') {
-        const p = scheduleProblem({ est: est(), items: R.all('item'), bloqueios: R.all('bloq'), item: { ...it, status }, nomeDe: nomeProf });
+      // Sair de cancelado volta a ocupar o horário: a validação de conflito continua.
+      if (!ocupaHorario(it.status, lista) && ocupaHorario(status, lista)) {
+        const p = scheduleProblem({ est: est(), items: R.all('item'), bloqueios: R.all('bloq'), item: { ...it, status }, nomeDe: nomeProf, statusLista: lista });
         if (p) throw new Error(p);
       }
       await R.commit([{ put: 'item', obj: { ...it, status } }, audit('Mudou status', it.nome, `${it.status} → ${status}`)]);
@@ -159,7 +163,7 @@ export function casosAgenda(ctx, d) {
       const it = exigeItem(itemId);
       if (it.tipo === 'produto') need('produto.vender', { profId: it.profId }, 'Você não pode alterar este produto na comanda.');
       else need('agenda.editar', { profId: it.profId });
-      if (it.status === 'pago') throw new Error('Item pago não pode ser excluído. Anule o fechamento primeiro.');
+      if (ehPago(it.status)) throw new Error('Item pago não pode ser excluído. Anule o fechamento primeiro.');
       const ops = [{ del: 'item', id: it.id }, audit(it.tipo === 'produto' ? 'Removeu produto da comanda' : 'Excluiu agendamento', it.nome, `${it.data} ${it.hora}`)];
       if (!d.itensDaComanda(it.comandaId).some((i) => i.id !== it.id)) ops.push({ del: 'comanda', id: it.comandaId });
       await R.commit(ops);

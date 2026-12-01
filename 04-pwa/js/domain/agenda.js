@@ -2,26 +2,9 @@
 import { toMin, fromMin, weekday } from '../shared/datas.js';
 
 // ---------- Status do item (RN-06) ----------
-export const STATUS = {
-  marcado: { nome: 'Marcado', cor: '#1eaee8' },
-  confirmado: { nome: 'Confirmado', cor: '#5b73c4' },
-  espera: { nome: 'Em espera', cor: '#d9a800' },
-  iniciado: { nome: 'Iniciado', cor: '#7cb342' },
-  atrasado: { nome: 'Atrasado', cor: '#f08a24' },
-  cancelado: { nome: 'Cancelado', cor: '#7d7f86' },
-  pago: { nome: 'Pago', cor: '#16a34a' },
-};
-const TRANS = {
-  marcado: ['confirmado', 'espera', 'atrasado', 'iniciado', 'cancelado'],
-  confirmado: ['marcado', 'espera', 'atrasado', 'iniciado', 'cancelado'],
-  espera: ['confirmado', 'iniciado', 'atrasado', 'cancelado'],
-  atrasado: ['confirmado', 'espera', 'iniciado', 'cancelado'],
-  iniciado: ['confirmado', 'cancelado'],
-  cancelado: ['marcado'],
-  pago: [],
-};
-export const nextStatuses = (s) => TRANS[s] || [];
-export const isActive = (it) => it.status !== 'cancelado';
+// A lista de status é configurável e mora em domain/status.js; estes nomes seguem exportados daqui por compatibilidade.
+export { STATUS, nextStatuses, isActive } from './status.js';
+import { isActive } from './status.js';
 export const ehProduto = (it) => it?.tipo === 'produto';
 
 // ---------- Horário de funcionamento (RN-03, RN-04) ----------
@@ -43,7 +26,8 @@ export function withinOpening(est, date, start, end) {
 export const overlap = (a1, a2, b1, b2) => a1 < b2 && b1 < a2;
 
 // RN-02 e RN-03: devolve mensagem de problema ou null
-export function scheduleProblem({ est, items, bloqueios, item, nomeDe }) {
+// statusLista: configuração de status (quem ocupa horário); sem ela vale a semente.
+export function scheduleProblem({ est, items, bloqueios, item, nomeDe, statusLista }) {
   const s = toMin(item.hora), e = s + item.duracao;
   if (!withinOpening(est, item.data, s, e)) {
     const iv = intervalsOf(est, item.data);
@@ -55,7 +39,7 @@ export function scheduleProblem({ est, items, bloqueios, item, nomeDe }) {
   }
   for (const o of items) {
     // Produto vendido não ocupa horário (RN-56).
-    if (o.tipo === 'produto' || o.id === item.id || o.profId !== item.profId || o.data !== item.data || !isActive(o)) continue;
+    if (o.tipo === 'produto' || o.id === item.id || o.profId !== item.profId || o.data !== item.data || !isActive(o, statusLista)) continue;
     const os = toMin(o.hora), oe = os + o.duracao;
     if (overlap(s, e, os, oe)) return `${nomeDe(item.profId)} já tem um atendimento às ${o.hora} (até ${fromMin(oe)}).`;
   }

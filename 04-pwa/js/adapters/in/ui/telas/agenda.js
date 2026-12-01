@@ -1,7 +1,7 @@
 // Agenda em grade, lista de comandas, lembretes e bloqueios.
 import { h, icon, today, addDays, toMin, fromMin, nowMin, relDay, fmtDate, parseDate, e164 } from '../base.js';
 import { can } from '../../../../domain/permissoes.js';
-import { STATUS, dayBounds, intervalsOf } from '../../../../domain/agenda.js';
+import { dayBounds, intervalsOf } from '../../../../domain/agenda.js';
 import { route, go, sheet, closeSheet, run, field, input, avatar, pill, emptyState, rerender, dangerBtn } from '../kit.js';
 
 let S; // aplicação (casos de uso), injetada pela raiz de composição
@@ -27,17 +27,16 @@ export function dayTitle(d) {
 // que ainda têm atendimento não cancelado no dia: o agendamento não pode sumir (B2).
 export function visibleProfs(d) {
   const me = S.me();
-  const comItem = new Set(d ? S.itensDoDia(d).filter((i) => i.status !== 'cancelado').map((i) => i.profId) : []);
+  const comItem = new Set(d ? S.itensDoDia(d).filter((i) => S.statusDe(i.status).ocupaHorario).map((i) => i.profId) : []);
   const all = S.profs(true).filter((p) => (p.ativo !== false && p.atende !== false) || comItem.has(p.id));
   return can(me, 'agenda.verTodos') ? all : all.filter((p) => p.id === me.id);
 }
 const emUso = (p) => p.ativo !== false && p.atende !== false; // false = coluna só para atendimentos já marcados
 const estadoProf = (p) => (p.ativo === false ? 'inativo' : p.atende === false ? 'não atende' : '');
 const rotuloProf = (p) => (estadoProf(p) ? `${p.nome} (${estadoProf(p)})` : p.nome);
-const ABREV = { marcado: 'Marc.', confirmado: 'Conf.', espera: 'Esp.', iniciado: 'Inic.', atrasado: 'Atras.', cancelado: 'Canc.', pago: 'Pago' }; // sigla do status no cartão (o nome completo vai no aria-label)
 
 function pendentesLembrete(d) {
-  return S.itensDoDia(d).filter((i) => i.tipo !== 'produto' && !i.notificado && ['marcado', 'confirmado'].includes(i.status) && can(S.me(), 'agenda.notificar', { profId: i.profId }));
+  return S.itensDoDia(d).filter((i) => i.tipo !== 'produto' && !i.notificado && S.statusDe(i.status).lembrete && can(S.me(), 'agenda.notificar', { profId: i.profId }));
 }
 function headerActions(name, d) {
   const n = pendentesLembrete(d).length + pendentesLembrete(addDays(d, 1)).length;
@@ -63,7 +62,7 @@ export function registerAgenda(app) {
     const slot = e.slot || 30;
     const start = Math.floor(ini / 60) * 60, end = Math.ceil(fim / 60) * 60;
     const nSlots = (end - start) / slot;
-    const itens = S.itensDoDia(d).filter((i) => i.status !== 'cancelado' && i.tipo !== 'produto'); // produto não ocupa horário (RN-56)
+    const itens = S.itensDoDia(d).filter((i) => S.statusDe(i.status).ocupaHorario && i.tipo !== 'produto'); // produto não ocupa horário (RN-56)
     const blqs = S.bloqueiosDoDia(d);
     const ivs = intervalsOf(e, d);
     const gaps = []; // períodos fechados para hachurar
@@ -94,10 +93,11 @@ export function registerAgenda(app) {
           h('b', null, `${b.inicio} Bloqueio`), h('span', null, b.motivo)));
       }
       for (const it of itens.filter((x) => x.profId === p.id)) {
+        const st = S.statusDe(it.status); // nome, cor e sigla vêm da configuração (Gestão)
         const top = y(toMin(it.hora)), hgt = Math.max(30, (it.duracao / slot) * RH - 4), fimIt = fromMin(toMin(it.hora) + it.duracao);
-        col.append(h('button', { class: 'ap st-' + it.status, 'aria-label': `${it.hora} às ${fimIt}, ${S.nomeCliente(it)}, ${it.nome}, com ${p.nome}, status ${STATUS[it.status].nome}${it.nota ? ', com nota interna' : ''}`,
-          style: { top: top + 2 + 'px', height: hgt + 'px', '--sc': STATUS[it.status].cor }, onclick: () => go('comanda', { id: it.comandaId }) },
-          h('span', { class: 't' }, h('span', { class: 'tm' }, `${it.hora} - ${fimIt}`), h('em', { class: 'stt', 'aria-hidden': 'true' }, ABREV[it.status])),
+        col.append(h('button', { class: 'ap st-' + it.status, 'aria-label': `${it.hora} às ${fimIt}, ${S.nomeCliente(it)}, ${it.nome}, com ${p.nome}, status ${st.nome}${it.nota ? ', com nota interna' : ''}`,
+          style: { top: top + 2 + 'px', height: hgt + 'px', '--sc': st.cor }, onclick: () => go('comanda', { id: it.comandaId }) },
+          h('span', { class: 't' }, h('span', { class: 'tm' }, `${it.hora} - ${fimIt}`), h('em', { class: 'stt', 'aria-hidden': 'true' }, S.abreviacaoStatus(it.status))),
           h('b', null, S.nomeCliente(it)),
           h('span', null, it.nome),
           it.nota ? h('i', { class: 'flag', 'aria-hidden': 'true' }) : null));
@@ -134,7 +134,7 @@ export function registerAgenda(app) {
     if (!can(me, 'agenda.ver', { profId: me.id })) return { title: 'Comandas', body: emptyState('lock', 'Sem acesso à agenda', '') };
     const vis = new Set(visibleProfs(d).map((p) => p.id));
     // O horário da comanda vem dos serviços; uma comanda só de produtos usa a hora da venda.
-    const cs = S.comandasDoDia(d).map((c) => { const itens = S.itensDaComanda(c.id).filter((i) => vis.has(i.profId) && i.status !== 'cancelado'); const srv = itens.filter((i) => i.tipo !== 'produto'); return { c, itens, tempo: srv.length ? srv : itens }; }).filter((x) => x.itens.length)
+    const cs = S.comandasDoDia(d).map((c) => { const itens = S.itensDaComanda(c.id).filter((i) => vis.has(i.profId) && S.statusDe(i.status).ocupaHorario); const srv = itens.filter((i) => i.tipo !== 'produto'); return { c, itens, tempo: srv.length ? srv : itens }; }).filter((x) => x.itens.length)
       .sort((a, b) => a.tempo[0].hora.localeCompare(b.tempo[0].hora));
     const byHour = new Map();
     for (const x of cs) { const k = x.tempo[0].hora.slice(0, 2) + ':00'; if (!byHour.has(k)) byHour.set(k, []); byHour.get(k).push(x); }
@@ -146,8 +146,8 @@ export function registerAgenda(app) {
             const last = tempo[tempo.length - 1];
             return h('button', { class: 'card cmd', onclick: () => go('comanda', { id: c.id }) },
               h('div', { class: 'cmd-h' }, h('b', null, S.nomeCliente(c)), h('span', null, h('b', null, tempo[0].hora), ` - ${fromMin(toMin(last.hora) + last.duracao)}`)),
-              itens.map((i) => h('div', { class: 'cmd-i' }, i.tipo === 'produto' ? icon('cart', 14) : h('i', { class: 'dot', style: { '--sc': STATUS[i.status].cor } }), h('span', null, i.tipo === 'produto' ? `${i.qtd}× ${i.nome}` : i.nome), avatar(S.prof(i.profId), 24))),
-              c.status === 'fechada' ? pill('Pago', STATUS.pago.cor) : null);
+              itens.map((i) => h('div', { class: 'cmd-i' }, i.tipo === 'produto' ? icon('cart', 14) : h('i', { class: 'dot', style: { '--sc': S.statusDe(i.status).cor } }), h('span', null, i.tipo === 'produto' ? `${i.qtd}× ${i.nome}` : i.nome), avatar(S.prof(i.profId), 24))),
+              c.status === 'fechada' ? pill(S.statusDe('pago').nome, S.statusDe('pago').cor) : null);
           })))) : emptyState('agenda', 'Nenhuma comanda neste dia', 'Toque em + para agendar ou vender.')),
       fab: { label: 'Agendar ou vender', onclick: () => go('novo', { d }) },
     };

@@ -1,7 +1,6 @@
 // Clientes: lista e ficha (visão geral, conta corrente, agendamentos, fechamentos).
 import { h, icon, money, parseMoney, fmtPhone, fmtDate, toMin, fromMin, norm, onlyDigits, relDay, today } from '../base.js';
 import { can } from '../../../../domain/permissoes.js';
-import { STATUS } from '../../../../domain/agenda.js';
 import { FORMAS, FORMAS_CAIXA } from '../../../../domain/financeiro.js';
 import { NeedCaixa } from '../../../../application/erros.js';
 import { route, go, sheet, closeSheet, toast, run, field, input, select, avatar, pill, emptyState, tabs, rerender, dangerBtn, telaLarga } from '../kit.js';
@@ -78,14 +77,14 @@ function listaClientes(q, sel) {
 }
 
 function visaoCliente(c, podeContato) {
-  const itens = S.itensDoCliente(c.id).filter((i) => i.status !== 'cancelado' && i.tipo !== 'produto');
+  const itens = S.itensDoCliente(c.id).filter((i) => S.statusDe(i.status).ocupaHorario && i.tipo !== 'produto');
   const hoje = today();
   const passadas = itens.filter((i) => i.data < hoje), futuras = itens.filter((i) => i.data >= hoje).reverse();
   const visita = (titulo, ic, data) => {
     const do_ = itens.filter((i) => i.data === data).sort((a, b) => a.hora.localeCompare(b.hora));
     return h('div', { class: 'card pad' }, h('h3', { class: 'ch' }, icon(ic, 22), titulo),
       data ? [h('div', { class: 'vis-h' }, h('span', null, fmtDate(data, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })), h('span', null, h('b', null, do_[0].hora), ` - ${fromMin(toMin(do_.at(-1).hora) + do_.at(-1).duracao)}`)),
-        do_.map((i) => h('div', { class: 'cmd-i' }, h('i', { class: 'dot', style: { '--sc': STATUS[i.status].cor } }), h('span', null, i.nome), avatar(S.prof(i.profId), 24)))] : h('p', { class: 'muted' }, 'Nenhuma.'));
+        do_.map((i) => h('div', { class: 'cmd-i' }, h('i', { class: 'dot', style: { '--sc': S.statusDe(i.status).cor } }), h('span', null, i.nome), avatar(S.prof(i.profId), 24)))] : h('p', { class: 'muted' }, 'Nenhuma.'));
   };
   return h('div', { class: 'stack' },
     h('div', { class: 'card pad' }, h('h3', { class: 'ch' }, icon('clientes', 22), 'Dados do cliente'),
@@ -125,7 +124,7 @@ function agendamentosCliente(c) {
   for (const i of itens) { if (!byDay.has(i.data)) byDay.set(i.data, []); byDay.get(i.data).push(i); }
   return h('div', { class: 'stack' }, [...byDay].map(([d, arr]) => h('div', { class: 'stack-s' }, h('h3', { class: 'hour' }, `${relDay(d)}, ${fmtDate(d)}`),
     arr.sort((a, b) => a.hora.localeCompare(b.hora)).map((i) => h('button', { class: 'card item', onclick: () => go('comanda', { id: i.comandaId }) },
-      h('div', { class: 'item-h' }, h('span', { class: 'hr' }, i.hora, h('small', null, ` - ${fromMin(toMin(i.hora) + i.duracao)}`)), pill(STATUS[i.status].nome, STATUS[i.status].cor)),
+      h('div', { class: 'item-h' }, h('span', { class: 'hr' }, i.hora, h('small', null, ` - ${fromMin(toMin(i.hora) + i.duracao)}`)), pill(S.statusDe(i.status).nome, S.statusDe(i.status).cor)),
       h('div', { class: 'item-r' }, icon('scissors', 20), h('b', null, i.nome), h('span', { class: 'muted' }, money(i.preco))),
       h('div', { class: 'item-r' }, avatar(S.prof(i.profId), 24), h('span', null, S.nomeProf(i.profId))))))));
 }
