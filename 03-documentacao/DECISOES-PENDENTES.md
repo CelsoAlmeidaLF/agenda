@@ -55,4 +55,4 @@ Origens consolidadas aqui:
 | Cópia de `docs/` em `04-pwa/` (revisão de 22/10, "em aberto") | Removida: `03-documentacao/` é a fonte única | 26/11/2026 (v1.7.0) |
 | PIN sem olho (22/10) | Substituída em parte: a v1.7.0 pôs o olho nos campos de PIN e senha (U-05, U-36); o teclado numérico da entrada segue sem olho. Ver ADR-003 | 26/11/2026 |
 | R1, R4, R5 (decisões de 18/11) | Decididas pelo Celso; RN-61 a RN-63 | 18/11/2026 |
-| 1 · RN-06, ciclo de status (22/10) | Celso, 01/12/2026: status editáveis em Configurações. A tabela do código vira a semente; RN-06 reescrita (RN-06.1 a RN-06.7), RF-17 revisto, RF-75 novo, ADR-008 | 01/12/2026 |
+| 1 · RN-06, ciclo de status (22/10) | Celso, 01/12/2026: status editáveis em Configurações. No mesmo dia, mais flexíveis: transições livres (só `pago` travado), flags `ocupaHorario`/`pendente`/`lembrete` e status inicial configurável. A tabela do código vira a semente; RN-06 reescrita (RN-06.1 a RN-06.9), RF-17 revisto, RF-75 novo, ADR-008 | 01/12/2026 |

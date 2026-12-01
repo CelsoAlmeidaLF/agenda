@@ -30,7 +30,7 @@
 | RF-14 | Escolher o serviço agrupado por categoria, filtrando pelos serviços do profissional. | 7 | RN-09 | M | Feito |
 | RF-15 | Marcar o profissional como favorito do cliente. | 23 | RN-10 | C | Feito |
 | RF-16 | Exibir a comanda com todos os itens do cliente no dia, valor total e atalhos de WhatsApp e ligação. | 3 | RN-17 | M | Feito |
-| RF-17 | Alterar o status do item, com a comanda aberta, só para os destinos ativos que a configuração de status permite a partir do status atual (semente: Marcado, Confirmado, Em espera, Iniciado, Atrasado, Cancelado). *Pago* nunca aparece como opção. | 4 | RN-06 | M | Feito com a tabela fixa do código; lista configurável em desenvolvimento (RF-75) |
+| RF-17 | Alterar o status do item, com a comanda aberta, só para os destinos ativos que a configuração de status permite a partir do status atual (semente: Marcado, Confirmado, Em espera, Iniciado, Atrasado, Cancelado). *Pago* nunca é opção nem origem; ir para um status que ocupa horário valida o conflito. | 4 | RN-06 | M | Feito com a tabela fixa do código; lista configurável em desenvolvimento (RF-75) |
 | RF-18 | Editar ou excluir um item da comanda. | 3 | RN-07 | M | Feito |
 
 ## 3. Fechamento e pagamento
@@ -99,7 +99,7 @@
 | RF-53 | Cadastro de descontos pré-definidos. | 24 | RN-20 | W | Fora do escopo |
 | RF-54 | Produtos: ver a seção 12. Linhas, marcas, fornecedores e estoque estão fora do escopo. | 24 | RN-54 | M | Feito |
 | RF-55 | Permissões por profissional nas 8 áreas. | 29 | RN-40–44 | M | Feito |
-| RF-75 | Configurar status dos itens: listar, criar, renomear, trocar cor, reordenar, ativar/desativar, editar transições e excluir status sem uso, com as validações e papéis fixos da RN-06. Lista guardada no cofre e no backup; semente igual à tabela da v1.7.0. Só com "Configurações do estabelecimento". | — (sem tela no protótipo) | RN-06, RN-07, RN-24 | M | Em desenvolvimento (decisão do Celso de 01/12/2026) |
+| RF-75 | Configurar status dos itens: listar, criar, renomear, trocar cor, reordenar, ativar/desativar, editar transições livres entre status ativos, ligar e desligar as flags (ocupa horário, pendente, lembrete), escolher o status inicial e excluir status sem uso, com as travas e validações da RN-06 (`pago` travado; sistema não se exclui; `marcado`, `confirmado`, `cancelado`, `pago` e o inicial não se desativam). Configuração guardada no cofre e no backup; semente igual ao comportamento da v1.7.0. Só com "Configurações do estabelecimento". | — (sem tela no protótipo) | RN-02, RN-06, RN-07, RN-24, RN-37 | M | Em desenvolvimento (decisão do Celso de 01/12/2026) |
 
 ## 9. Notificações
 
