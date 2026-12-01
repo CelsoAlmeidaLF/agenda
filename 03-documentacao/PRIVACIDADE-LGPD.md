@@ -2,12 +2,12 @@
 tipo: privacidade
 data: 2026-11-26
 autor: Paulo (Tech Lead)
-status: vigente (v1.7.0); sem revisão jurídica
+status: vigente (v1.8.0); sem revisão jurídica
 ---
 
 # Privacidade e LGPD — Agenda genérica (Studio Agenda)
 
-Este texto explica, em linguagem simples, o que o app guarda, onde guarda, quem acessa e como apagar. Ele descreve só o que o app faz hoje (v1.7.0).
+Este texto explica, em linguagem simples, o que o app guarda, onde guarda, quem acessa e como apagar. Ele descreve só o que o app faz hoje (v1.8.0). A v1.8.0 só acrescentou a configuração dos status dos agendamentos, que não é dado pessoal e fica no mesmo registro cifrado do estabelecimento.
 
 > **Aviso:** este documento não passou por revisão jurídica. Onde ele cita a LGPD (Lei nº 13.709/2018), os trechos marcados **[interpretação]** são leitura do time técnico, não parecer de advogado. Antes de usar este texto com clientes, peça a revisão (fontes: Marly; validação: um advogado).
 

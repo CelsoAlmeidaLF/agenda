@@ -2,7 +2,7 @@
 tipo: guia-de-testes
 data: 2026-11-26
 autor: Paulo (Tech Lead)
-status: vigente (v1.7.0)
+status: vigente (v1.8.0)
 ---
 
 # Testes — Agenda genérica (Studio Agenda)

@@ -1,7 +1,7 @@
 # Studio Agenda — Regras Técnicas
 
-> Versão 0.2 · 26/11/2026 (retrato da PWA v1.7.0; versão 0.1 de 22/10/2026) · Processo previsto: **1)** PoC em HTML + PWA → **2)** escolha da tecnologia final (Capacitor, Kotlin ou MAUI) → **3)** homologação → **4)** produção → **5)** Play Store.
-> Situação em 26/11/2026: a PWA está publicada no GitHub Pages (v1.7.0). As etapas 2 a 5 não têm data nem decisão. Regras que supõem servidor estão marcadas **Planejado, depende do ADR-002**.
+> Versão 0.2 · 26/11/2026 (retrato da PWA v1.7.0; versão 0.1 de 22/10/2026) · Atualizado em 01/12/2026 para a v1.8.0 (RT-02 e RT-06b) · Processo previsto: **1)** PoC em HTML + PWA → **2)** escolha da tecnologia final (Capacitor, Kotlin ou MAUI) → **3)** homologação → **4)** produção → **5)** Play Store.
+> Situação em 26/11/2026: a PWA está publicada no GitHub Pages (v1.7.0). Em 01/12/2026 a v1.8.0 (status editáveis) está pronta no branch `feat/status-editaveis`. As etapas 2 a 5 não têm data nem decisão. Regras que supõem servidor estão marcadas **Planejado, depende do ADR-002**.
 
 ## 1. Arquitetura
 
@@ -25,7 +25,7 @@
       out/notify/      WhatsAppLinkNotifier, SmsNotifier (futuro)
   ```
 
-  > **No código atual (v1.7.0)** a separação está em `04-pwa/js/`: `shared/` (dinheiro, datas, texto), `domain/` (agenda, financeiro, permissões, equipe, pin, senha-backup, validação), `application/` (`ports.js`, `app.js`, `contexto.js`, `casos/`), `adapters/out/` (webcrypto, indexeddb, cofre-cifrado, biometria-webauthn, relógio) e `adapters/in/ui/` (telas). Não existe `src/` nem `FirestoreRepo`; `LocalStorageRepo` foi só do MVP. A raiz de composição é `main.js`, que injeta os adaptadores em `createApp()`. As regras de dependência entre camadas são conferidas por script.
+  > **No código atual (v1.8.0)** a separação está em `04-pwa/js/`: `shared/` (dinheiro, datas, texto), `domain/` (agenda, status, financeiro, permissões, equipe, pin, senha-backup, validação), `application/` (`ports.js`, `app.js`, `contexto.js`, `casos/`), `adapters/out/` (webcrypto, indexeddb, cofre-cifrado, biometria-webauthn, relógio) e `adapters/in/ui/` (telas). Não existe `src/` nem `FirestoreRepo`; `LocalStorageRepo` foi só do MVP. A raiz de composição é `main.js`, que injeta os adaptadores em `createApp()`. As regras de dependência entre camadas são conferidas por script.
 
 - **RT-02 · Casos de uso explícitos.** Cada ação de negócio é um caso de uso com entrada e saída tipadas, por exemplo `AgendarItem`, `AlterarStatusItem`, `FecharComanda`, `RegistrarPagamento`, `AnularFechamento`, `LancarCaixa`, `PagarRecibo` e `AtualizarPermissoes`. A UI só chama casos de uso; nunca grava no repositório diretamente.
 - **RT-03 · Permissão como política de domínio.** `PermissaoPolicy.pode(profissional, acao, recurso)` é chamada dentro de cada caso de uso, e, quando houver servidor, repetida nas regras do banco (RNF-16; parte de banco: planejado, depende do ADR-002).
@@ -34,7 +34,7 @@
 ## 2. Modelo de dados
 
 - **RT-05 · Multiestabelecimento.** **Planejado, depende do ADR-002** (`.documents/AGENDAS/adr/ADR-002`; o app hoje é local, sem servidor). Hoje cada aparelho guarda um estabelecimento. Toda coleção fica sob `estabelecimentos/{estId}/...`. Nenhum documento existe fora de um estabelecimento.
-- **RT-06 · Entidades principais** (desenho-alvo de 22/10/2026; os nomes reais do código v1.7.0 estão na tabela "RT-06b" logo abaixo):
+- **RT-06 · Entidades principais** (desenho-alvo de 22/10/2026; os nomes reais do código v1.8.0 estão na tabela "RT-06b" logo abaixo):
 
   | Entidade | Campos-chave |
   |---|---|
@@ -50,11 +50,11 @@
   | Bloqueio | id, profissionalId, inicio, fim, motivo |
   | Auditoria | id, acao, entidade, antes, depois, autor, em |
 
-- **RT-06b · Registros reais (v1.7.0).** Cada registro é guardado cifrado no IndexedDB com id `tipo:uuid`. Os tipos e os campos são os gravados pelos casos de uso em `04-pwa/js/application/casos/`:
+- **RT-06b · Registros reais (v1.8.0).** Cada registro é guardado cifrado no IndexedDB com id `tipo:uuid`. Os tipos e os campos são os gravados pelos casos de uso em `04-pwa/js/application/casos/`:
 
   | Tipo | Entidade | Campos no código | Diferenças em relação ao RT-06 |
   |---|---|---|---|
-  | `est` | Estabelecimento (registro único `est`) | nome, servicoPrincipal, razao, cnpj, endereco{cep, rua, num, comp, bairro, cidade, uf}, tel1, tel2, email, horario, slot, usaCaixa, lockMin, seqFech, seqProd | `usaFechamentoCaixa` vira `usaCaixa`; sem `plano`; `slot` é o intervalo da agenda; contadores `seqFech`/`seqProd` |
+  | `est` | Estabelecimento (registro único `est`) | nome, servicoPrincipal, razao, cnpj, endereco{cep, rua, num, comp, bairro, cidade, uf}, tel1, tel2, email, horario, slot, usaCaixa, lockMin, seqFech, seqProd, statuses[{id, nome, cor, ordem, ativo, transicoes[], sistema, ocupaHorario, pendente, lembrete}], statusInicial | `usaFechamentoCaixa` vira `usaCaixa`; sem `plano`; `slot` é o intervalo da agenda; contadores `seqFech`/`seqProd`; `statuses` e `statusInicial` desde a v1.8.0 (RN-06, ADR-008), ausentes = semente |
   | `prof` | Profissional | nome, sigla, cor, area, comissao, ativo, atende, perm{} | `comissaoPct` vira `comissao`; `permissoes` vira `perm`; `atende` (atende clientes); favoritos ficam no cliente |
   | `cli` | Cliente | nome, cel, email, obs, ativo, criadoEm, favoritos[] | `celular` vira `cel` (normalizado sem DDI 55) |
   | `srv` | Serviço | nome, categoria, duracao, preco, profs[], ativo | `duracaoMin` vira `duracao`; `precoCentavos` vira `preco` (já em centavos); sem `comissaoPct` por serviço (RN-27 [A CONFIRMAR]) |
@@ -76,7 +76,7 @@
 
 ## 3. Persistência e sincronização
 
-- **RT-12 · Atual (v1.7.0):** IndexedDB cifrado (`adapters/out/indexeddb.js` + `cofre-cifrado.js`, AES-256-GCM por registro, ver `SEGURANCA.md`). O `localStorage` ficou só no MVP (`01-mvp/`).
+- **RT-12 · Atual (v1.8.0):** IndexedDB cifrado (`adapters/out/indexeddb.js` + `cofre-cifrado.js`, AES-256-GCM por registro, ver `SEGURANCA.md`). O `localStorage` ficou só no MVP (`01-mvp/`).
 - **RT-13 · Produção:** **Planejado, depende do ADR-002** (`.documents/AGENDAS/adr/ADR-002`; o app hoje é local, sem servidor). Firestore com cache offline (mesmo padrão do app Despesas da Casa), ou API própria. A escolha fica isolada no adapter `out/persistence`.
 - **RT-14 · Escrita atômica:** `FecharComanda` + `RegistrarPagamento` + lançamentos de caixa/comissão em uma única transação ou batch (RNF-24).
 - **RT-15 · Concorrência otimista:** **Planejado, depende do ADR-002** (`.documents/AGENDAS/adr/ADR-002`; o app hoje é local, sem servidor). Hoje uma segunda aba no mesmo aparelho é travada (`navigator.locks`). cada documento editável tem `versao`; uma atualização com versão desatualizada é recusada (RNF-13).

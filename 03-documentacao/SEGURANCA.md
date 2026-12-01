@@ -1,4 +1,6 @@
-# Studio Agenda — Segurança (v1.7.0, revisão de 26/11/2026)
+# Studio Agenda — Segurança (v1.8.0; revisão de 26/11/2026 sobre a v1.7.0)
+
+> v1.8.0: a lista de status fica cifrada no registro `est`, como o resto da configuração, e vai no backup. Editá-la exige a permissão `gestao.status`, que segue `gestao_est` (Configurações do estabelecimento), e gera auditoria. Sem mudança de criptografia, sessão ou PIN.
 
 ## 1. Criptografia dos dados (em repouso)
 

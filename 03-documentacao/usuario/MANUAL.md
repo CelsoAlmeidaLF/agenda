@@ -1,8 +1,8 @@
 ---
 tipo: manual-do-usuario
-data: 2026-11-26
+data: 2026-12-01
 autor: Paulo (Tech Lead)
-status: vigente (v1.7.0)
+status: vigente (v1.8.0)
 ---
 
 # Manual do Studio Agenda

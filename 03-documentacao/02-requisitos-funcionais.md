@@ -1,8 +1,8 @@
 # Studio Agenda — Requisitos Funcionais
 
-> Versão 0.4 · 01/12/2026 (RF-17 revisto e RF-75 novo: status editáveis) · Versão 0.3 · 26/11/2026 (status revisados para a PWA v1.7.0; versão 0.2 de 22/10/2026) · Prioridade MoSCoW: **M** = obrigatório no MVP, **S** = deveria ter, **C** = poderia ter, **W** = fora desta versão.
+> Versão 0.5 · 01/12/2026 (RF-17 e RF-75 feitos na v1.8.0) · Versão 0.4 · 01/12/2026 (RF-17 revisto e RF-75 novo: status editáveis) · Versão 0.3 · 26/11/2026 (status revisados para a PWA v1.7.0; versão 0.2 de 22/10/2026) · Prioridade MoSCoW: **M** = obrigatório no MVP, **S** = deveria ter, **C** = poderia ter, **W** = fora desta versão.
 > A coluna **Tela** remete ao número da tela no protótipo; a coluna **RN** remete às regras de negócio.
-> **Status na PWA v1.7.0:** **Feito**, **Parcial**, **Pendente**, **Fora do escopo** e **Planejado, depende do ADR-002** (precisa de servidor; ver `.documents/AGENDAS/adr/ADR-002`).
+> **Status na PWA v1.8.0:** **Feito**, **Parcial**, **Pendente**, **Fora do escopo** e **Planejado, depende do ADR-002** (precisa de servidor; ver `.documents/AGENDAS/adr/ADR-002`).
 > Linhas que ainda mostram **MVP** ou **Protótipo** não foram reconferidas em 26/11/2026 (MVP = estava no `01-mvp/agenda-studio.html`; Protótipo = só no canvas). Revisão pendente com o e2e.
 
 ## 1. Agenda
@@ -30,7 +30,7 @@
 | RF-14 | Escolher o serviço agrupado por categoria, filtrando pelos serviços do profissional. | 7 | RN-09 | M | Feito |
 | RF-15 | Marcar o profissional como favorito do cliente. | 23 | RN-10 | C | Feito |
 | RF-16 | Exibir a comanda com todos os itens do cliente no dia, valor total e atalhos de WhatsApp e ligação. | 3 | RN-17 | M | Feito |
-| RF-17 | Alterar o status do item, com a comanda aberta, só para os destinos ativos que a configuração de status permite a partir do status atual (semente: Marcado, Confirmado, Em espera, Iniciado, Atrasado, Cancelado). *Pago* nunca é opção nem origem; ir para um status que ocupa horário valida o conflito. | 4 | RN-06 | M | Feito com a tabela fixa do código; lista configurável em desenvolvimento (RF-75) |
+| RF-17 | Alterar o status do item, com a comanda aberta, só para os destinos ativos que a configuração de status permite a partir do status atual (semente: Marcado, Confirmado, Em espera, Iniciado, Atrasado, Cancelado). *Pago* nunca é opção nem origem; ir para um status que ocupa horário valida o conflito. | 4 | RN-06 | M | Feito (v1.8.0, lista configurável) |
 | RF-18 | Editar ou excluir um item da comanda. | 3 | RN-07 | M | Feito |
 
 ## 3. Fechamento e pagamento
@@ -99,7 +99,7 @@
 | RF-53 | Cadastro de descontos pré-definidos. | 24 | RN-20 | W | Fora do escopo |
 | RF-54 | Produtos: ver a seção 12. Linhas, marcas, fornecedores e estoque estão fora do escopo. | 24 | RN-54 | M | Feito |
 | RF-55 | Permissões por profissional nas 8 áreas. | 29 | RN-40–44 | M | Feito |
-| RF-75 | Configurar status dos itens: listar, criar, renomear, trocar cor, reordenar, ativar/desativar, editar transições livres entre status ativos, ligar e desligar as flags (ocupa horário, pendente, lembrete), escolher o status inicial e excluir status sem uso, com as travas e validações da RN-06 (`pago` travado; sistema não se exclui; `marcado`, `confirmado`, `cancelado`, `pago` e o inicial não se desativam). Configuração guardada no cofre e no backup; semente igual ao comportamento da v1.7.0. Só com "Configurações do estabelecimento". | — (sem tela no protótipo) | RN-02, RN-06, RN-07, RN-24, RN-37 | M | Em desenvolvimento (decisão do Celso de 01/12/2026) |
+| RF-75 | Configurar status dos itens: listar, criar, renomear, trocar cor, reordenar, ativar/desativar, editar transições livres entre status ativos, ligar e desligar as flags (ocupa horário, pendente, lembrete), escolher o status inicial e excluir status sem uso, com as travas e validações da RN-06 (`pago` travado; sistema não se exclui; `marcado`, `confirmado`, `cancelado`, `pago` e o inicial não se desativam). Configuração guardada no cofre e no backup; semente igual ao comportamento da v1.7.0. Só com "Configurações do estabelecimento". | Gestão › Estabelecimento › Status dos agendamentos (`#/status`; sem tela no protótipo) | RN-02, RN-06, RN-07, RN-24, RN-37 | M | Feito (v1.8.0; decisão do Celso de 01/12/2026) |
 
 ## 9. Notificações
 

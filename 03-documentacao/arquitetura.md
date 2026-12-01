@@ -1,11 +1,11 @@
 ---
 tipo: arquitetura
-data: 2026-11-26
+data: 2026-12-01
 autor: Paulo (Tech Lead)
-status: vigente (retrato da v1.7.0)
+status: vigente (retrato da v1.8.0)
 ---
 
-# Arquitetura — Agenda genérica (Studio Agenda) v1.7.0
+# Arquitetura — Agenda genérica (Studio Agenda) v1.8.0
 
 Retrato do código como ele é, em `04-pwa/`. O desenho-alvo de 22/10 continua em `04-regras-tecnicas.md` (RT-01); o que ainda não existe está marcado como planejado lá.
 
@@ -23,7 +23,7 @@ flowchart TB
   end
 
   subgraph IN["adapters/in/ui (adaptador de entrada)"]
-    TELAS["telas/: auth, agenda, comanda, clientes,<br/>equipe, financeiro, gestao, produtos"]
+    TELAS["telas/: auth, agenda, comanda, clientes,<br/>equipe, financeiro, gestao, produtos, status"]
     KIT["kit.js (roteador, componentes) · dom.js (DOM seguro h(), ícones SVG)<br/>campo-senha.js · base.js"]
   end
 
@@ -31,12 +31,12 @@ flowchart TB
 
   subgraph APP["application"]
     CREATE["app.js: createApp(portas) → objeto congelado"]
-    CASOS["casos/: consultas, sessao, gestao, agenda,<br/>financeiro, produtos, dados"]
+    CASOS["casos/: consultas, sessao, gestao, agenda,<br/>financeiro, produtos, dados, status"]
     PORTS["ports.js: Cofre, Biometria (opcional), Relogio, GeradorId"]
   end
 
   subgraph DOM["domain (puro)"]
-    REGRAS["agenda, financeiro, permissoes, equipe,<br/>pin, senha-backup, validacao"]
+    REGRAS["agenda, status, financeiro, permissoes, equipe,<br/>pin, senha-backup, validacao"]
   end
 
   SHARED["shared: money (centavos), datas, texto"]

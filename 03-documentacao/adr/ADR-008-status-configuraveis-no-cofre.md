@@ -49,6 +49,10 @@ Forças em jogo:
 - Renomear muda o nome exibido também nos itens antigos (o item guarda o id, não o nome). Isso é intencional.
 - Backup feito com a lista restaura a lista; backup antigo restaura com a semente.
 
+## Implementação
+
+v1.8.0, 01/12/2026: domínio e casos de uso (commit `d4de8cc`, João) e tela Gestão › Estabelecimento › Status dos agendamentos, rota `#/status` (commit `93d7552`, Filipe).
+
 ## Critérios de revisão
 
 - Pedido de comportamento que não caiba nas três flags (ex.: status que conta comissão, status que dispara cobrança).

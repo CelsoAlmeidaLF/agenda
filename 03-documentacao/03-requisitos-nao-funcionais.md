@@ -1,6 +1,6 @@
 # Studio Agenda — Requisitos Não Funcionais
 
-> Versão 0.2 · 26/11/2026 (PWA v1.7.0; versão 0.1 de 22/10/2026) · Cada requisito tem uma métrica verificável.
+> Versão 0.2 · 26/11/2026 (PWA v1.7.0; versão 0.1 de 22/10/2026) · Vale para a v1.8.0: os status editáveis não mudam nenhum RNF · Cada requisito tem uma métrica verificável.
 > Requisitos que supõem servidor ou nuvem estão marcados **Planejado, depende do ADR-002**: não valem para a versão local atual.
 
 ## Usabilidade e acessibilidade

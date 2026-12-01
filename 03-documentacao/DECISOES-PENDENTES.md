@@ -18,7 +18,7 @@ Origens consolidadas aqui:
 
 ## 1. Regras de negócio
 
-| # | Regra | O que decidir | Como o código faz hoje (v1.7.0) | Recomendação registrada (não é decisão) | Desde |
+| # | Regra | O que decidir | Como o código faz hoje (v1.8.0) | Recomendação registrada (não é decisão) | Desde |
 |---|---|---|---|---|---|
 | 2 | RN-08 · recorrência | Fechar como "Fora do escopo"? O escopo fechado de 22/10 lista recorrência como fora, mas a RN ainda está [A CONFIRMAR]. Mesma pendência para o RF-09. | Não existe | Fechar como fora do escopo | 22/10 |
 | 3 | RN-27 · percentual próprio por serviço | Comissão só por profissional ou também por serviço? | Só por profissional (produto tem a sua) | Manter só por profissional até um salão pedir | 22/10 |
@@ -55,4 +55,4 @@ Origens consolidadas aqui:
 | Cópia de `docs/` em `04-pwa/` (revisão de 22/10, "em aberto") | Removida: `03-documentacao/` é a fonte única | 26/11/2026 (v1.7.0) |
 | PIN sem olho (22/10) | Substituída em parte: a v1.7.0 pôs o olho nos campos de PIN e senha (U-05, U-36); o teclado numérico da entrada segue sem olho. Ver ADR-003 | 26/11/2026 |
 | R1, R4, R5 (decisões de 18/11) | Decididas pelo Celso; RN-61 a RN-63 | 18/11/2026 |
-| 1 · RN-06, ciclo de status (22/10) | Celso, 01/12/2026: status editáveis em Configurações. No mesmo dia, mais flexíveis: transições livres (só `pago` travado), flags `ocupaHorario`/`pendente`/`lembrete` e status inicial configurável. A tabela do código vira a semente; RN-06 reescrita (RN-06.1 a RN-06.9), RF-17 revisto, RF-75 novo, ADR-008 | 01/12/2026 |
+| 1 · RN-06, ciclo de status (22/10) | Celso, 01/12/2026: status editáveis em Configurações. No mesmo dia, mais flexíveis: transições livres (só `pago` travado), flags `ocupaHorario`/`pendente`/`lembrete` e status inicial configurável. A tabela do código vira a semente; RN-06 reescrita (RN-06.1 a RN-06.9), RF-17 revisto, RF-75 novo, ADR-008. Implementado na v1.8.0 | 01/12/2026 |
