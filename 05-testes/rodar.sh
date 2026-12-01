@@ -24,6 +24,7 @@ if [ "$modo" != "--so-unit" ]; then
   etapa "e2e tela de status (RN-06: lista, ordem, edição, contraste, a11y)" python3 e2e_status_cdp.py
   etapa "e2e QA 1.8.0: XSS no nome do status, 360px, service worker offline" python3 e2e_qa_status_cdp.py
   etapa "e2e QA 1.8.0: atualização sobre dados da 1.7.0 (mesma origem)" python3 e2e_qa_upgrade_cdp.py
+  etapa "e2e QA 1.8.0: conflito ao ligar Ocupa horário (2 agendamentos sobrepostos, 360px)" python3 e2e_qa_conflito_cdp.py
   etapa "e2e CRUD (serviços, profissionais, clientes, agendamentos)" python3 e2e_crud_cdp.py
 fi
 echo

@@ -395,3 +395,125 @@ test('QA-X5 transição para si mesmo, duplicada e pago pela API de salvar', asy
   await assert.rejects(m.app.salvarStatus({ id: 'pago', ativo: false }), /desativado/);
   await assert.rejects(m.app.salvarStatus({ id: 'marcado', ativo: false }), /desativado/);
 });
+
+// ================= Reteste (Thiago, após 460e1eb..df794fa) =================
+const fechaTudo = async (m, comandaId, hoje = DIA) => {
+  await m.app.abrirCaixa(hoje, 0).catch(() => {});
+  const pr = m.app.previaFechamento(comandaId);
+  const f = await m.app.fechar(comandaId, { linhas: pr, data: hoje, pagamentos: [{ forma: 'pix', valor: pr.reduce((s, l) => s + l.preco, 0) }] });
+  return { f, pr };
+};
+
+test('RT-1 matriz das flags: entra no fechamento sse ocupa OU pendente; item atendido nunca fica pendente fora da cobrança', async () => {
+  for (const [oc, pe] of [[true, true], [true, false], [false, true], [false, false]]) {
+    const m = await prontoComoAdmin();
+    const x = await m.app.salvarStatus({ nome: 'X', cor: '#445566', ocupaHorario: oc, pendente: pe });
+    await m.app.salvarStatus({ id: 'marcado', transicoes: ['confirmado', x.id, 'cancelado'] });
+    const a = await mkAg(m, '09:00'); const b = await mkAg(m, '11:00', { cliId: a.cliId });
+    await m.app.mudarStatus(b.id, x.id);
+    const cobra = oc || pe;
+    assert.equal(m.app.previaFechamento(a.comandaId).some((l) => l.itemId === b.id), cobra, `oc=${oc} pe=${pe}`);
+    await fechaTudo(m, a.comandaId);
+    const it = m.app.item(b.id);
+    assert.equal(it.status === 'pago', cobra);
+    // se ficou fora, não pode estar "pendente" em comissões previstas
+    if (!cobra) assert.ok(!m.app.comissoesPrevistas(it.profId).some((c) => c.id === b.id));
+  }
+});
+
+test('RT-1b caminho restante: desligar as DUAS flags de status que já tem item aberto tira o item da cobrança', { todo: 'QA-05' }, async () => {
+  const m = await prontoComoAdmin();
+  const a = await mkAg(m, '09:00'); const b = await mkAg(m, '11:00', { cliId: a.cliId });
+  await m.app.mudarStatus(b.id, 'iniciado'); // atendimento em andamento
+  let aceitou = true;
+  try { await m.app.salvarStatus({ id: 'iniciado', ocupaHorario: false, pendente: false }); } catch { aceitou = false; }
+  if (aceitou) {
+    await fechaTudo(m, a.comandaId);
+    assert.equal(m.app.item(b.id).status, 'pago', 'item Iniciado ficou sem cobrança após mudança de flags');
+  }
+});
+
+test('RT-2 anulação com Confirmado alterado: volta ao inicial; sem inicial cobrável, ao primeiro ativo cobrável; e fecha de novo', async () => {
+  // a) Confirmado sem as duas flags -> inicial (Marcado)
+  let m = await prontoComoAdmin();
+  let a = await mkAg(m, '09:00'); await m.app.mudarStatus(a.id, 'confirmado');
+  await m.app.salvarStatus({ id: 'confirmado', ocupaHorario: false, pendente: false });
+  let { f } = await fechaTudo(m, a.comandaId).catch((e) => ({ f: null, e }));
+  // Confirmado deixou de ser cobrável: o item não fecha (comanda sem itens cobráveis) -> usa o item em outro status
+  if (!f) { await m.app.mudarStatus(a.id, 'marcado'); ({ f } = await fechaTudo(m, a.comandaId)); }
+  await m.app.anularFechamento(f.id);
+  assert.equal(m.app.item(a.id).status, 'marcado');
+  ({ f } = await fechaTudo(m, a.comandaId)); // pode fechar de novo
+  assert.equal(m.app.item(a.id).status, 'pago');
+  // b) Confirmado e inicial sem flags, outro ativo cobrável -> primeiro ativo cobrável pela ordem
+  m = await prontoComoAdmin();
+  a = await mkAg(m, '09:00');
+  await m.app.salvarStatus({ id: 'confirmado', ocupaHorario: false, pendente: false });
+  await m.app.salvarStatus({ id: 'marcado', ocupaHorario: false, pendente: false });
+  await assert.rejects(fechaTudo(m, a.comandaId)); // marcado já não cobra
+  await m.app.salvarStatus({ id: 'marcado', pendente: true });
+  ({ f } = await fechaTudo(m, a.comandaId));
+  await m.app.salvarStatus({ id: 'marcado', pendente: false });
+  await m.app.anularFechamento(f.id);
+  const volta = m.app.item(a.id).status;
+  assert.equal(m.app.statusDe(volta).ativo, true);
+  assert.ok(volta !== 'pago' && volta !== 'cancelado', volta);
+  assert.ok(m.app.statusDe(volta).ocupaHorario || m.app.statusDe(volta).pendente, 'voltou para status não cobrável: ' + volta);
+  // c) Status "Confirmado" renomeado (papel por id) continua sendo o destino
+  m = await prontoComoAdmin(); a = await mkAg(m, '09:00');
+  await m.app.salvarStatus({ id: 'confirmado', nome: 'Garantido' });
+  ({ f } = await fechaTudo(m, a.comandaId)); await m.app.anularFechamento(f.id);
+  assert.equal(m.app.item(a.id).status, 'confirmado');
+});
+
+test('RT-3 fila de escritas: 12 operações mistas simultâneas, ordem preservada, erro não trava a fila, nada se perde', async () => {
+  const m = await prontoComoAdmin();
+  const ops = [];
+  for (let i = 0; i < 6; i++) ops.push(m.app.salvarStatus({ nome: 'N' + i, cor: '#10203' + i }));
+  ops.push(m.app.salvarStatus({ nome: 'N0', cor: '#102030' })); // duplicado: falha
+  ops.push(m.app.salvarStatus({ nome: '', cor: '#102030' })); // falha
+  ops.push(m.app.definirStatusInicial('espera'));
+  ops.push(m.app.salvarStatus({ id: 'atrasado', ativo: false }));
+  ops.push(m.app.reordenarStatus(['pago', 'cancelado'])); // falha
+  ops.push(m.app.salvarStatus({ nome: 'Z', cor: '#aabbcc' }));
+  const r = await Promise.allSettled(ops);
+  const nomes = m.app.listarStatus().map((s) => s.nome);
+  for (const n of ['N0', 'N1', 'N2', 'N3', 'N4', 'N5', 'Z']) assert.ok(nomes.includes(n), n);
+  assert.equal(r[6].status, 'rejected'); assert.equal(r[7].status, 'rejected'); assert.equal(r[10].status, 'rejected');
+  assert.equal(r[8].status, 'fulfilled'); assert.equal(r[9].status, 'fulfilled'); assert.equal(r[11].status, 'fulfilled');
+  assert.equal(m.app.statusInicial().id, 'espera');
+  assert.equal(m.app.statusDe('atrasado').ativo, false);
+  assert.equal(nomes.filter((n) => n === 'N0').length, 1);
+  assert.equal(statusProblem(m.cofre.get('est', 'est').statuses, m.cofre.get('est', 'est').statusInicial), null);
+  // ordens únicas e contíguas
+  const ords = m.app.listarStatus().map((s) => s.ordem);
+  assert.equal(new Set(ords).size, ords.length);
+});
+
+const snapshot = (m) => JSON.stringify(Object.fromEntries(Object.entries(m.db.stores).map(([k, v]) => [k, [...v.entries()].sort()])));
+test('RT-4 backup adulterado recusado: base atual (já com dados) fica byte a byte igual, mensagem clara, app continua operando', async () => {
+  const variantes = Object.entries(CASOS);
+  for (const [nome, muda] of variantes) {
+    const origem = await prontoComoAdmin();
+    const e = origem.cofre.get('est', 'est');
+    const l = e.statuses.map((s) => ({ ...s, transicoes: [...s.transicoes] }));
+    const novo = muda(l, { ...e });
+    await origem.cofre.commit([{ put: 'est', obj: { ...e, statuses: novo.statuses ?? l, statusInicial: novo.statusInicial ?? e.statusInicial } }]);
+    const texto = await origem.app.exportarBackup(SENHA, SENHA);
+    // destino: base existente com dados e sessão aberta
+    const dest = await prontoComoAdmin();
+    await dest.app.salvarStatus({ nome: 'Só do destino', cor: '#123456' });
+    const antes = snapshot(dest);
+    await assert.rejects(dest.app.restaurarBackup(texto, SENHA, PIN_ADMIN), /Nada foi alterado|status inválida/, nome);
+    assert.equal(snapshot(dest), antes, `base alterada por backup adulterado (${nome})`);
+    assert.ok(dest.app.listarStatus().some((s) => s.nome === 'Só do destino'));
+  }
+});
+
+test('RT-4b backup válido ainda restaura e substitui a base (v2 com e sem status)', async () => {
+  const a = await prontoComoAdmin(); await a.app.salvarStatus({ nome: 'Do backup', cor: '#654321' });
+  const b = await prontoComoAdmin();
+  await b.app.restaurarBackup(await a.app.exportarBackup(SENHA, SENHA), SENHA, PIN_ADMIN);
+  await b.app.entrar(a.adminId, PIN_ADMIN);
+  assert.ok(b.app.listarStatus().some((s) => s.nome === 'Do backup'));
+});
