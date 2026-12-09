@@ -14,6 +14,16 @@ export function casosFinanceiro(ctx, d) {
   const exigeData = (data) => { if (!isData(data)) throw new Error('Data inválida.'); };
   // RN-70: dia com caixa fechado não recebe lançamento, pagamento nem fechamento de comanda.
   const exigeDiaAberto = (data) => { if (d.caixaFechado(data)) throw new CaixaFechado(data); };
+  // B-10: motivo de um fechamento antigo, lido da auditoria ("Fechou o caixa" do dia, com "motivo: ..." e hora a até 5 s do registro).
+  const semearMotivos = (data, lista) => {
+    const fechou = R.all('audit').filter((a) => a.acao === 'Fechou o caixa' && a.alvo === data);
+    return lista.map((x) => {
+      if (x.motivo) return x;
+      const a = fechou.find((y) => Math.abs(new Date(y.em) - new Date(x.em)) <= 5000 && /motivo: /.test(y.detalhe || ''));
+      const m = a && /motivo: (.*?)(?:, \d+ comanda\(s\) aberta\(s\))?$/.exec(a.detalhe);
+      return m ? { ...x, motivo: m[1] } : x;
+    });
+  };
   const comandasAbertasDoDia = (data) => R.all('comanda').filter((c) => c.data === data && c.status === 'aberta' && d.cobraveis(d.itensDaComanda(c.id)).length > 0)
     .map((c) => ({ comandaId: c.id, cliente: d.nomeCliente(c), itens: d.cobraveis(d.itensDaComanda(c.id)).length }));
   const formaCaixa = (f, padrao) => { const v = f || padrao; if (!FORMAS_CAIXA.includes(v)) throw new Error('Forma de pagamento inválida.'); return v; };
@@ -65,7 +75,9 @@ export function casosFinanceiro(ctx, d) {
       const fechado = { por: R.userId(), em: agoraISO(), contado, esperado: r.esperado, entradas: r.entradas, saidas: r.saidas, diferenca, motivo: diferenca !== 0 ? clip(motivo, 200) : '', comandasAbertas: abertas.length };
       // B-07: cada fechamento do dia fica no histórico (`fechamentos`), para o motivo não se perder ao reabrir e fechar de novo.
       const registro = { por: fechado.por, em: fechado.em, contado, diferenca, motivo: fechado.motivo };
-      await R.commit([{ put: 'cx', obj: { ...cx, fechado, fechamentos: [...(cx.fechamentos || []), registro] } }, audit('Fechou o caixa', data, `esperado em dinheiro ${money(r.esperado.dinheiro)}, contado ${money(contado)}, diferença ${money(diferenca)}${fechado.motivo ? `, motivo: ${fechado.motivo}` : ''}${abertas.length ? `, ${abertas.length} comanda(s) aberta(s)` : ''}`)]);
+      // B-10: caixa gravado pela 1.9.0 não tem `fechamentos`; semeia com o que o relatório já reconstrói (e o motivo, se a auditoria o guardou).
+      const anteriores = cx.fechamentos || semearMotivos(data, historicoFechamentos(cx));
+      await R.commit([{ put: 'cx', obj: { ...cx, fechado, fechamentos: [...anteriores, registro] } }, audit('Fechou o caixa', data, `esperado em dinheiro ${money(r.esperado.dinheiro)}, contado ${money(contado)}, diferença ${money(diferenca)}${fechado.motivo ? `, motivo: ${fechado.motivo}` : ''}${abertas.length ? `, ${abertas.length} comanda(s) aberta(s)` : ''}`)]);
       return fechado;
     },
     async reabrirCaixa(data, motivo) {

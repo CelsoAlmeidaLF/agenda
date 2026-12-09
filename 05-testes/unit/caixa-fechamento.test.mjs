@@ -213,3 +213,38 @@ test('B-07: caixa da 1.9.0 (sem `fechamentos`) reconstrói o histórico das reab
   assert.deepEqual(historicoFechamentos({ fechamentos: [{ a: 1 }] }), [{ a: 1 }]);
   assert.deepEqual(historicoFechamentos({}), []);
 });
+
+// B-10 (1.9.1): caixa gravado pela 1.9.0 (sem `fechamentos`), reaberto e fechado na 1.9.1, não perde o histórico.
+test('B-10: caixa no formato 1.9.0 (fechar, reabrir, fechar) reaberto e fechado na 1.9.1 com motivo resulta em 3 fechamentos', async () => {
+  const agora = new Date(2026, 9, 22, 8, 0); // relógio mutável: cada passo cai em hora diferente, como no uso real
+  const avanca = () => agora.setTime(agora.getTime() + 5 * 60 * 1000);
+  const m = await prontoComoAdmin({ agora });
+  await m.app.abrirCaixa(DIA, 5000);
+  avanca(); await m.app.fecharCaixa({ data: DIA, contado: 4900, motivo: 'quebra de troco' });
+  avanca(); await m.app.reabrirCaixa(DIA, 'esqueci uma saída');
+  avanca(); await m.app.fecharCaixa({ data: DIA, contado: 5000 });
+  // Regrava o dia como a 1.9.0 gravava: sem `fechamentos`.
+  const { fechamentos, ...formato190 } = m.cofre.get('cx', DIA);
+  assert.equal(fechamentos.length, 2);
+  await m.cofre.commit([{ put: 'cx', obj: formato190 }]);
+  assert.equal(m.cofre.get('cx', DIA).fechamentos, undefined);
+  // 1.9.1: reabre e fecha de novo, agora com motivo.
+  avanca(); await m.app.reabrirCaixa(DIA, 'conferência da gerente');
+  avanca(); await m.app.fecharCaixa({ data: DIA, contado: 5030, motivo: 'sobrou troco' });
+  const h = m.app.relatorioFechamentoCaixa(DIA).fechamentos;
+  assert.equal(h.length, 3);
+  assert.deepEqual(h.map((x) => [x.contado, x.diferenca]), [[4900, -100], [5000, 0], [5030, 30]]);
+  // O motivo do 1º fechamento volta da auditoria; o 2º não teve motivo; o novo traz o seu.
+  assert.deepEqual(h.map((x) => x.motivo), ['quebra de troco', '', 'sobrou troco']);
+});
+
+test('B-10: caixa da 1.9.0 sem motivo na auditoria semeia o histórico com motivo vazio, sem inventar', async () => {
+  const m = await prontoComoAdmin();
+  await m.app.abrirCaixa(DIA, 5000);
+  await m.app.fecharCaixa({ data: DIA, contado: 5000 });
+  await m.app.reabrirCaixa(DIA, 'conferir');
+  const { fechamentos, ...formato190 } = m.cofre.get('cx', DIA);
+  await m.cofre.commit([{ put: 'cx', obj: formato190 }]);
+  await m.app.fecharCaixa({ data: DIA, contado: 5100, motivo: 'gorjeta' });
+  assert.deepEqual(m.app.relatorioFechamentoCaixa(DIA).fechamentos.map((x) => [x.contado, x.motivo]), [[5000, ''], [5100, 'gorjeta']]);
+});
