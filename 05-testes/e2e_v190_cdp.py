@@ -89,7 +89,7 @@ async def principal():
     chk('CFG-03', 'o atalho #/gestao leva a #/configuracoes', True)
     await p.ir('#/recuperacao')
     corpo = await p.js("document.body.innerText")
-    chk('CFG-04', 'recuperação do PIN fica só como reserva de lugar ("ainda não está disponível")', 'ainda não está disponível' in corpo, corpo[:200])
+    chk('CFG-04', 'a tela Recuperação do PIN oferece o código de 8 palavras (RN-75; o fluxo completo está no e2e_recuperacao_cdp)', 'Código de recuperação (8 palavras)' in corpo, corpo[:200])
     await p.ir('#/sobre')
     corpo = await p.js("document.body.innerText")
     chk('CFG-05', 'Sobre mostra a versão 1.9.0', '1.9.0' in corpo, corpo[:200])
