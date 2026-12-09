@@ -3036,3 +3036,211 @@ button.prow:hover, button.srow:hover {
 .chip span { max-width: 100%; }
 .kv > b { text-align: right; }
 .clirow.block i, .clirow.block small { max-width: 100%; }
+
+/* ---------- Telas cheias de recuperação do PIN (1.9.1): padrão da tela do PIN (.auth / .auth-card), sem rota e sem segredo no histórico ---------- */
+.tela-cheia {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.auth-card.tela {
+  gap: 14px;
+}
+
+.tela-tit {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.tela-tit:focus {
+  outline: none;
+}
+
+.tela-sub {
+  display: block;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.auth-card.tela.pin .brand {
+  flex-direction: column;
+  text-align: center;
+  gap: 8px;
+}
+
+.auth-card.tela .brand > div {
+  min-width: 0;
+}
+
+.auth-card .voltar {
+  align-self: flex-start;
+  min-height: 44px;
+  margin: -8px 0 -6px -4px;
+}
+
+.passo {
+  margin: 0;
+}
+
+/* Blocos de opção (Esqueci o PIN): um assunto por bloco, com o botão dele dentro. */
+.opc {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+
+.opc > p, .opc h2 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.opc-h {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.opc-h h2 {
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.opc-ic {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent-2);
+}
+
+.opc.perigo {
+  border-color: #e8a9a9;
+  background: #fff7f7;
+}
+
+.opc.perigo .opc-ic {
+  background: #fbe0e0;
+  color: var(--danger);
+}
+
+.logo.perigo {
+  background: var(--danger);
+  box-shadow: 0 6px 16px -8px rgba(198, 40, 40, .6);
+}
+
+.auth-card.perigo {
+  border-color: #e8a9a9;
+}
+
+.btn.block {
+  width: 100%;
+}
+
+.btn.danger.block {
+  background: #fff;
+  border-color: var(--danger);
+  font-weight: 800;
+}
+
+.aviso-t {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  background: #fff7f7;
+  border: 1px solid #e8a9a9;
+  color: #7a1a1a;
+}
+
+.aviso-t .ic {
+  flex: none;
+  margin-top: 2px;
+  color: var(--danger);
+}
+
+.aviso-t > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Escolha do gestor. */
+.quem {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.quem-b {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #fff;
+  font-weight: 700;
+  text-align: left;
+}
+
+.quem-b span:not(.av) {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.quem-b:hover {
+  border-color: var(--accent);
+}
+
+/* Câmera do QR Code. */
+.rec-cam {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rec-cam[hidden], .tela-cheia [hidden] {
+  display: none;
+}
+
+.rec-video {
+  width: 100%;
+  max-height: 260px;
+  border-radius: var(--radius-sm);
+  background: #000;
+  object-fit: cover;
+}
+
+.opc .err:empty {
+  min-height: 0;
+}
+
+.tela-cheia textarea.inp {
+  width: 100%;
+  resize: vertical;
+}
+
+@media (max-width: 400px) {
+  .auth-card.tela {
+    padding: 22px 16px;
+  }
+  .auth {
+    padding: 16px 12px;
+  }
+}

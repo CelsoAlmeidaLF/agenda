@@ -1,8 +1,12 @@
 // Recuperação do PIN por código de 8 palavras (RN-75, ADR-010): tela em Configurações e o fluxo da tela "Esqueci o PIN".
 // O código só existe na memória da tela: sem botão de copiar, fora de URL, de log e de armazenamento do navegador.
+// Tudo o que mostra ou pede segredo roda em TELA CHEIA (tela-cheia.js): sem rota, app de fundo inert, apagada ao voltar, expirar, trocar de rota ou bloquear.
 import { campoSenha, pinInput } from '../campo-senha.js';
 import { h, icon } from '../base.js';
-import { route, go, toast, field, input, sheet, closeSheet, run, emptyState, dangerBtn } from '../kit.js';
+import { route, go, toast, field, input, run, avatar, dangerBtn } from '../kit.js';
+import { abrirTelaCheia } from '../tela-cheia.js';
+import { cartao, opcao, aviso } from '../cartao-tela.js';
+import { pinPad, pinNovoPad } from '../pin-pad.js';
 import { can } from '../../../../domain/permissoes.js';
 import { gerarPdfCodigoRecuperacao } from '../../../out/pdf-recuperacao.js';
 import { LeitorRecuperacaoNavegador } from '../../../out/leitor-recuperacao.js';
@@ -42,36 +46,10 @@ export function registerRecuperacao(app) {
       corpo.append(h('p', { class: 'note' }, 'Só um gestor (que gere permissões) gera, troca ou remove o código.'));
       return { title: 'Recuperação do PIN', back: 'configuracoes', body: corpo };
     }
-    const area = h('div', { class: 'card pad stack-s', id: 'rec-area' });
-    corpo.append(area);
-
-    const passoPin = () => {
-      area.replaceChildren();
-      const pin = pinInput({ autocomplete: 'current-password', 'aria-label': 'Seu PIN para gerar o código' });
-      area.append(h('h3', { class: 'ch' }, info.configurada ? 'Gerar um novo código' : 'Gerar o código'),
-        h('p', { class: 'small' }, info.configurada ? 'O código anterior deixa de valer assim que o novo for conferido.' : 'Você vai ver as 8 palavras uma vez. Tenha papel e caneta à mão.'),
-        field('Seu PIN', pin, 'O PIN confirma que é você: o código abre todos os dados.'),
-        h('button', { class: 'btn pri', type: 'button', id: 'rec-gerar', onclick: async () => {
-          const c = await run(() => S.iniciarCodigoRecuperacao(pin.value)).catch(() => null);
-          pin.value = '';
-          if (c) passoCodigo(c);
-        } }, 'Mostrar o código'));
-    };
-    const passoCodigo = (c) => {
-      area.replaceChildren();
-      const campos = c.posicoes.map((p) => input({ 'aria-label': `Palavra ${p + 1}`, autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', autocorrect: 'off', maxlength: 20, class: 'inp cod-conf' }));
-      area.append(h('h3', { class: 'ch' }, 'Anote o código'), blocoCodigo(c),
-        h('hr'),
-        h('p', { class: 'small' }, `Para provar que anotou, digite as palavras ${c.posicoes.map((p) => p + 1).join(', ')}.`),
-        ...campos.map((el, i) => field(`Palavra ${c.posicoes[i] + 1}`, el)),
-        h('div', { class: 'acts-row' },
-          h('button', { class: 'btn pri', type: 'button', id: 'rec-conferir', onclick: async () => {
-            await run(() => S.concluirCodigoRecuperacao(c.posicoes, campos.map((x) => x.value)), 'Código de recuperação ativado').then(() => go('recuperacao')).catch(() => {});
-          } }, 'Conferir e ativar'),
-          h('button', { class: 'btn', type: 'button', onclick: () => { S.cancelarCodigoRecuperacao(); passoPin(); } }, 'Cancelar')));
-      campos[0]?.focus();
-    };
-    passoPin();
+    corpo.append(h('div', { class: 'card pad stack-s', id: 'rec-area' },
+      h('h3', { class: 'ch' }, info.configurada ? 'Gerar um novo código' : 'Gerar o código'),
+      h('p', { class: 'small' }, info.configurada ? 'O código anterior deixa de valer assim que o novo for conferido.' : 'Você vai ver as 8 palavras uma vez, em tela cheia. Tenha papel e caneta à mão.'),
+      h('button', { class: 'btn pri', type: 'button', id: 'rec-gerar', onclick: (e) => gerarCodigo(info, e.currentTarget) }, icon('key', 18), info.configurada ? 'Gerar um novo código' : 'Gerar o código')));
 
     if (info.configurada) {
       const pinR = pinInput({ autocomplete: 'current-password', 'aria-label': 'Seu PIN para remover o código' });
@@ -84,40 +62,148 @@ export function registerRecuperacao(app) {
   });
 }
 
-// "Esqueci o PIN" › código: palavras, hash SHA-256, QR Code (texto, foto ou câmera) ou o PDF.
-export async function abrirRecuperarPorCodigo({ onLogin }) {
+// ---------- Telas cheias ----------
+const rotuloMeios = 'As 8 palavras, o hash SHA-256 ou o texto do QR Code';
+
+// Configurações: gerar o código em tela cheia. PIN (teclado) > anotar o código > conferir 3 palavras. Nada é gravado até conferir.
+function gerarCodigo(info, abriu) {
+  const ctl = abrirTelaCheia({ abriu });
+  const sair = () => ctl.fechar();
+  const titulo = info.configurada ? 'Gerar um novo código' : 'Gerar o código';
+  ctl.aoFechar(() => S.cancelarCodigoRecuperacao());
+
+  const passoPin = () => {
+    const pad = pinPad({ rotulo: 'Digite o seu PIN', aoCompletar: async (pin) => {
+      let c;
+      try { c = await S.iniciarCodigoRecuperacao(pin); } catch (e) { return e.message || 'Não foi possível confirmar o PIN.'; }
+      ctl.aoFechar(() => c.palavras.fill(''));
+      ctl.mostrar(passoMostrar(c));
+    } });
+    return { titulo, voltar: sair, aoSair: pad.destruir, corpo: cartao({ titulo, sub: 'O PIN confirma que é você: o código abre todos os dados.', icone: 'key', pin: true, passo: 'Passo 1 de 3', voltar: sair, voltarTexto: 'Cancelar' }, ...pad.nos) };
+  };
+  // Esta etapa não sai por Esc nem pelo Voltar do aparelho: o código só some pelo botão Cancelar ou ao conferir.
+  const passoMostrar = (c) => ({
+    titulo: 'Anote o código', voltar: null,
+    corpo: cartao({ titulo: 'Anote o código', sub: info.configurada ? 'O anterior deixa de valer quando você conferir' : 'Você só vê as palavras agora', icone: 'key', passo: 'Passo 2 de 3' },
+      blocoCodigo(c),
+      h('button', { class: 'btn pri block', type: 'button', id: 'rec-anotei', onclick: () => ctl.mostrar(passoConferir(c)) }, 'Anotei, conferir'),
+      h('button', { class: 'btn block', type: 'button', id: 'rec-cancelar', onclick: sair }, 'Cancelar')),
+  });
+  const passoConferir = (c) => {
+    const campos = c.posicoes.map((p) => input({ 'aria-label': `Palavra ${p + 1}`, autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', autocorrect: 'off', maxlength: 20, class: 'inp cod-conf' }));
+    const err = h('p', { class: 'err', role: 'alert', id: 'rec-erro' });
+    const voltar = () => ctl.mostrar(passoMostrar(c));
+    const ok = h('button', { class: 'btn pri block', type: 'button', id: 'rec-conferir', onclick: async () => {
+      err.textContent = ''; ok.disabled = true;
+      try {
+        await S.concluirCodigoRecuperacao(c.posicoes, campos.map((x) => x.value));
+        ctl.fechar({ historico: 'manter' }); toast('Código de recuperação ativado', true); go('recuperacao');
+      } catch (e) { err.textContent = e.message || 'Não foi possível conferir.'; ok.disabled = false; }
+    } }, 'Conferir e ativar');
+    return { titulo: 'Confira o código', voltar, foco: campos[0],
+      corpo: cartao({ titulo: 'Confira o código', sub: 'Olhe o seu papel', icone: 'check', passo: 'Passo 3 de 3', voltar, voltarTexto: 'Ver o código de novo' },
+        h('p', { class: 'small' }, `Para provar que anotou, digite as palavras ${c.posicoes.map((p) => p + 1).join(', ')}.`),
+        ...campos.map((el, i) => field(`Palavra ${c.posicoes[i] + 1}`, el)), err, ok) };
+  };
+  ctl.mostrar(passoPin());
+}
+
+// "Esqueci o PIN" › código, em etapas na mesma tela cheia: código > gestor > PIN novo > "Anote o código novo".
+// `ctl` é a tela aberta pelo "Esqueci o PIN"; `voltar` é a etapa anterior (a lista de saídas).
+export async function abrirRecuperarPorCodigo({ ctl, onLogin, voltar: aoInicio }) {
   const info = await S.infoRecuperacao();
   if (!info.configurada) {
-    return sheet('Recuperar com o código', h('div', { class: 'stack-s' },
-      h('p', null, 'Este aparelho ainda não tem código de recuperação. Só um gestor que já está logado gera o código, em Configurações › Privacidade e segurança.'),
-      h('p', { class: 'small muted' }, 'Sem o código, use o backup ou peça a um gestor para redefinir o seu PIN.')));
+    return ctl.mostrar({ titulo: 'Recuperar com o código', voltar: aoInicio,
+      corpo: cartao({ titulo: 'Sem código neste aparelho', icone: 'key', voltar: aoInicio, voltarTexto: 'Voltar' },
+        h('p', null, 'Este aparelho ainda não tem código de recuperação. Só um gestor que já está logado gera o código, em Configurações › Privacidade e segurança.'),
+        h('p', { class: 'small muted' }, 'Sem o código, use o backup ou peça a um gestor para redefinir o seu PIN.')) });
   }
   const leitor = new LeitorRecuperacaoNavegador();
-  const entrada = h('textarea', { class: 'inp', id: 'rec-entrada', rows: 3, autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', autocorrect: 'off', 'aria-label': 'As 8 palavras, o hash SHA-256 ou o texto do QR Code' });
-  const arquivo = h('input', { type: 'file', class: 'inp', accept: '.pdf,.svg,image/*', 'aria-label': 'PDF ou foto do QR Code' });
-  arquivo.addEventListener('change', async () => {
-    const f = arquivo.files[0]; arquivo.value = '';
-    if (!f) return;
-    const r = await leitor.lerArquivo(f);
-    if (r.ok) { entrada.value = r.entrada; toast('Código lido do arquivo.', true); } else toast(r.msg);
-  });
-  const quem = h('select', { class: 'inp', id: 'rec-quem', 'aria-label': 'Gestor que vai receber o PIN novo' }, (await S.listarAcessos()).map((u) => h('option', { value: u.id }, u.nome)));
-  const pin1 = pinInput({ autocomplete: 'new-password', 'aria-label': 'PIN novo' });
-  const pin2 = pinInput({ autocomplete: 'new-password', 'aria-label': 'Repita o PIN novo' });
-  const msg = h('p', { class: 'err', role: 'alert', id: 'rec-erro' });
-  const ir = h('button', { class: 'btn pri', type: 'button', id: 'rec-ir', onclick: async () => {
-    msg.textContent = '';
-    if (pin1.value !== pin2.value) { msg.textContent = 'Os dois PINs não são iguais.'; return; }
-    ir.disabled = true;
-    try {
-      const r = await S.recuperarPinPorCodigo({ profId: quem.value, entrada: entrada.value, novoPin: pin1.value });
-      entrada.value = ''; pin1.value = pin2.value = '';
-      sheet('Anote o código novo', h('div', { class: 'stack-s' }, h('p', null, h('b', null, 'O PIN foi redefinido. '), 'O código que você usou deixou de valer. Anote o novo agora:'), blocoCodigo(r)),
-        h('button', { class: 'bar pri', type: 'button', id: 'rec-fim', onclick: () => { closeSheet(); onLogin(r.prof); } }, h('span', null, 'Anotei, entrar')));
-    } catch (e) { msg.textContent = e.message; ir.disabled = false; }
-  } }, 'Redefinir o PIN e entrar');
-  sheet('Recuperar com o código', h('div', { class: 'stack-s' },
-    h('p', { class: 'small' }, 'Digite as 8 palavras na ordem (ou o hash SHA-256, ou o texto do QR Code), ou escolha o PDF ou uma foto do QR Code. Só gestores recuperam por aqui.'),
-    field('Código', entrada), field('PDF ou foto do QR Code', arquivo),
-    field('Quem é o gestor?', quem), field('PIN novo', pin1), field('Repita o PIN novo', pin2), msg, ir));
+  const acessos = await S.listarAcessos();
+  const dados = { entrada: '', profId: null }; // só na memória desta tela
+  ctl.aoFechar(() => { dados.entrada = ''; dados.profId = null; });
+  const nomeDe = (id) => acessos.find((u) => u.id === id)?.nome || '';
+
+  const passoCodigo = (erro = '') => {
+    const entrada = h('textarea', { class: 'inp', id: 'rec-entrada', rows: 3, autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', autocorrect: 'off', 'aria-label': rotuloMeios });
+    entrada.value = dados.entrada;
+    const msg = h('p', { class: 'err', role: 'alert', id: 'rec-erro' }, erro);
+    const arquivo = h('input', { type: 'file', hidden: true, id: 'rec-arquivo', accept: '.pdf,.svg,image/*', 'aria-label': 'PDF ou foto do QR Code' });
+    const continuar = () => {
+      msg.textContent = '';
+      const lido = S.lerEntradaRecuperacao(entrada.value);
+      if (!lido.ok) { msg.textContent = lido.msg; return; }
+      dados.entrada = entrada.value;
+      ctl.mostrar(passoGestor());
+    };
+    arquivo.addEventListener('change', async () => {
+      const f = arquivo.files[0]; arquivo.value = '';
+      if (!f) return;
+      const r = await leitor.lerArquivo(f);
+      if (r.ok) { entrada.value = r.entrada; msg.textContent = ''; toast('Código lido do arquivo.', true); } else msg.textContent = r.msg;
+    });
+    // Câmera (BarcodeDetector): só aparece onde o navegador lê QR. É encerrada ao ler, ao fechar a caixa, ao trocar de etapa, ao sair e ao ir para segundo plano.
+    const video = h('video', { class: 'rec-video', playsinline: true, 'aria-label': 'Câmera lendo o QR Code' });
+    video.muted = true; // propriedade (o atributo não basta em elemento criado por script): sem isso o play() é barrado pelo navegador
+    const caixa = h('div', { class: 'rec-cam', id: 'rec-cam', hidden: true }, video);
+    let parar = null;
+    const encerrar = () => { try { parar?.(); } catch { /* ignora */ } parar = null; caixa.hidden = true; };
+    const camera = leitor.suportaCameraQr()
+      ? h('button', { class: 'btn block', type: 'button', id: 'rec-camera', onclick: async () => {
+        encerrar(); msg.textContent = ''; caixa.hidden = false;
+        try {
+          parar = await leitor.iniciarCameraQr(video, (valor) => { parar = null; caixa.hidden = true; entrada.value = valor; continuar(); });
+        } catch (e) { caixa.hidden = true; msg.textContent = e.message || 'Não foi possível acessar a câmera.'; }
+      } }, icon('camera', 18), 'Escanear o QR Code na câmera')
+      : null;
+    const fechaCam = h('button', { class: 'btn block', type: 'button', onclick: encerrar }, 'Fechar a câmera');
+    caixa.append(fechaCam);
+    const escolher = h('button', { class: 'btn block', type: 'button', id: 'rec-escolher', onclick: () => arquivo.click() }, icon('file', 18), 'PDF ou foto do QR Code');
+    const volta = () => { dados.entrada = ''; aoInicio(); };
+    return { titulo: 'Recuperar com o código', voltar: volta, foco: entrada, aoSair: encerrar,
+      corpo: cartao({ titulo: 'Recuperar com o código', sub: 'Só gestores recuperam por aqui', icone: 'key', passo: 'Passo 1: o código', voltar: volta, voltarTexto: 'Voltar' },
+        h('p', { class: 'small' }, 'Digite as 8 palavras na ordem (ou o hash SHA-256, ou o texto do QR Code), ou escolha o PDF ou uma foto do QR Code.'),
+        field('Código', entrada),
+        h('div', { class: 'stack-s' }, escolher, camera), arquivo, caixa, msg,
+        h('button', { class: 'btn pri block', type: 'button', id: 'rec-continuar', onclick: continuar }, 'Continuar')) };
+  };
+
+  const passoGestor = (erro = '') => {
+    const msg = h('p', { class: 'err', role: 'alert', id: 'rec-erro' }, erro);
+    const voltar = () => ctl.mostrar(passoCodigo());
+    return { titulo: 'Quem é o gestor?', voltar,
+      corpo: cartao({ titulo: 'Quem é o gestor?', sub: 'Quem vai receber o PIN novo', icone: 'equipe', passo: 'Passo 2: o gestor', voltar, voltarTexto: 'Voltar' },
+        h('div', { class: 'quem', role: 'group', 'aria-label': 'Gestor que vai receber o PIN novo' }, acessos.map((u) => h('button', { class: 'quem-b', type: 'button', 'data-id': u.id, onclick: () => { dados.profId = u.id; ctl.mostrar(passoPin()); } }, avatar(u, 40), h('span', null, u.nome), icon('right', 16, 'chev')))),
+        msg) };
+  };
+
+  const passoPin = () => {
+    const nome = nomeDe(dados.profId);
+    const voltar = () => { if (pad.fase() === 2) pad.recomecar(); else ctl.mostrar(passoGestor()); };
+    const pad = pinNovoPad({ aoConfirmar: async (novoPin) => {
+      try {
+        const r = await S.recuperarPinPorCodigo({ profId: dados.profId, entrada: dados.entrada, novoPin });
+        dados.entrada = '';
+        ctl.mostrar(passoNovoCodigo(r));
+      } catch (e) {
+        const m = e.message || 'Não foi possível redefinir o PIN.';
+        if (/gestores/.test(m)) ctl.mostrar(passoGestor(m)); else { dados.entrada = ''; ctl.mostrar(passoCodigo(m)); }
+      }
+    } });
+    return { titulo: 'Crie o PIN novo', voltar, aoSair: pad.destruir,
+      corpo: cartao({ titulo: 'Crie o PIN novo', sub: nome ? `Para ${nome}` : '', icone: 'lock', pin: true, passo: 'Passo 3: o PIN novo', voltar, voltarTexto: 'Voltar' }, ...pad.nos) };
+  };
+
+  // Sem Esc, sem Voltar do aparelho e sem clique fora: o PIN já foi trocado e o código usado deixou de valer; sair sem anotar perderia o código novo.
+  const passoNovoCodigo = (r) => {
+    const entrar = () => { const prof = r.prof; ctl.fechar({ historico: 'manter' }); r.palavras.fill(''); onLogin(prof); };
+    return { titulo: 'Anote o código novo', voltar: null,
+      expiraMs: 15 * 60000, aoExpirar: () => { ctl.fechar({ historico: 'manter' }); r.palavras.fill(''); S.bloquear(); location.reload(); },
+      corpo: cartao({ titulo: 'Anote o código novo', sub: 'O PIN foi redefinido', icone: 'key', passo: 'Último passo' },
+        aviso(h('b', null, 'O código que você usou deixou de valer. '), 'Anote o novo agora: ele não aparece de novo.'),
+        blocoCodigo(r),
+        h('button', { class: 'btn pri block', type: 'button', id: 'rec-fim', onclick: entrar }, 'Anotei, entrar')) };
+  };
+
+  ctl.mostrar(passoCodigo());
 }
