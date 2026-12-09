@@ -1,5 +1,5 @@
 """E2E da v1.9.1 (correções da QA da 1.9.0): B-01 texto longo do usuário sem rolagem horizontal em 360 px (clientes, ficha, serviços,
-profissionais), B-03 CSV em Windows-1252 importado com os acentos pelo navegador.
+profissionais), B-09 título de grupo de categoria longo (Serviços e Produtos) sem corte em 360 px, B-03 CSV em Windows-1252 importado com os acentos pelo navegador.
 
 Uso: python3 05-testes/e2e_v191_cdp.py   (portas livres; capturas em 05-testes/saida/v191)
 Cada check vira PASS/FAIL; o processo sai com 1 se algum falhar.
@@ -120,6 +120,24 @@ async def principal():
     info = await rolagem(p)
     chk('B01-07', 'ficha do profissional longo sem rolagem horizontal', info['sw'] <= info['w'], info)
     await p.foto('B01-07.png')
+
+    # B-09: título do grupo de categoria (h3.gtitle) com categoria longa sem espaço não pode ser cortado na borda direita.
+    await p.ir('#/produtos')
+    await p.esperar("document.querySelector('.fab, [aria-label=\"Novo produto\"]')")
+    await p.js("(document.querySelector('[aria-label=\"Novo produto\"]') || document.querySelector('.fab')).click()")
+    await p.esperar("document.querySelectorAll('.sheet-root input').length >= 2")
+    await p.preencher('.sheet-root input', 'Produto categoria longa', 0)
+    await p.preencher('.sheet-root input', 'K' * 40, 1)  # limite do campo Categoria
+    await clicar_texto(p, '.sheet-root .btn.pri', 'Salvar')
+    await p.esperar("location.hash.startsWith('#/produto?')")
+    for rota, cid in (('#/servicos', 'B09-01'), ('#/produtos', 'B09-02')):
+        await p.ir(rota)
+        await asyncio.sleep(0.5)
+        r = await p.js("""(() => { const w = innerWidth; const g = [...document.querySelectorAll('h3.gtitle')];
+          const ruim = g.filter(e => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > w + 1).map(e => e.textContent.slice(0, 20));
+          return { n: g.length, longo: g.some(e => /(.)\\1{30}/.test(e.textContent)), ruim }; })()""")
+        chk(cid, f'{rota}: título do grupo com categoria longa cabe em 360 px (sem corte)', r['n'] > 0 and r['longo'] and not r['ruim'], r)
+        await p.foto(f'{cid}.png')
 
     # Comanda do cliente longo, com observação longa no item (o texto vem do usuário).
     import e2e_crud_cdp as crud  # noqa: E402  (o main() de lá só roda como script)

@@ -3024,7 +3024,7 @@ button.prow:hover, button.srow:hover {
 
 /* B-01 (1.9.1): texto digitado pelo usuário (nome, categoria, observação, motivo) sem espaços não pode estourar a tela.
    `overflow-wrap:anywhere` quebra só onde não há outro ponto de quebra; o `min-width:0` deixa o item flex encolher. */
-.clirow, .clirow > *, .cn, .prow, .srow, .pn, .pn > *, .srow > span, .srow b, .stn,
+.gtitle, .clirow, .clirow > *, .cn, .prow, .srow, .pn, .pn > *, .srow > span, .srow b, .stn,
 .kv > *, .chip, .chip span, .pricebox, .pricebox > *, .big,
 .ch, .card h3, .card p, .card .small, .card .note, .mov, .mov > *, .ev, .ev *,
 .item-h, .item-h > *, .item-r, .item-r > *, .note-i i, .cli-head, .cli-head > *, .link-plain, .link-plain > *, .payname, .opt, .opt > * {
