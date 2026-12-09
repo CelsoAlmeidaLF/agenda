@@ -2,14 +2,14 @@
 
 **No ar:** https://celsoalmeidalf.github.io/agenda/ · **Código:** https://github.com/CelsoAlmeidaLF/agenda
 
-> Gerado em 22/10/2026, revisado em 09/12/2026 (v1.9.0). Contém todo o código e a documentação produzidos no projeto. Histórico de versões em [`CHANGELOG.md`](CHANGELOG.md).
+> Gerado em 22/10/2026, revisado em 09/12/2026 (v1.9.1). Contém todo o código e a documentação produzidos no projeto. Histórico de versões em [`CHANGELOG.md`](CHANGELOG.md).
 
 | Pasta | Conteúdo | Como usar |
 |---|---|---|
 | `01-mvp/` | `agenda-studio.html`: primeiro MVP, em um único arquivo (visual Aero, dados no `localStorage`, sem PIN). | Abrir no navegador ou servir pelo SHTTPS. Fica como referência histórica. |
 | `02-prototipo-telas/` | As 34 telas do protótipo (padrão visual ilove.me, marca própria) em formato `.dc.html`, mais o mapa `canvas.json` com a posição e a navegação entre as telas. | Fonte do canvas de design. Os arquivos dependem do `support.js` do editor de design, então a forma de ver é pelo link do canvas no Claude. |
 | `03-documentacao/` | Regras de negócio (63, RN-01 a RN-63), requisitos funcionais (75 + 7 critérios de aceite), requisitos não funcionais (29), regras técnicas (30), segurança e a revisão de 22/10. | Markdown. Os códigos RN, RF, RNF e RT ligam um documento ao outro. É a **fonte única**: não há cópia em `04-pwa/`. |
-| `04-pwa/` | **Aplicação atual (v1.9.0):** HTML + CSS + JS com PWA, arquitetura hexagonal, IndexedDB criptografado, PIN e biometria por profissional, backup cifrado com senha própria, permissões, auditoria e produtos (lista, ficha, consumo, venda, comissão de venda e venda na comanda) e status dos agendamentos editáveis em Configurações. | `python3 -m http.server 8080` dentro da pasta e abrir `http://localhost:8080`, ou servir por HTTPS. Veja `04-pwa/README.md`. |
+| `04-pwa/` | **Aplicação atual (v1.9.1):** HTML + CSS + JS com PWA, arquitetura hexagonal, IndexedDB criptografado, PIN e biometria por profissional, backup cifrado com senha própria, permissões, auditoria e produtos (lista, ficha, consumo, venda, comissão de venda e venda na comanda) e status dos agendamentos editáveis em Configurações. | `python3 -m http.server 8080` dentro da pasta e abrir `http://localhost:8080`, ou servir por HTTPS. Veja `04-pwa/README.md`. |
 | `05-testes/` | Testes unitários (`unit/`, Node; 55 em 26/11/2026) e ponta a ponta via CDP: `e2e_cdp.py` (básico), `e2e_backup_cdp.py` (backup v2 e Esqueci o PIN), `e2e_regressao_cdp.py` (achados de 26/11) e `e2e_crud_cdp.py` (CRUD, separa BUG de REGRA), mais capturas de tela. Os scripts antigos de Playwright da v1.0.0 estão em `legado/`. | `05-testes/rodar.sh` roda tudo (`--so-unit` ou `--so-e2e` para uma parte). O e2e sobe o servidor e o Chrome sozinho em portas livres e precisa do pacote `websockets`. |
 
 ## Para quem usa o app

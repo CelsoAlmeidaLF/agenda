@@ -1,7 +1,7 @@
 """QA da 1.8.0 (Thiago): atualização sobre dados reais da versão anterior (1.7.0) no MESMO navegador e origem.
 
 Fase 1 serve a 1.7.0 (git archive do commit informado em SA_BASE, padrão 227b5fd), cria dados e fecha.
-Fase 2 troca os arquivos do servidor pela árvore atual (1.9.0), ativa o novo service worker e confere que nada mudou sem configuração nova.
+Fase 2 troca os arquivos do servidor pela árvore atual (1.9.1), ativa o novo service worker e confere que nada mudou sem configuração nova.
 Uso: python3 05-testes/e2e_qa_upgrade_cdp.py
 """
 import asyncio, os, shutil, subprocess, sys, tempfile
@@ -82,7 +82,7 @@ async def principal(site):
     chk('UP-01', 'fase 1: 2 itens criados (Confirmado 10:00, Cancelado 13:00); saídas de Marcado na 1.7.0 incluem Cancelado', 'Cancelado' in ops_a, ops_a)
     await p.foto('fase1-agenda.png') if False else None
 
-    # ---- Fase 2: troca para a 1.9.0 e ativa o novo service worker
+    # ---- Fase 2: troca para a 1.9.1 e ativa o novo service worker
     copiar(NOVA, site)
     await p.cmd('Page.navigate', url=base)
     await p.esperar("document.querySelector('.keypad') || document.querySelector('.shell')", 30)
@@ -95,11 +95,11 @@ async def principal(site):
     await p.cmd('Page.navigate', url=base)
     await p.esperar("document.querySelector('.keypad')", 30)
     ks = await p.js("caches.keys()")
-    chk('UP-02', 'service worker novo ativo: cache v1.9.0 existe e o da 1.7.0 foi apagado', any(k.endswith('v1.9.0') for k in ks) and not any(k.endswith('v1.7.0') for k in ks), (ks, ativou))
+    chk('UP-02', 'service worker novo ativo: cache v1.9.1 existe e o da 1.7.0 foi apagado', any(k.endswith('v1.9.1') for k in ks) and not any(k.endswith('v1.7.0') for k in ks), (ks, ativou))
     await p.teclar(PIN)
     await p.esperar("document.querySelector('.shell')", 30)
     ver = await p.js("(async () => (await (await fetch('./js/versao.js')).text()).match(/VERSAO = '([^']+)'/)[1])()")
-    chk('UP-03', 'app servido é 1.9.0 e a base antiga abre com o mesmo PIN', ver == '1.9.0', ver)
+    chk('UP-03', 'app servido é 1.9.1 e a base antiga abre com o mesmo PIN', ver == '1.9.1', ver)
     await p.ir('#/status'); await p.esperar("document.querySelector('.strow')")
     nomes = await p.js("[...document.querySelectorAll('.strow .stn b')].map(b => b.textContent)")
     chk('UP-04', 'tela de status mostra a semente (7 status na ordem antiga), inicial Marcado', nomes == ['Marcado', 'Confirmado', 'Em espera', 'Iniciado', 'Atrasado', 'Cancelado', 'Pago'] and await p.js("document.getElementById('st-inicial').selectedOptions[0].textContent") == 'Marcado', nomes)

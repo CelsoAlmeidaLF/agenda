@@ -92,7 +92,7 @@ async def principal():
     chk('CFG-04', 'a tela Recuperação do PIN oferece o código de 8 palavras (RN-75; o fluxo completo está no e2e_recuperacao_cdp)', 'Código de recuperação (8 palavras)' in corpo, corpo[:200])
     await p.ir('#/sobre')
     corpo = await p.js("document.body.innerText")
-    chk('CFG-05', 'Sobre mostra a versão 1.9.0', '1.9.0' in corpo, corpo[:200])
+    chk('CFG-05', 'Sobre mostra a versão 1.9.1', '1.9.1' in corpo, corpo[:200])
     await p.ir('#/instalar')
     chk('CFG-06', 'tela Instalar o app abre', 'Instalar' in await p.js("document.body.innerText"))
 

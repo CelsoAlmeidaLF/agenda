@@ -3,7 +3,7 @@
 // Prefixo próprio: o site divide o endereço (celsoalmeidalf.github.io) com outros apps e com a versão antiga
 // do Studio Agenda; a limpeza só pode apagar os caches deste app.
 const PREFIXO = 'studio-agenda-completo-';
-const VERSION = PREFIXO + 'v1.9.0';
+const VERSION = PREFIXO + 'v1.9.1';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './css/app.css', './css/campo-senha.css', './js/antiframe.js',
   './js/adapters/in/ui/telas/configuracoes.js',

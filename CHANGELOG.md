@@ -3,6 +3,27 @@
 Formato inspirado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão SemVer, escrita no código em dois lugares que precisam ser iguais: `VERSAO` em `04-pwa/js/versao.js` e `VERSION` em `04-pwa/sw.js`.
 Os códigos entre parênteses (S-, T-, U-, B-, R-) são achados de revisões: os de 26/11/2026 estão em `.documents/AGENDAS/analise-2026-11-26/`, e os B/R de 18/11 em `03-documentacao/01-regras-de-negocio.md`, seção 12.
 
+## [1.9.1] — 2026-12-09
+
+Correção dos achados menores da QA da 1.9.0 (Thiago, MSG-0141). **Sem migração de dados.** O cache do service worker passa a `v1.9.1`.
+
+### Corrigido
+- **B-01 (UI):** nome (até 120 caracteres sem espaço), categoria e observação longos do usuário estouravam a tela em 360 px (rolagem horizontal de até ~1900 px). Quebra com `overflow-wrap:anywhere` em listas e fichas de clientes, profissionais, serviços e produtos e nas comandas; a observação na lista de clientes aparece em no máximo 2 linhas.
+- **B-02 (regra, RN-66 e RN-68):** comissão padrão do profissional **vazia** era salva como 0%. Agora é recusada com "Informe a comissão padrão" (0 só se digitado). Na comissão **por serviço**, vazio continua significando "usa a comissão padrão" (não grava regra), agora explícito no código (`pctVazio`) e nas RNs.
+- **B-03 (importação, RN-72):** CSV em Windows-1252 (o "CSV" do Excel BR) perdia os acentos ("Jo?o"). A leitura tenta UTF-8 em modo estrito e, se houver byte inválido, lê como `windows-1252`; respeita o BOM UTF-8 e UTF-16.
+- **B-07 (caixa, RN-70):** o motivo da diferença do 1º fechamento se perdia ao reabrir e fechar de novo. Cada fechamento do dia fica num histórico (`fechamentos`: valor contado, diferença, motivo, autor, data e hora), mostrado no relatório do fechamento e com o motivo na auditoria (fechamento e reabertura). Caixa gravado pela 1.9.0 reconstrói o histórico das reaberturas.
+- **B-08 (PDF de recuperação):** o PDF saía sem acentos (exceto no nome) e a caixa amarela de avisos encostava na borda direita. Os textos passaram a ter acentos (a codificação WinAnsi já os suportava) e os avisos são quebrados em linhas dentro do cartão.
+
+### Documentação (B-05)
+- `SEGURANCA.md` reflete a recuperação do PIN (RN-75, ADR-010), a importação e o dia fechado; `PRIVACIDADE-LGPD.md`, `arquitetura.md`, `03-requisitos-nao-funcionais.md`, `04-regras-tecnicas.md` e o `MANUAL.md` refletem a 1.9.x; README do `04-pwa` e `TESTES.md` com os números certos (241 unitários e o e2e de recuperação).
+
+### Testes
+- 241 unitários (eram 233): B-02 (2), B-03 (2), B-07 (2), B-08 (2). Novo `05-testes/e2e_v191_cdp.py` (15 checks: B-01 em 360 px e B-03 no navegador), incluído no `rodar.sh`.
+
+### Fora desta versão
+- **B-04** (SW 1.7.0 já publicado grava arquivos de `/hom/` no cache da produção): só some quando a produção subir para a 1.9.x.
+- **B-06** (relatório do mês não abate Atendimentos, Serviços mais vendidos e Recebido por forma após estorno total): aguarda decisão do Celso.
+
 ## [1.9.0] — 2026-12-09
 
 Paridade com o ZION Agenda, pelas decisões do Celso (regras RN-64 a RN-74 em `03-documentacao/01-regras-de-negocio.md`, seção 14). **Há migração de esquema (1 para 2)**: ver "Atenção ao atualizar".
