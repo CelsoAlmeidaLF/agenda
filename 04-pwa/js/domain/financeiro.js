@@ -13,8 +13,12 @@ export function comandaTotals(linhas, gorjeta = 0) {
   return { bruto, desc, gorjeta, total: bruto - desc + gorjeta };
 }
 export const comissao = (linha, pctProf) => pct(Math.max(0, linha.preco - (linha.desconto || 0)), pctProf);
-// Serviço: % padrão do profissional. Produto: % de venda definido no produto para aquele profissional, 0% por padrão (RN-58).
-export const pctComissao = (item, prof, prod) => (item.tipo === 'produto' ? Number(prod?.comissoes?.[item.profId] || 0) : Number(prof?.comissao || 0));
+// Serviço: % do profissional para aquele serviço (RN-66), senão o % padrão. Produto: % de venda definido no produto para aquele profissional, 0% por padrão (RN-58).
+export function pctComissao(item, prof, prod) {
+  if (item.tipo === 'produto') return Number(prod?.comissoes?.[item.profId] || 0);
+  const regra = item.srvId ? prof?.comissaoServico?.[item.srvId] : undefined;
+  return Number(regra ?? prof?.comissao ?? 0);
+}
 
 // ---------- Produtos (RN-54 a RN-60) ----------
 export const UNIDADES_CONSUMO = ['Unidades', 'Mililitros', 'Gramas'];

@@ -1,5 +1,5 @@
 // Domínio da agenda: status, horário de funcionamento e conflitos (RN-01 a RN-07).
-import { toMin, fromMin, weekday } from '../shared/datas.js';
+import { toMin, fromMin, weekday, DIAS } from '../shared/datas.js';
 
 // ---------- Status do item (RN-06) ----------
 // A lista de status é configurável e mora em domain/status.js; estes nomes seguem exportados daqui por compatibilidade.
@@ -50,12 +50,34 @@ export function conflitosAoOcupar({ items, statusId, statusLista, desde }) {
   return out.sort((x, y) => (x.item.data + x.item.hora).localeCompare(y.item.data + y.item.hora));
 }
 
-export function scheduleProblem({ est, items, bloqueios, item, nomeDe, statusLista }) {
+// RN-67: folga semanal e almoço fixo do profissional. Somam-se ao horário do estúdio e aos bloqueios pontuais.
+// Devolve as faixas indisponíveis do dia em minutos: { tipo: 'folga' | 'almoco', ini, fim }. Folga = o dia todo.
+// O almoço padrão é o do estúdio (a pausa entre os intervalos do horário de funcionamento, que já fecha a agenda); quem
+// tem horário próprio (`prof.almoco`) soma o dele.
+export function faixasIndisponiveis(prof, data) {
+  const out = [];
+  if (!prof) return out;
+  if ((prof.folga || []).includes(weekday(data))) out.push({ tipo: 'folga', ini: 0, fim: 24 * 60 });
+  else if (prof.almoco?.ini && prof.almoco?.fim) out.push({ tipo: 'almoco', ini: toMin(prof.almoco.ini), fim: toMin(prof.almoco.fim) });
+  return out;
+}
+export function indisponibilidadeProblem(prof, data, start, end) {
+  for (const f of faixasIndisponiveis(prof, data)) {
+    if (f.tipo === 'folga') return `${prof.nome} está de folga neste dia (${DIAS[weekday(data)].toLowerCase()}).`;
+    if (overlap(start, end, f.ini, f.fim)) return `${prof.nome} está em horário de almoço (${fromMin(f.ini)}–${fromMin(f.fim)}).`;
+  }
+  return null;
+}
+
+// `prof` (opcional): se vier, confere folga e almoço dele. Quem chama omite em edições que não mexem em data, hora, duração ou profissional.
+export function scheduleProblem({ est, items, bloqueios, item, nomeDe, statusLista, prof }) {
   const s = toMin(item.hora), e = s + item.duracao;
   if (!withinOpening(est, item.data, s, e)) {
     const iv = intervalsOf(est, item.data);
     return iv.length ? `Fora do horário de funcionamento (${iv.map(([a, b]) => `${fromMin(a)}–${fromMin(b)}`).join(', ')}).` : 'O estabelecimento está fechado neste dia.';
   }
+  const indisp = prof ? indisponibilidadeProblem(prof, item.data, s, e) : null;
+  if (indisp) return indisp;
   for (const b of bloqueios) {
     if (b.profId !== item.profId || b.data !== item.data) continue;
     if (overlap(s, e, toMin(b.inicio), toMin(b.fim))) return `${nomeDe(item.profId)} tem um bloqueio (${b.motivo || 'ausência'}) das ${b.inicio} às ${b.fim}.`;

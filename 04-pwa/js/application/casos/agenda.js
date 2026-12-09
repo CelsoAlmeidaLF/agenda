@@ -86,6 +86,9 @@ export function casosAgenda(ctx, d) {
         need('agenda.editar', { profId: atual.profId });
         if (ehPago(atual.status)) throw new Error('Este item já foi pago. Anule o fechamento para editar.');
       }
+      // RN-47: o profissional precisa executar o serviço (a tela só filtra; a regra vale aqui). Edição que mantém o mesmo par
+      // profissional + serviço não é barrada se o vínculo mudou depois.
+      if ((!atual || atual.profId !== prof.id || atual.srvId !== srv.id) && !(srv.profs || []).includes(prof.id)) throw new Error(`${prof.nome} não executa o serviço ${srv.nome}.`);
       if (!isData(input.data) || !isHora(input.hora)) throw new Error('Data ou hora inválida.');
       // Data/hora no passado só com confirmação explícita (decisão do Celso, 18/11/2026). Ao editar, só pergunta se o horário mudou.
       if (!input.confirmarPassado && (!atual || atual.data !== input.data || atual.hora !== input.hora) && jaPassou(input.data, input.hora)) throw new HorarioPassado();
@@ -123,7 +126,8 @@ export function casosAgenda(ctx, d) {
         if (atual.status === PAPEL.CONFIRMADO) item.status = statusInicial(est()); // RN-07
         item.notificado = false; // RN-07
       }
-      const problema = scheduleProblem({ est: est(), items: R.all('item'), bloqueios: R.all('bloq'), item, nomeDe: nomeProf, statusLista: d.statusLista() });
+      const mudouAgenda = !atual || atual.data !== item.data || atual.hora !== item.hora || atual.profId !== item.profId || atual.duracao !== item.duracao;
+      const problema = scheduleProblem({ est: est(), items: R.all('item'), bloqueios: R.all('bloq'), item, nomeDe: nomeProf, statusLista: d.statusLista(), prof: mudouAgenda ? prof : null });
       if (problema) throw new Error(problema);
 
       // Comanda: mesmo cliente + mesma data (RN-17). Avulso sempre ganha comanda própria, a menos que já esteja nela.
@@ -153,7 +157,7 @@ export function casosAgenda(ctx, d) {
       if (R.get('comanda', it.comandaId)?.status !== 'aberta') throw new Error('A comanda deste item já foi fechada. Anule o fechamento para mudar o status.');
       // Sair de cancelado volta a ocupar o horário: a validação de conflito continua.
       if (!ocupaHorario(it.status, lista) && ocupaHorario(status, lista)) {
-        const p = scheduleProblem({ est: est(), items: R.all('item'), bloqueios: R.all('bloq'), item: { ...it, status }, nomeDe: nomeProf, statusLista: lista });
+        const p = scheduleProblem({ est: est(), items: R.all('item'), bloqueios: R.all('bloq'), item: { ...it, status }, nomeDe: nomeProf, statusLista: lista, prof: R.get('prof', it.profId) });
         if (p) throw new Error(p);
       }
       await R.commit([{ put: 'item', obj: { ...it, status } }, audit('Mudou status', it.nome, `${it.status} → ${status}`)]);

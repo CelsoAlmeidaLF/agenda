@@ -5,6 +5,7 @@ import { DEFAULT_HORARIO } from '../../domain/agenda.js';
 import { semente as statusSemente, configStatusProblem } from '../../domain/status.js';
 import { PERM_ADMIN, PERM_PROFISSIONAL, PERM_RECEPCAO } from '../../domain/permissoes.js';
 import { CORES } from '../../domain/equipe.js';
+import { ESQUEMA_ATUAL, esquemaDe, migrarV1paraV2 } from '../../domain/esquema.js';
 import { clip, initials } from '../../shared/texto.js';
 
 // Traduz os erros do navegador (DOMException) para mensagens de tela.
@@ -25,7 +26,7 @@ export function casosSessao(ctx) {
   function registrosIniciais(estNome, adminNome, comExemplos) {
     const admin = { id: uid(), nome: clip(adminNome, 60), sigla: initials(adminNome), cor: CORES[0], area: 'Gerência', comissao: 0, ativo: true, perm: { ...PERM_ADMIN } };
     const recs = [
-      { type: 'est', obj: { id: 'est', nome: clip(estNome, 80), servicoPrincipal: 'Estética', razao: '', cnpj: '', endereco: { cep: '', rua: '', num: '', comp: '', bairro: '', cidade: '', uf: 'SP' }, tel1: '', tel2: '', email: '', horario: DEFAULT_HORARIO, slot: 30, usaCaixa: true, lockMin: 5, seqFech: 0, statuses: statusSemente(), statusInicial: 'marcado' } },
+      { type: 'est', obj: { id: 'est', nome: clip(estNome, 80), servicoPrincipal: 'Estética', razao: '', cnpj: '', endereco: { cep: '', rua: '', num: '', comp: '', bairro: '', cidade: '', uf: 'SP' }, tel1: '', tel2: '', email: '', horario: DEFAULT_HORARIO, slot: 30, usaCaixa: true, lockMin: 5, seqFech: 0, statuses: statusSemente(), statusInicial: 'marcado', esquema: ESQUEMA_ATUAL, usoDesde: agoraISO(), backupLembrete: 7 } },
       { type: 'prof', obj: admin },
       { type: 'audit', obj: { id: uid(), em: agoraISO(), autor: admin.id, acao: 'Configuração inicial', alvo: 'Estabelecimento', detalhe: '' } },
     ];
@@ -52,6 +53,19 @@ export function casosSessao(ctx) {
     return { admin, recs };
   }
 
+  // Migração do esquema ao entrar (RT-28): idempotente e atômica (tudo grava junto ou nada). Quem faz o primeiro login depois
+  // da atualização, ou de restaurar um backup antigo, migra os dados de todos. Não exige permissão: é manutenção do sistema.
+  async function migrarEsquema() {
+    const e = ctx.est();
+    if (!e || esquemaDe(e) >= ESQUEMA_ATUAL) return;
+    const { servicosAlterados, semProfissional, categoriasCorrigidas } = migrarV1paraV2({ servicos: R.all('srv'), profs: R.all('prof') });
+    const ops = servicosAlterados.map((obj) => ({ put: 'srv', obj }));
+    ops.push({ put: 'est', obj: { ...e, esquema: ESQUEMA_ATUAL, usoDesde: e.usoDesde || agoraISO(), backupLembrete: e.backupLembrete ?? 7 } },
+      audit('Migrou o esquema dos dados', `v${esquemaDe(e)} para v${ESQUEMA_ATUAL}`, `${servicosAlterados.length} serviço(s) ajustado(s); ${semProfissional} sem profissional que atenda`));
+    await R.commit(ops);
+  }
+  const entrada = async (prof) => { await migrarEsquema(); return prof; };
+
   return {
     estaConfigurado: () => R.isSetup(),
     infoCofre: () => R.vaultInfo(),
@@ -68,7 +82,7 @@ export function casosSessao(ctx) {
       await R.setup(clip(estNome, 80), admin, pin, recs);
       return admin.id;
     },
-    entrar: (profId, pin) => R.login(profId, pin),
+    entrar: async (profId, pin) => entrada(await R.login(profId, pin)),
 
     // ---------- Biometria (WebAuthn PRF) ----------
     biometriaDisponivel: () => B.disponivel(),
@@ -77,7 +91,7 @@ export function casosSessao(ctx) {
       if (!info) throw new Error('A biometria não está ativada para este profissional.');
       let segredo;
       try { segredo = await B.liberar(info.credentialId, info.prfSalt); } catch (e) { throw erroBiometria(e); }
-      try { return await R.loginBio(profId, segredo); } finally { segredo.fill(0); }
+      try { return await entrada(await R.loginBio(profId, segredo)); } finally { segredo.fill(0); }
     },
     async minhaBiometria() { return R.isUnlocked() ? !!(await R.bioInfo(R.userId())) : false; },
     // O PIN confirma a ativação: quem pegou o aparelho desbloqueado não cadastra a própria digital.
@@ -133,7 +147,12 @@ export function casosSessao(ctx) {
       if (fmt === 2 && (typeof segredo !== 'string' || !segredo)) throw new Error('Informe a senha do backup.');
       if (R.isUnlocked()) { need('seguranca'); await R.verifyPin(String(pinAtual || '')); }
       // A configuração de status do backup passa pela mesma validação da edição: backup inválido é recusado sem tocar na base.
-      await R.importBackup(texto, segredo, (get) => { const p = configStatusProblem(get('est', 'est')); return p ? `O backup tem uma configuração de status inválida (${p.replace(/\.$/, '')}).` : null; });
+      await R.importBackup(texto, segredo, (get) => {
+        // Backup de um app mais novo pode ter dados que esta versão não entende: recusa em vez de abrir pela metade.
+        if (esquemaDe(get('est', 'est')) > ESQUEMA_ATUAL) return 'Este backup foi gerado por uma versão mais nova do Studio Agenda. Atualize o app antes de restaurar.';
+        const p = configStatusProblem(get('est', 'est'));
+        return p ? `O backup tem uma configuração de status inválida (${p.replace(/\.$/, '')}).` : null;
+      });
     },
     // Apagar é irreversível: exige digitar a frase inteira e, com a sessão aberta, a permissão e o PIN de quem está logado.
     async apagarTudo(confirmacao, pinAtual) {
