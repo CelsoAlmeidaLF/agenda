@@ -85,26 +85,30 @@ test('B5: cliente já gravado com DDI (dados antigos) é pego pela comparação 
   await assert.rejects(m.app.salvarCliente({ nome: 'Novo', cel: '11 97777-6666' }), /já existe um cliente/i);
 });
 
-test('B7: celular com letras ou sem dígitos é "Celular inválido"; vazio continua permitido', async () => {
+test('B7: celular com letras, sem dígitos ou fora do formato é "Celular inválido"; vazio não vale mais (RN-62, 1.9.0)', async () => {
   const m = await prontoComoAdmin();
-  await assert.rejects(m.app.salvarCliente({ nome: 'X', cel: 'abcdefghijk' }), /Celular inválido/);
-  await assert.rejects(m.app.salvarCliente({ nome: 'X', cel: '11 9888a-7777' }), /Celular inválido/);
-  await assert.rejects(m.app.salvarCliente({ nome: 'X', cel: '---' }), /Celular inválido/);
-  const ok = await m.app.salvarCliente({ nome: 'Sem celular', cel: '' });
-  assert.equal(ok.cel, '');
+  await assert.rejects(m.app.salvarCliente({ nome: 'Xis', cel: 'abcdefghijk' }), /Celular inválido/);
+  await assert.rejects(m.app.salvarCliente({ nome: 'Xis', cel: '11 9888a-7777' }), /Celular inválido/);
+  await assert.rejects(m.app.salvarCliente({ nome: 'Xis', cel: '---' }), /Celular inválido/);
+  await assert.rejects(m.app.salvarCliente({ nome: 'Xis', cel: '' }), /Informe o celular/);
+  await assert.rejects(m.app.salvarCliente({ nome: 'Xis', cel: '(11) 3888-7777' }), /Celular inválido/); // fixo não vale como celular
+  const ok = await m.app.salvarCliente({ nome: 'Com celular', cel: '(11) 98888-7777' });
+  assert.equal(ok.cel, '11988887777');
 });
 
 test('B8: e-mail inválido é recusado; válido e vazio passam; e-mail antigo não bloqueia edição do resto', async () => {
   const m = await prontoComoAdmin();
-  await assert.rejects(m.app.salvarCliente({ nome: 'X', cel: '', email: 'isto-nao-e-email' }), /E-mail inválido/);
-  await assert.rejects(m.app.salvarCliente({ nome: 'X', cel: '', email: 'a@b' }), /E-mail inválido/);
-  const c = await m.app.salvarCliente({ nome: 'Com email', cel: '', email: 'ana@exemplo.com.br' });
+  await assert.rejects(m.app.salvarCliente({ nome: 'Xis', cel: '11 97777-0001', email: 'isto-nao-e-email' }), /E-mail inválido/);
+  await assert.rejects(m.app.salvarCliente({ nome: 'Xis', cel: '11 97777-0001', email: 'a@b' }), /E-mail inválido/);
+  const c = await m.app.salvarCliente({ nome: 'Com email', cel: '11 97777-0002', email: 'ana@exemplo.com.br' });
   assert.equal(c.email, 'ana@exemplo.com.br');
-  assert.equal((await m.app.salvarCliente({ nome: 'Sem email', cel: '', email: '' })).email, '');
+  assert.equal((await m.app.salvarCliente({ nome: 'Sem email', cel: '11 97777-0003', email: '' })).email, '');
   assert.equal(isEmail('a b@c.d'), false);
   const velho = { id: 'velho2', nome: 'Velho', cel: '', email: 'lixo', obs: '', ativo: true, criadoEm: '2026-01-01T00:00:00.000Z', favoritos: [] };
   await m.cofre.commit([{ put: 'cli', obj: velho }]);
-  const ed = await m.app.salvarCliente({ id: 'velho2', nome: 'Velho Editado', cel: '', email: 'lixo' });
+  // Cliente antigo sem celular: ao editar, o celular passa a ser exigido; o e-mail antigo e fora do padrão, não mexido, segue valendo.
+  await assert.rejects(m.app.salvarCliente({ id: 'velho2', nome: 'Velho Editado', cel: '', email: 'lixo' }), /Informe o celular/);
+  const ed = await m.app.salvarCliente({ id: 'velho2', nome: 'Velho Editado', cel: '11 97777-0004', email: 'lixo' });
   assert.equal(ed.nome, 'Velho Editado');
 });
 

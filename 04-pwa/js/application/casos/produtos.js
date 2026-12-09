@@ -1,8 +1,9 @@
 // Casos de uso de produtos: cadastro, comissão de venda e venda na comanda (RN-54 a RN-60).
 import { PAPEL, ehPago } from '../../domain/status.js';
 import { UNIDADES_CONSUMO, QTD_MAX_PRODUTO } from '../../domain/financeiro.js';
-import { isData, isCentavos, isCelular } from '../../domain/validacao.js';
-import { clip, onlyDigits } from '../../shared/texto.js';
+import { isData, isCentavos } from '../../domain/validacao.js';
+import { clienteProblem, celularDigitos } from '../../domain/cadastros.js';
+import { clip } from '../../shared/texto.js';
 import { money } from '../../shared/money.js';
 import { fromMin } from '../../shared/datas.js';
 
@@ -81,10 +82,10 @@ export function casosProdutos(ctx, d) {
       if (!atual) {
         if (input.novoNome) {
           need('cliente.criar', {}, 'Você não tem permissão para cadastrar clientes.');
-          const cel = onlyDigits(input.novoCel);
-          if (cel && !isCelular(cel)) throw new Error('Celular inválido. Use DDD + número.');
-          const nc = { id: uid(), nome: clip(input.novoNome, 80), cel, email: '', obs: '', ativo: true, criadoEm: agoraISO(), favoritos: [] };
-          if (!nc.nome) throw new Error('Informe o nome do cliente.');
+          const nome = String(input.novoNome).trim();
+          const prob = clienteProblem({ nome, cel: input.novoCel, email: '', obs: '', aniversario: '' });
+          if (prob) throw new Error(prob);
+          const nc = { id: uid(), nome, cel: celularDigitos(input.novoCel), email: '', obs: '', aniversario: '', ativo: true, criadoEm: agoraISO(), favoritos: [] };
           if (d.celularEmUso(nc.cel)) throw new Error('Já existe um cliente com este celular.');
           ops.push({ put: 'cli', obj: nc }, audit('Criou cliente', nc.nome));
           cliId = nc.id;

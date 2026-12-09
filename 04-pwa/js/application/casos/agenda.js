@@ -1,22 +1,15 @@
 // Casos de uso de clientes, agendamentos, status, lembretes e bloqueios (RN-01 a RN-17).
 import { scheduleProblem } from '../../domain/agenda.js';
 import { PAPEL, nextStatuses, statusInicial, ehPago, ocupaHorario } from '../../domain/status.js';
-import { isData, isHora, isCelular, isCentavos, isEmail, normalizaCelular } from '../../domain/validacao.js';
-import { clip, onlyDigits } from '../../shared/texto.js';
+import { isData, isHora, isCentavos } from '../../domain/validacao.js';
+import { clienteProblem, celularDigitos, aniversarioNormalizado } from '../../domain/cadastros.js';
+import { clip } from '../../shared/texto.js';
 import { HorarioPassado } from '../erros.js';
 
 export function casosAgenda(ctx, d) {
   const R = ctx.cofre;
   const { need, audit, uid, agoraISO, nomeProf, est } = ctx;
 
-  const celularValido = (raw) => {
-    const txt = String(raw ?? '').trim();
-    // Letras (ou texto sem nenhum dígito) não viram "sem celular" em silêncio.
-    if (txt && (/\p{L}/u.test(txt) || !/\d/.test(txt))) throw new Error('Celular inválido. Use DDD + número.');
-    const cel = normalizaCelular(onlyDigits(txt));
-    if (cel && !isCelular(cel)) throw new Error('Celular inválido. Use DDD + número.');
-    return cel;
-  };
   const jaPassou = (data, hora) => {
     const agora = ctx.relogio.agora();
     const hm = `${String(agora.getHours()).padStart(2, '0')}:${String(agora.getMinutes()).padStart(2, '0')}`;
@@ -26,23 +19,25 @@ export function casosAgenda(ctx, d) {
 
   return {
     // ---------- Clientes ----------
+    // RN-62: nome de 3 a 120; celular obrigatório no formato (DDD) 9XXXX-XXXX e único entre os ativos; aniversário dd/mm[/aaaa] opcional;
+    // observações até 5.000; e-mail opcional validado. Cliente antigo sem celular segue válido na leitura: o celular só é exigido ao editar.
     async salvarCliente(c) {
       const atual = c.id ? R.get('cli', c.id) : null;
       if (c.id && !atual) throw new Error('Cliente não encontrado.');
       const meu = d.ehMeuCliente(c.id);
       if (atual) need('cliente.editar', { ehMeuCliente: meu }, 'Você não tem permissão para editar este cliente.');
       else need('cliente.criar', {}, 'Você não tem permissão para cadastrar clientes.');
-      const nome = clip(c.nome, 80);
-      if (!nome) throw new Error('Informe o nome do cliente.');
       const podeContato = !atual || ctx.can('cliente.contatos', { ehMeuCliente: meu });
-      const cel = podeContato ? celularValido(c.cel) : atual.cel;
-      if (podeContato && d.celularEmUso(cel, c.id)) throw new Error('Já existe um cliente com este celular.');
+      const nome = String(c.nome ?? '').trim();
       const email = podeContato ? clip(c.email, 120) : atual.email;
-      // Só valida o que foi alterado: um e-mail antigo e fora do padrão não impede editar o resto da ficha.
-      if (podeContato && email && email !== atual?.email && !isEmail(email)) throw new Error('E-mail inválido.');
+      const aniversario = c.aniversario !== undefined ? c.aniversario : (atual?.aniversario ?? '');
+      const problema = clienteProblem({ nome, cel: podeContato ? c.cel : atual.cel, email, obs: c.obs, aniversario }, { exigeCelular: podeContato, emailMudou: podeContato && email !== atual?.email });
+      if (problema) throw new Error(problema);
+      const cel = podeContato ? celularDigitos(c.cel) : atual.cel;
+      if (podeContato && d.celularEmUso(cel, c.id)) throw new Error('Já existe um cliente com este celular.');
       const obj = {
         favoritos: [], criadoEm: agoraISO(), ativo: true, ...(atual || {}),
-        id: c.id || uid(), nome, cel, email, obs: clip(c.obs, 500),
+        id: c.id || uid(), nome, cel, email, obs: String(c.obs ?? '').trim(), aniversario: aniversarioNormalizado(aniversario),
       };
       await R.commit([{ put: 'cli', obj }, audit(atual ? 'Editou cliente' : 'Criou cliente', nome)]);
       return obj;
@@ -96,8 +91,10 @@ export function casosAgenda(ctx, d) {
       let cliId = input.cliId || null, avulso = null;
       if (input.novoNome) {
         need('cliente.criar', {}, 'Você não tem permissão para cadastrar clientes.');
-        const nc = { id: uid(), nome: clip(input.novoNome, 80), cel: celularValido(input.novoCel), email: '', obs: '', ativo: true, criadoEm: agoraISO(), favoritos: [] };
-        if (!nc.nome) throw new Error('Informe o nome do cliente.');
+        const nome = String(input.novoNome).trim();
+        const prob = clienteProblem({ nome, cel: input.novoCel, email: '', obs: '', aniversario: '' });
+        if (prob) throw new Error(prob);
+        const nc = { id: uid(), nome, cel: celularDigitos(input.novoCel), email: '', obs: '', aniversario: '', ativo: true, criadoEm: agoraISO(), favoritos: [] };
         if (d.celularEmUso(nc.cel)) throw new Error('Já existe um cliente com este celular.');
         ops.push({ put: 'cli', obj: nc }, audit('Criou cliente', nc.nome));
         cliId = nc.id;
