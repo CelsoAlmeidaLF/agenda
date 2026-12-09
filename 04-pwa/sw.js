@@ -15,6 +15,7 @@ const SHELL = [
   './js/adapters/out/planilhas/zip.js',
   './js/application/casos/exclusao.js',
   './js/application/casos/importacao.js',
+  './js/application/casos/migracao.js',
   './js/domain/cadastros.js',
   './js/domain/contatos-externos.js',
   './js/domain/esquema.js',
@@ -78,15 +79,18 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('message', (e) => { if (e.data === 'skipWaiting') self.skipWaiting(); });
 
 // Cache primeiro para o shell (abre instantâneo e offline); só requisições do próprio app.
+// Só lê e grava no PRÓPRIO cache (VERSION): hom e produção dividem a origem e nunca enxergam o cache um do outro.
+// /hom/ tem service worker próprio (escopo próprio): este não intercepta nada ali, nem antes do SW de hom se registrar.
+const HOM = new URL('hom/', self.registration.scope).pathname;
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
+  if (url.origin !== self.location.origin || url.pathname.startsWith(HOM)) return;
   e.respondWith(
-    caches.match(req, { ignoreSearch: true }).then((hit) => hit || fetch(req).then((res) => {
-      if (res.ok && res.type === 'basic') { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(req, copy)); }
+    caches.open(VERSION).then((c) => c.match(req, { ignoreSearch: true }).then((hit) => hit || fetch(req).then((res) => {
+      if (res.ok && res.type === 'basic') c.put(req, res.clone());
       return res;
-    }).catch(() => (req.mode === 'navigate' ? caches.match('./index.html') : Response.error())))
+    }).catch(() => (req.mode === 'navigate' ? c.match('./index.html') : Response.error()))))
   );
 });

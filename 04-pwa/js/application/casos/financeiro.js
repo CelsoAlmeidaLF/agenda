@@ -18,7 +18,7 @@ export function casosFinanceiro(ctx, d) {
     .map((c) => ({ comandaId: c.id, cliente: d.nomeCliente(c), itens: d.cobraveis(d.itensDaComanda(c.id)).length }));
   const formaCaixa = (f, padrao) => { const v = f || padrao; if (!FORMAS_CAIXA.includes(v)) throw new Error('Forma de pagamento inválida.'); return v; };
 
-  return {
+  const api = {
     // ---------- Caixa (RN-33 a RN-36) ----------
     caixaAberto: (data) => d.caixaAberto(data),
     async abrirCaixa(data, inicial) {
@@ -295,4 +295,6 @@ export function casosFinanceiro(ctx, d) {
       return { fat, n: linhas.length - prodLinhas.length, nProd: prodLinhas.reduce((s, l) => s + (l.qtd || 1), 0), fatProd: [...porProd.values()].reduce((s, x) => s + x.fat, 0), porProd: [...porProd.values()].sort((a, b) => b.n - a.n || b.fat - a.fat), ticket: fs.length ? Math.round(fat / fs.length) : 0, com: [...porProf.values()].reduce((s, a) => s + a.com, 0), estornado, porProf, porSrv: [...porSrv.entries()].sort((a, b) => b[1].n - a[1].n), porForma, clientes: cli.size, novos, meses };
     },
   };
+  for (const k of ['abrirCaixa', 'lancarCaixa', 'fecharCaixa', 'reabrirCaixa', 'fechar', 'estornarFechamento', 'anularFechamento', 'lancarCliente', 'lancarProfissional']) api[k] = ctx.serializar(api[k]);
+  return api;
 }

@@ -1,4 +1,4 @@
-import {PLAN_MAX_LINHAS} from '../../../domain/importacao.js';
+import {PLAN_MAX_LINHAS, PLAN_MAX_COLUNAS} from '../../../domain/importacao.js';
 import {neutralizarCelula, desneutralizarCelula, escXml} from './neutralizacao.js';
 import {gerarZip, lerZip} from './zip.js';
 
@@ -23,7 +23,9 @@ export function gerarXlsx(abas) {
   return gerarZip(arqs);
 }
 export function xmlDoc(u8) {
-  const d = new DOMParser().parseFromString(dec.decode(u8), 'application/xml');
+  const txt = dec.decode(u8);
+  if (/<!(DOCTYPE|ENTITY)/i.test(txt)) throw new Error('XML não permitido dentro do arquivo Excel (.xlsx).'); // sem entidades: nada de expansão
+  const d = new DOMParser().parseFromString(txt, 'application/xml');
   if (d.querySelector('parsererror')) throw new Error('XML inválido dentro do arquivo Excel (.xlsx).');
   return d;
 }
@@ -67,6 +69,7 @@ export async function lerXlsx(buf) {
         let ci = colIndice(c.getAttribute('r'));
         if (ci < 0) ci = ult + 1;
         ult = ci;
+        if (ci >= PLAN_MAX_COLUNAS) continue; // r="ZZZZZZ1" forjado faria o preenchimento abaixo travar a aba
         const tipo = c.getAttribute('t') || '';
         let txt = '';
         if (tipo === 's') { const idx = Number(c.getElementsByTagName('v')[0]?.textContent ?? -1); txt = sst[idx] ?? ''; }

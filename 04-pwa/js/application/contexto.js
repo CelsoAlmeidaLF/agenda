@@ -19,8 +19,11 @@ export function criarContexto(portas) {
     if (!cofre.isUnlocked()) throw new Denied('Sessão bloqueada. Entre com seu PIN.');
     if (!can(me(), action, ctx)) throw new Denied(msg || 'Você não tem permissão para esta ação.');
   }
-  const audit = (acao, alvo, detalhe = '') => ({ put: 'audit', obj: { id: uid(), em: agoraISO(), autor: cofre.userId(), acao, alvo, detalhe: clip(detalhe, 300) } });
+  const audit = (acao, alvo, detalhe = '') => ({ put: 'audit', obj: { id: uid(), em: agoraISO(), autor: cofre.userId(), autorNome: clip(me()?.nome, 60), acao, alvo, detalhe: clip(detalhe, 300) } });
   const lanc = (o) => ({ put: 'lanc', obj: { id: uid(), em: agoraISO(), autor: cofre.userId(), forma: null, origem: null, ...o } });
   const importacao = portas.importacao || null; // leitura/geração de planilhas e contatos do celular (opcional)
-  return { cofre, relogio, ids, biometria, importacao, me, est, hoje, agoraISO, uid, nomeProf, need, audit, lanc, can: (a, c) => can(me(), a, c) };
+  // Fila única para operações de dinheiro: duas chamadas seguidas (duplo toque) não leem o mesmo estado antigo.
+  let fila = Promise.resolve();
+  const serializar = (fn) => (...a) => { const r = fila.then(() => fn(...a)); fila = r.catch(() => {}); return r; };
+  return { serializar, cofre, relogio, ids, biometria, importacao, me, est, hoje, agoraISO, uid, nomeProf, need, audit, lanc, can: (a, c) => can(me(), a, c) };
 }

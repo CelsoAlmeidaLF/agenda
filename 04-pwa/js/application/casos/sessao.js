@@ -5,7 +5,8 @@ import { DEFAULT_HORARIO } from '../../domain/agenda.js';
 import { semente as statusSemente, configStatusProblem } from '../../domain/status.js';
 import { PERM_ADMIN, PERM_PROFISSIONAL, PERM_RECEPCAO } from '../../domain/permissoes.js';
 import { CORES } from '../../domain/equipe.js';
-import { ESQUEMA_ATUAL, esquemaDe, migrarV1paraV2 } from '../../domain/esquema.js';
+import { ESQUEMA_ATUAL, esquemaDe } from '../../domain/esquema.js';
+import { criarEntrada } from './migracao.js';
 import { clip, initials } from '../../shared/texto.js';
 
 // Traduz os erros do navegador (DOMException) para mensagens de tela.
@@ -53,18 +54,7 @@ export function casosSessao(ctx) {
     return { admin, recs };
   }
 
-  // Migração do esquema ao entrar (RT-28): idempotente e atômica (tudo grava junto ou nada). Quem faz o primeiro login depois
-  // da atualização, ou de restaurar um backup antigo, migra os dados de todos. Não exige permissão: é manutenção do sistema.
-  async function migrarEsquema() {
-    const e = ctx.est();
-    if (!e || esquemaDe(e) >= ESQUEMA_ATUAL) return;
-    const { servicosAlterados, semProfissional, categoriasCorrigidas } = migrarV1paraV2({ servicos: R.all('srv'), profs: R.all('prof') });
-    const ops = servicosAlterados.map((obj) => ({ put: 'srv', obj }));
-    ops.push({ put: 'est', obj: { ...e, esquema: ESQUEMA_ATUAL, usoDesde: e.usoDesde || agoraISO(), backupLembrete: e.backupLembrete ?? 7 } },
-      audit('Migrou o esquema dos dados', `v${esquemaDe(e)} para v${ESQUEMA_ATUAL}`, `${servicosAlterados.length} serviço(s) ajustado(s); ${semProfissional} sem profissional que atenda`));
-    await R.commit(ops);
-  }
-  const entrada = async (prof) => { await migrarEsquema(); return prof; };
+  const entrada = criarEntrada(ctx);
 
   return {
     estaConfigurado: () => R.isSetup(),

@@ -12,6 +12,10 @@ export const PLAN_MAX_BYTES = 10 * 1024 * 1024;
 export const PLAN_MAX_LINHAS = 50000;
 export const PLAN_MAX_ZIP_ENTRADAS = 200;
 export const PLAN_MAX_XML_BYTES = 15 * 1024 * 1024;
+export const PLAN_MAX_ZIP_TOTAL_BYTES = 40 * 1024 * 1024; // soma de tudo o que se descompacta (antes: 200 entradas x 15 MB)
+export const PLAN_MAX_COLUNAS = 256;
+// Texto vindo de arquivo: sem caracteres de controle nem de inversão de direção (bidi spoofing) no nome, na observação etc.
+export const limparTextoImportado = (s) => String(s ?? '').replace(/[\u200B-\u200F\uFEFF\u202A-\u202E\u2066-\u2069]/g, '').replace(/[\u0000-\u001F\u007F-\u009F]/g, ' ');
 export const COMISSAO_PADRAO_IMPORTACAO = 40;
 
 export const normalizarCabecalho = (s) => String(s ?? '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
@@ -67,7 +71,7 @@ export function parseFolgasPlan(v) {
   return [...new Set(out)].sort((a, b) => a - b);
 }
 const colIdx = (cab, ...aliases) => { for (const a of aliases) { const i = cab.indexOf(a); if (i >= 0) return i; } return -1; };
-const cel = (row, i) => (i >= 0 ? String(row[i] ?? '').trim() : '');
+const cel = (row, i) => (i >= 0 ? limparTextoImportado(row[i]).trim() : '');
 const HORA = /^([01]?\d|2[0-3]):([0-5]\d)$/;
 const horaPadrao = (h) => { const m = HORA.exec(h); return m ? `${m[1].padStart(2, '0')}:${m[2]}` : null; };
 

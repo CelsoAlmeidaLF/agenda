@@ -1,4 +1,4 @@
-import {PLAN_MAX_ZIP_ENTRADAS, PLAN_MAX_XML_BYTES} from '../../../domain/importacao.js';
+import {PLAN_MAX_ZIP_ENTRADAS, PLAN_MAX_XML_BYTES, PLAN_MAX_ZIP_TOTAL_BYTES} from '../../../domain/importacao.js';
 
 const enc = new TextEncoder(), dec = new TextDecoder('utf-8', {fatal: true});
 
@@ -61,6 +61,7 @@ export async function lerZip(buf) {
   const nEnt = dv.getUint16(eocd + 10, true), cdOff = dv.getUint32(eocd + 16, true);
   if (nEnt > PLAN_MAX_ZIP_ENTRADAS) throw new Error('Arquivo Excel (.xlsx) excede o limite de entradas.');
   const mapa = new Map();
+  let total = 0;
   let pos = cdOff;
   for (let i = 0; i < nEnt; i++) {
     if (pos + 46 > u8.length || dv.getUint32(pos, true) !== 0x02014b50) throw new Error('Arquivo Excel (.xlsx) corrompido.');
@@ -76,6 +77,8 @@ export async function lerZip(buf) {
     if (dOff + cSz > u8.length) throw new Error('Arquivo Excel (.xlsx) truncado.');
     const raw = u8.subarray(dOff, dOff + cSz);
     const dados = metodo === 0 ? raw : metodo === 8 ? await inflarRaw(raw, PLAN_MAX_XML_BYTES) : (() => { throw new Error('Compressão do Excel não suportada.'); })();
+    total += dados.length;
+    if (total > PLAN_MAX_ZIP_TOTAL_BYTES) throw new Error('Planilha grande demais ao descompactar.');
     mapa.set(nome, dados);
   }
   return mapa;

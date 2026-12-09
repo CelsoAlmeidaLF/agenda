@@ -157,7 +157,7 @@ export function registerGestao(app) {
     if (!can(S.me(), 'seguranca')) return deny('Auditoria');
     const list = S.auditoria();
     return { title: 'Auditoria', back: 'configuracoes', body: h('div', { class: 'card' }, list.map((a) => h('div', { class: 'mov' },
-      h('div', { class: 'mov-c' }, h('small', { class: 'muted' }, `${fmtDateTime(a.em)} · ${S.nomeProf(a.autor)}`), h('b', null, a.acao), a.alvo ? h('span', null, a.alvo) : null, a.detalhe ? h('small', { class: 'muted' }, a.detalhe) : null)))) };
+      h('div', { class: 'mov-c' }, h('small', { class: 'muted' }, `${fmtDateTime(a.em)} · ${(a.autorNome && S.nomeProf(a.autor) === 'Profissional' ? a.autorNome : S.nomeProf(a.autor))}`), h('b', null, a.acao), a.alvo ? h('span', null, a.alvo) : null, a.detalhe ? h('small', { class: 'muted' }, a.detalhe) : null)))) };
   });
 }
 
