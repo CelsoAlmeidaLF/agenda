@@ -3,6 +3,7 @@ import { PAPEL, statusAposAnulacao, statusInicial } from '../../domain/status.js
 import { comandaTotals, comissao, pctComissao, FORMAS, FORMAS_CAIXA, TIPOS_LANC_CAIXA, TIPOS_LANC_CLIENTE, TIPOS_LANC_PROF } from '../../domain/financeiro.js';
 import { isData, isMes, isCentavos, isPositivo } from '../../domain/validacao.js';
 import { motivoProblem } from '../../domain/cadastros.js';
+import { planejarEstorno, estornadoDoFechamento } from '../../domain/estorno.js';
 import { clip } from '../../shared/texto.js';
 import { money } from '../../shared/money.js';
 import { Denied, NeedCaixa, CaixaFechado, ComandasAbertas } from '../erros.js';
@@ -163,6 +164,38 @@ export function casosFinanceiro(ctx, d) {
       return fech;
     },
 
+    // ---------- Estorno parcial (RN-69) ----------
+    // Por item ou por valor, com motivo, devolvendo pela forma escolhida e com o gestor decidindo a comissão (integral, proporcional
+    // ou nenhuma). Sai no caixa do dia do ESTORNO (hoje), com referência ao fechamento original; se hoje está fechado, é bloqueado.
+    previaEstorno(fechId, dados) {
+      need('comanda.anular', {}, 'Você não tem permissão para estornar fechamentos.');
+      return planejarEstorno(R.get('fech', fechId), dados);
+    },
+    async estornarFechamento(fechId, { modo, itens, valor, forma, motivo, comissao }) {
+      need('comanda.anular', {}, 'Você não tem permissão para estornar fechamentos.');
+      const f = R.get('fech', fechId);
+      if (!f) throw new Error('Fechamento não encontrado.');
+      const mot = motivoProblem(motivo, 'o motivo do estorno');
+      if (mot) throw new Error(mot);
+      if (!FORMAS[forma]) throw new Error('Escolha como o valor será devolvido.');
+      if (forma === 'credito_cliente' && !f.cliId) throw new Error('Cliente avulso não tem conta para receber crédito. Devolva por outra forma.');
+      const hoje = ctx.hoje();
+      exigeDiaAberto(hoje);
+      const plano = planejarEstorno(f, { modo, itens, valor, comissao });
+      if (forma !== 'credito_cliente' && !d.caixaAberto(hoje)) throw new NeedCaixa(hoje);
+      const numero = String(f.numero).padStart(6, '0');
+      const ref = `Estorno do fechamento nº ${numero}`;
+      const estorno = { id: uid(), data: hoje, em: agoraISO(), valor: plano.valor, forma, motivo: clip(motivo, 200), por: R.userId(), modo, itens: plano.itens, comissaoModo: plano.comissaoModo, comissoes: plano.comissoes };
+      const nomeCli = d.nomeCliente(f);
+      const ops = [{ put: 'fech', obj: { ...f, estornos: [...(f.estornos || []), estorno] } }];
+      if (forma === 'credito_cliente') ops.push(lanc({ conta: 'cli:' + f.cliId, data: hoje, cat: 'Estorno em crédito', valor: plano.valor, forma, desc: `${ref} · ${estorno.motivo}`, origem: fechId, estornoId: estorno.id }));
+      else ops.push(lanc({ conta: 'caixa', data: hoje, cat: 'Estorno', valor: -plano.valor, forma, desc: `${ref} · ${nomeCli} · ${estorno.motivo}`, origem: fechId, estornoId: estorno.id }));
+      for (const c of plano.comissoes) ops.push(lanc({ conta: 'prof:' + c.profId, data: hoje, cat: 'Estorno de comissão', valor: -c.valor, desc: `${ref} · ${nomeCli}`, origem: fechId, estornoId: estorno.id }));
+      ops.push(audit('Estornou fechamento', ref, `${money(plano.valor)} por ${FORMAS[forma]} · ${nomeCli} · comissão ${comissao} (${money(plano.comissoes.reduce((s, c) => s + c.valor, 0))}) · ${estorno.motivo}`));
+      await R.commit(ops);
+      return estorno;
+    },
+
     async anularFechamento(fechId) {
       need('comanda.anular', {}, 'Você não tem permissão para anular fechamentos.');
       const f = R.get('fech', fechId);
@@ -170,6 +203,7 @@ export function casosFinanceiro(ctx, d) {
       const numero = String(f.numero).padStart(6, '0');
       const origem = R.all('lanc').filter((x) => x.origem === fechId);
       const hoje = ctx.hoje();
+      if ((f.estornos || []).length) throw new Error('Este fechamento já teve estorno parcial. A anulação total só vale para fechamento sem estornos: faça um novo estorno com o valor que falta.');
       exigeDiaAberto(hoje);
       if (origem.some((l) => l.conta === 'caixa') && !d.caixaAberto(hoje)) throw new NeedCaixa(hoje);
       const ops = [{ put: 'fech', obj: { ...f, anulado: { por: R.userId(), em: agoraISO() } } }];
@@ -234,7 +268,10 @@ export function casosFinanceiro(ctx, d) {
       if (!isMes(ym)) throw new Error('Mês inválido.');
       const validos = R.all('fech').filter((f) => !f.anulado);
       const fs = validos.filter((f) => f.data.startsWith(ym));
-      const fat = fs.reduce((s, f) => s + f.total - (f.gorjeta?.valor || 0), 0);
+      // Estornos (RN-69) abatem o faturamento do mês do fechamento e a comissão devolvida abate a comissão do profissional.
+      const liquidoDe = (f) => Math.max(0, f.total - (f.gorjeta?.valor || 0) - Math.min(estornadoDoFechamento(f), f.total - (f.gorjeta?.valor || 0)));
+      const fat = fs.reduce((s, f) => s + liquidoDe(f), 0);
+      const estornado = fs.reduce((s, f) => s + estornadoDoFechamento(f), 0);
       const linhas = fs.flatMap((f) => f.linhas);
       // RN-60: atendimentos contam só serviços; produtos somam as quantidades vendidas.
       const porProf = new Map(), porSrv = new Map(), porProd = new Map(), porForma = new Map(), cli = new Set();
@@ -243,18 +280,19 @@ export function casosFinanceiro(ctx, d) {
         if (l.tipo === 'produto') { const k = l.prodId || l.nome; const c = porProd.get(k) || { nome: R.get('prod', l.prodId)?.nome || l.nome.replace(/^\d+× /, ''), n: 0, fat: 0 }; c.n += l.qtd || 1; c.fat += l.preco - l.desconto; porProd.set(k, c); }
         else { const b = porSrv.get(l.nome) || { n: 0, fat: 0 }; b.n++; b.fat += l.preco - l.desconto; porSrv.set(l.nome, b); }
       }
+      for (const f of fs) for (const e of f.estornos || []) for (const c of e.comissoes || []) { const a = porProf.get(c.profId); if (a) a.com -= c.valor; }
       for (const f of fs) { for (const p of f.pagamentos) porForma.set(p.forma, (porForma.get(p.forma) || 0) + p.valor); if (f.cliId) cli.add(f.cliId); }
       const meses = [];
       const [y, m] = ym.split('-').map(Number);
       for (let k = 5; k >= 0; k--) {
         const dt = new Date(y, m - 1 - k, 1);
         const key = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
-        const v = validos.filter((f) => f.data.startsWith(key)).reduce((s, f) => s + f.total - (f.gorjeta?.valor || 0), 0);
+        const v = validos.filter((f) => f.data.startsWith(key)).reduce((s, f) => s + liquidoDe(f), 0);
         meses.push({ key, label: dt.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', ''), v });
       }
       const novos = R.all('cli').filter((c) => c.ativo !== false && (c.criadoEm || '').startsWith(ym)).length;
       const prodLinhas = linhas.filter((l) => l.tipo === 'produto');
-      return { fat, n: linhas.length - prodLinhas.length, nProd: prodLinhas.reduce((s, l) => s + (l.qtd || 1), 0), fatProd: [...porProd.values()].reduce((s, x) => s + x.fat, 0), porProd: [...porProd.values()].sort((a, b) => b.n - a.n || b.fat - a.fat), ticket: fs.length ? Math.round(fat / fs.length) : 0, com: linhas.reduce((s, l) => s + l.comissao, 0), porProf, porSrv: [...porSrv.entries()].sort((a, b) => b[1].n - a[1].n), porForma, clientes: cli.size, novos, meses };
+      return { fat, n: linhas.length - prodLinhas.length, nProd: prodLinhas.reduce((s, l) => s + (l.qtd || 1), 0), fatProd: [...porProd.values()].reduce((s, x) => s + x.fat, 0), porProd: [...porProd.values()].sort((a, b) => b.n - a.n || b.fat - a.fat), ticket: fs.length ? Math.round(fat / fs.length) : 0, com: [...porProf.values()].reduce((s, a) => s + a.com, 0), estornado, porProf, porSrv: [...porSrv.entries()].sort((a, b) => b[1].n - a[1].n), porForma, clientes: cli.size, novos, meses };
     },
   };
 }
