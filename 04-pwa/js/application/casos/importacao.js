@@ -1,4 +1,4 @@
-// Importação em massa (RN-70): planeja (prévia sem gravar) e aplica numa transação só. Aplicar replaneja com o estado de agora,
+// Importação em massa (RN-72): planeja (prévia sem gravar) e aplica numa transação só. Aplicar replaneja com o estado de agora,
 // então duplicidade criada entre a prévia e a confirmação não passa. Leitura de arquivo é do adaptador; aqui entram as linhas.
 import { planejarImportacao as planejar } from '../../domain/importacao.js';
 import { PERM_PROFISSIONAL } from '../../domain/permissoes.js';
@@ -15,7 +15,15 @@ export function casosImportacao(ctx, d) {
     else throw new Error('Tipo de importação inválido.');
   };
   const estado = () => ({ clientes: R.all('cli'), servicos: R.all('srv'), profs: R.all('prof'), agoraISO: ctx.agoraISO() });
+  const porta = () => { if (!ctx.importacao) throw new Error('Importação de arquivos indisponível neste ambiente.'); return ctx.importacao; };
   return {
+    // Arquivos e contatos: o navegador faz a leitura (adapters/out); a tela só chama estes atalhos.
+    lerPlanilha: (file, tipo) => { permissao(tipo); return porta().lerArquivo(file, tipo); },
+    modeloCsv: (tipo) => porta().modeloCsv(tipo),
+    modeloXlsx: () => porta().modeloXlsx(),
+    contatosDisponiveis: () => !!ctx.importacao?.contatosSuporta?.(),
+    escolherContatos: () => porta().contatosSelecionar(),
+    causaErroContatos: (err) => porta().contatosErro(err),
     planejarImportacao(tipo, linhas) { permissao(tipo); return planejar(tipo, linhas, estado()); },
     async importar(tipo, linhas) {
       permissao(tipo);

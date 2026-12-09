@@ -2,7 +2,7 @@
 tipo: manual-do-usuario
 data: 2026-12-01
 autor: Paulo (Tech Lead)
-status: vigente (v1.8.0)
+status: vigente (v1.9.0)
 ---
 
 # Manual do Studio Agenda
@@ -21,7 +21,7 @@ O app é um site que vira aplicativo (PWA). Não precisa de loja.
 - **iPhone (Safari):** abra o endereço, toque em **Compartilhar** e depois em **Adicionar à Tela de Início**. Use sempre pelo ícone. O Safari pode apagar dados de sites que ficam muitos dias sem uso.
 - **Computador (Chrome ou Edge):** abra o endereço e clique no ícone de instalar, na barra de endereço.
 
-Depois de instalar, entre em **Gestão › Segurança › Bloqueio, backup e dados** e ative o **Armazenamento persistente**. Isso pede ao navegador para não apagar os dados quando faltar espaço.
+Depois de instalar, entre em **Configurações › Segurança › Bloqueio, backup e dados** e ative o **Armazenamento persistente**. Isso pede ao navegador para não apagar os dados quando faltar espaço.
 
 **Atualizações** chegam sozinhas, na próxima abertura com internet. Os dados não são apagados. O app funciona sem internet depois da primeira abertura.
 
@@ -43,7 +43,7 @@ Use **um aparelho só** para o estabelecimento (o do balcão ou o do dono). O ap
 ## 3. Uso diário
 
 ### Entrar e sair
-- Escolha o seu nome e digite o PIN, ou use a **digital ou o rosto**, se você ativou em **Gestão › Meu PIN e biometria**.
+- Escolha o seu nome e digite o PIN, ou use a **digital ou o rosto**, se você ativou em **Configurações › Meu PIN e biometria**.
 - O app **bloqueia sozinho** depois de alguns minutos sem uso (padrão: 5), com um aviso 30 segundos antes e o botão **Continuar**. Para bloquear na hora, use **Bloquear agora**, no menu.
 - Depois de 5 PINs errados, o acesso trava por um tempo que vai aumentando.
 
@@ -56,13 +56,30 @@ Use **um aparelho só** para o estabelecimento (o do balcão ou o do dono). O ap
 
 ### Comanda, fechamento e pagamento
 - A comanda junta tudo do cliente no dia. Nela você muda o status (de fábrica: Marcado, Confirmado, Em espera, Iniciado, Atrasado, Cancelado) e adiciona produtos pela aba **Produto**. *Pago* aparece sozinho quando a comanda é fechada.
-- **Editar os status:** em **Gestão › Estabelecimento › Status dos agendamentos** (aparece para quem tem acesso às configurações do estabelecimento). A lista mostra cor, nome e os selos *sistema*, *inicial*, *inativo* e *em uso: N* (quantos itens estão nele). Para mudar a ordem, use os botões de subir e descer de cada linha. Toque em um status para renomear, trocar a cor (o app avisa quando o texto fica difícil de ler), ligar ou desligar três opções, escolher para quais status ele pode ir e ativar ou desativar. As três opções são: **ocupa horário** (bloqueia a agenda do profissional), **pendente** (conta como atendimento em aberto) e **lembrete** (entra nos lembretes por WhatsApp). Um status com **ocupa horário** ou **pendente** ligado é cobrado no fechamento e entra na comissão prevista; só fica de fora o status com as duas desligadas (de fábrica, Cancelado). Ao ligar **ocupa horário** num status que já tem agendamentos, o app confere se algum deles, de hoje em diante, bate com outro do mesmo profissional; se bater, não salva e mostra o primeiro conflito. Se você desligar as duas opções de Confirmado, a anulação de um fechamento devolve os itens ao status inicial em vez de Confirmado. No topo da tela, **Status inicial** define como todo agendamento novo começa (de fábrica, Marcado); o botão **+ Novo status** cria um status, e por padrão ele já pode ser escolhido a partir de todos os outros. Cuidados: ao desativar um status, ele some dos destinos dos outros e, se você o reativar, as setas não voltam sozinhas (a tela oferece refazê-las). *Pago* só pode ser visto, não editado: aparece no fechamento e só sai anulando o fechamento. Os status de fábrica não podem ser excluídos; Marcado, Confirmado, Cancelado e o status inicial também não podem ser desativados; um status em uso não pode ser excluído, só desativado (o botão Excluir fica desabilitado e diz o motivo).
+- **Editar os status:** em **Configurações › Estabelecimento › Status dos agendamentos** (aparece para quem tem acesso às configurações do estabelecimento). A lista mostra cor, nome e os selos *sistema*, *inicial*, *inativo* e *em uso: N* (quantos itens estão nele). Para mudar a ordem, use os botões de subir e descer de cada linha. Toque em um status para renomear, trocar a cor (o app avisa quando o texto fica difícil de ler), ligar ou desligar três opções, escolher para quais status ele pode ir e ativar ou desativar. As três opções são: **ocupa horário** (bloqueia a agenda do profissional), **pendente** (conta como atendimento em aberto) e **lembrete** (entra nos lembretes por WhatsApp). Um status com **ocupa horário** ou **pendente** ligado é cobrado no fechamento e entra na comissão prevista; só fica de fora o status com as duas desligadas (de fábrica, Cancelado). Ao ligar **ocupa horário** num status que já tem agendamentos, o app confere se algum deles, de hoje em diante, bate com outro do mesmo profissional; se bater, não salva e mostra o primeiro conflito. Se você desligar as duas opções de Confirmado, a anulação de um fechamento devolve os itens ao status inicial em vez de Confirmado. No topo da tela, **Status inicial** define como todo agendamento novo começa (de fábrica, Marcado); o botão **+ Novo status** cria um status, e por padrão ele já pode ser escolhido a partir de todos os outros. Cuidados: ao desativar um status, ele some dos destinos dos outros e, se você o reativar, as setas não voltam sozinhas (a tela oferece refazê-las). *Pago* só pode ser visto, não editado: aparece no fechamento e só sai anulando o fechamento. Os status de fábrica não podem ser excluídos; Marcado, Confirmado, Cancelado e o status inicial também não podem ser desativados; um status em uso não pode ser excluído, só desativado (o botão Excluir fica desabilitado e diz o motivo).
 - **Fechamento:** confira os itens, aplique desconto por item e gorjeta (indicando o profissional) e veja o total.
 - **Pagamento:** Pix, dinheiro, débito, crédito ou crédito do cliente, podendo dividir entre formas. O app só confirma quando o valor fecha ("Faltam R$ ..."). Também é possível pagar só uma parte ou **continuar sem pagamento**: o que falta vira débito na conta do cliente.
+
+- **Folga e almoço:** na agenda, a folga semanal e o almoço de cada profissional aparecem como faixas bloqueadas, e o app não deixa marcar nelas. Configure em **Configurações › Profissionais**.
+- **Estorno parcial:** na comanda fechada e paga, toque em **Estornar (parcial)**. Escolha por valor ou por item, a forma de devolução, o **motivo** e o que fazer com a comissão (integral, proporcional ou nenhuma). O valor sai do caixa de hoje. A **anulação total** continua, mas não vale depois de um estorno parcial.
 
 ### Caixa
 - Se o fechamento de caixa estiver ligado, abra o caixa do dia com o **valor inicial** antes de receber.
 - Em **Financeiro › Caixa** você lança entradas e saídas e vê o dinheiro na gaveta.
+- **Fechar o caixa do dia:** toque em **Fechar o caixa do dia**. O app mostra o esperado em dinheiro, Pix, débito e crédito; conte o dinheiro da gaveta e digite. Se não bater, o app mostra a diferença e pede o **motivo**. Se ainda houver comanda aberta, ele avisa e você escolhe **Fechar mesmo assim** ou **Cancelar**.
+- **Depois de fechado, o dia fica travado:** sem lançamentos, pagamentos nem fechamento de comandas naquela data. Só um **gestor** reabre, com motivo (**Reabrir caixa**), e a reabertura fica registrada.
+- **Ver relatório** abre o resumo do fechamento; use **Imprimir ou salvar em PDF**.
+
+### Cadastros
+- **Cliente:** nome (3 a 120 letras), **celular obrigatório** no formato (DDD) 9XXXX-XXXX e único, aniversário opcional (dd/mm ou dd/mm/aaaa), observações. Cliente antigo sem celular abre normalmente, mas precisa de um celular para salvar.
+- **Serviço:** nome, categoria obrigatória, duração de 5 em 5 minutos, preço maior que zero e **Quem executa**. Sem ninguém marcado, ninguém consegue agendar o serviço.
+- **Profissional:** comissão padrão, comissão por serviço, **Serviços que faz** (é o mesmo vínculo de "Quem executa"), folga semanal, almoço, celular e aniversário.
+- **Excluir:** só dá para excluir de vez quem **nunca foi usado**. Com histórico, o app explica e você **inativa**.
+
+### Configurações
+Tudo o que é ajuste do app fica em **Configurações** (antes, Gestão): Estabelecimento, Cadastros, Backup, Importação, Instalar o app, Privacidade e segurança e Sobre.
+- **Importação:** baixe o modelo (Excel ou CSV), preencha e escolha o arquivo. Clientes também vêm de contatos do celular, vCard (.vcf), CSV do Google Contatos e JSON do ZION. O app mostra uma **prévia** (novos, já existentes, erros) e só grava quando você confirma.
+- **Lembrete de backup:** em **Configurações › Backup**, escolha lembrar a cada 7, 15 ou 30 dias, ou desligar. O aviso aparece na Agenda.
 
 ### Equipe e relatórios
 - **Equipe:** saldo e conta corrente de cada profissional (comissões, gorjetas, recibos, adiantamentos).
@@ -75,7 +92,7 @@ Use **um aparelho só** para o estabelecimento (o do balcão ou o do dono). O ap
 O backup é a **única** forma de recuperar os dados se o aparelho quebrar, for trocado ou o navegador apagar o site.
 
 ### Fazer backup
-1. **Gestão › Segurança › Bloqueio, backup e dados › Backup.**
+1. **Configurações › Segurança › Bloqueio, backup e dados › Backup.**
 2. Crie uma **senha do backup**: no mínimo 12 caracteres (uma frase com 4 palavras serve). **Não é o seu PIN.** Repita a senha.
 3. Toque em **Baixar backup criptografado**. O arquivo `studio-agenda-backup-AAAA-MM-DD.json` vai para os downloads.
 4. Guarde o arquivo **fora do aparelho** (e-mail para si mesmo, Google Drive, computador).
@@ -84,7 +101,7 @@ O backup é a **única** forma de recuperar os dados se o aparelho quebrar, for 
 Sugestão: faça backup **toda semana** e sempre antes de trocar de aparelho.
 
 ### Restaurar
-- **Com o app aberto:** Gestão › Segurança › Bloqueio, backup e dados › escolha o arquivo, digite a senha do backup (e o seu PIN) e toque em **Restaurar backup**. **Os dados atuais são substituídos** pelos do backup.
+- **Com o app aberto:** Configurações › Segurança › Bloqueio, backup e dados › escolha o arquivo, digite a senha do backup (e o seu PIN) e toque em **Restaurar backup**. **Os dados atuais são substituídos** pelos do backup.
 - **Num aparelho novo ou sem PIN:** na tela de entrada, toque em **Esqueci o PIN** › **Restaurar backup** › escolha o arquivo e digite a senha do backup.
 - Depois de restaurar, entre com o PIN que cada profissional tinha **na data do backup**.
 - Se o arquivo tiver uma configuração de status com defeito (por exemplo, faltando um dos status de fábrica), o app **recusa o backup inteiro** e avisa; nada dos dados atuais é alterado.
@@ -96,7 +113,7 @@ Sugestão: faça backup **toda semana** e sempre antes de trocar de aparelho.
 
 O PIN é a chave dos dados e **não pode ser recuperado**. Há três caminhos:
 
-1. **Outro gestor redefine o seu PIN**, em Gestão › Profissionais. É o caminho mais simples.
+1. **Outro gestor redefine o seu PIN**, em Configurações › Profissionais. É o caminho mais simples.
 2. **Restaurar um backup**, pela tela de entrada (**Esqueci o PIN**). Precisa do arquivo e da senha do backup.
 3. **Apagar tudo e começar do zero**, pela tela de entrada (**Esqueci o PIN**), digitando **APAGAR TUDO**. Não pode ser desfeito. Os dados só voltam se houver backup e senha.
 

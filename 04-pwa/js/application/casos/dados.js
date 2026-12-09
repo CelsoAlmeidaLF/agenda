@@ -13,7 +13,7 @@ export function dados(ctx) {
   const caixaFechado = (data) => !!caixaDia(data)?.fechado;
   const lancsCaixaDia = (data) => R.all('lanc').filter((l) => l.conta === 'caixa' && l.data === data).sort((a, b) => b.em.localeCompare(a.em));
   const ehMeuCliente = (cliId) => !!cliId && R.all('item').some((i) => i.cliId === cliId && i.profId === R.userId());
-  // Resumo do caixa de um dia: dinheiro esperado = inicial + entradas - saídas em dinheiro; as outras formas, o líquido do dia (RN-68).
+  // Resumo do caixa de um dia: dinheiro esperado = inicial + entradas - saídas em dinheiro; as outras formas, o líquido do dia (RN-70).
   const resumoCaixa = (data) => {
     const cx = caixaDia(data), ls = lancsCaixaDia(data);
     const porForma = Object.fromEntries(FORMAS_CAIXA.map((f) => [f, 0]));

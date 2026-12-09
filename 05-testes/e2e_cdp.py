@@ -224,7 +224,7 @@ async def confirmar_passado(p):
         await p.clicar('.sheet-root .btn.pri', 'Registrar mesmo assim')
 
 
-ROTAS_CELULAR = ['#/agenda', '#/comandas', '#/clientes', '#/gestao', '#/seguranca', '#/caixa', '#/relatorios', '#/produtos', '#/servicos', '#/profissionais', '#/preferencias']
+ROTAS_CELULAR = ['#/agenda', '#/comandas', '#/clientes', '#/configuracoes', '#/seguranca', '#/caixa', '#/relatorios', '#/produtos', '#/servicos', '#/profissionais', '#/preferencias']
 
 
 async def sem_rolagem_horizontal(p, largura, foto=False):
@@ -390,7 +390,7 @@ async def principal():
     assert not p.erros, p.erros
 
     # Nenhum caractere usado como ícone na interface
-    for rota in ['#/agenda', '#/comanda', '#/clientes', '#/gestao', '#/produtos']:
+    for rota in ['#/agenda', '#/comanda', '#/clientes', '#/configuracoes', '#/produtos']:
         await p.ir(rota)
     glifos = await p.js("(() => { const t = document.body.innerText; return ['♥','☎','▾','‹','✏','🗑'].filter(g => t.includes(g)); })()")
     assert glifos == [], glifos

@@ -1,7 +1,36 @@
 # Changelog — Agenda genérica (Studio Agenda)
 
-Formato inspirado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão SemVer, escrita no código em dois lugares que precisam ser iguais: `VERSAO` em `04-pwa/js/main.js` e `VERSION` em `04-pwa/sw.js`.
+Formato inspirado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão SemVer, escrita no código em dois lugares que precisam ser iguais: `VERSAO` em `04-pwa/js/versao.js` e `VERSION` em `04-pwa/sw.js`.
 Os códigos entre parênteses (S-, T-, U-, B-, R-) são achados de revisões: os de 26/11/2026 estão em `.documents/AGENDAS/analise-2026-11-26/`, e os B/R de 18/11 em `03-documentacao/01-regras-de-negocio.md`, seção 12.
+
+## [1.9.0] — 2026-12-09
+
+Paridade com o ZION Agenda, pelas decisões do Celso (regras RN-64 a RN-74 em `03-documentacao/01-regras-de-negocio.md`, seção 14). **Há migração de esquema (1 para 2)**: ver "Atenção ao atualizar".
+
+### Cadastros
+- **Cliente no modelo do ZION (RN-64):** nome de 3 a 120, celular obrigatório `(DDD) 9XXXX-XXXX` com máscara e único, aniversário opcional `dd/mm[/aaaa]`, observações até 5.000. Cliente antigo sem celular continua abrindo; o celular é exigido ao editar.
+- **Serviço (RN-67):** nome de 2 a 120 e único entre os ativos, categoria obrigatória, duração de 5 a 720 de 5 em 5, preço maior que zero (e até R$ 1.000.000,00). **"Quem executa" vazio agora significa ninguém** (antes, todos).
+- **Profissional (RN-66, RN-68, RN-69):** "Serviços que faz" sincronizado com "Quem executa", comissão com 2 casas, comissão por serviço (congelada em `linha.pct`), folga semanal fixa, almoço fixo, celular e aniversário.
+- **Vínculo no agendar (RN-47):** o domínio confere que o profissional executa o serviço. O formulário de agendamento deixou de ter o filtro "Mostrar só os serviços deste profissional".
+- **Folga e almoço na grade (RN-69):** faixas bloqueadas por profissional, sem horário clicável; o domínio recusa o agendamento nelas, com mensagem clara.
+- **Exclusão de verdade (RN-65):** cliente, serviço, profissional e produto só sem histórico; com histórico, explica e oferece inativar. Em 2 toques e na auditoria.
+
+### Financeiro
+- **Fechamento do caixa do dia (RN-70):** esperado por forma, dinheiro contado, diferença com motivo, dia travado, reabertura só de gestor com motivo (auditada), relatório para imprimir ou salvar em PDF, aviso de comanda aberta.
+- **Estorno parcial (RN-71):** por item ou valor, motivo, forma de devolução, comissão integral, proporcional ou nenhuma por decisão do gestor; sai do caixa do dia do estorno e é bloqueado em dia fechado. A anulação total continua e não vale depois de estorno parcial. O relatório do mês abate os estornos.
+
+### Configurações e dados
+- **Gestão virou Configurações (RN-74)**, em seções: Estabelecimento, Cadastros, Backup, Importação, Instalar o app, Privacidade e segurança, Sobre. `#/gestao` segue como atalho. A recuperação do PIN por palavras é do Pedro e ficou como reserva de lugar.
+- **Importação (RN-72):** Excel, CSV, vCard, CSV do Google Contatos, JSON do ZION Clientes e contatos do celular, com modelos para baixar e prévia antes de gravar. Sem dependência nova (zip, xlsx e csv próprios, portados do ZION).
+- **Lembrete de backup (RN-73):** 7, 15 ou 30 dias, ou desligado.
+
+### Atenção ao atualizar
+- **Migração do esquema 1 para 2** (RT-28), na primeira entrada depois da atualização e idempotente: serviço sem categoria vira "Geral"; serviço com "Quem executa" vazio recebe todos os profissionais ativos que atendem (profissional criado depois não entra sozinho); grava `est.esquema`, `usoDesde` e `backupLembrete`. Backup de versão mais nova que esta é recusado na restauração.
+- Dados antigos fora das regras novas (nome de serviço repetido, preço 0, cliente sem celular) continuam abrindo; a regra só é cobrada ao editar.
+- `VERSAO` passou para `js/versao.js`; o service worker ganhou os arquivos novos e o cache `v1.9.0`.
+
+### Testes
+- Unitários: suítes novas de cadastros (serviço e profissional), cliente, exclusão, caixa, estorno, importação, planilhas e lembrete de backup. E2E novo `e2e_v190_cdp.py`; e2e antigos ajustados às regras novas (celular obrigatório, serviço precisa de executor, Configurações).
 
 ## [1.8.0] — 2026-12-01
 

@@ -1,4 +1,4 @@
-// 1.9.0: importação em massa (RN-70). Rodar: node --test 05-testes/unit/importacao.test.mjs
+// 1.9.0: importação em massa (RN-72). Rodar: node --test 05-testes/unit/importacao.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { prontoComoAdmin } from './apoio.mjs';

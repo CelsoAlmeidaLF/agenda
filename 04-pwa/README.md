@@ -1,4 +1,4 @@
-# Studio Agenda — PWA (v1.8.0)
+# Studio Agenda — PWA (v1.9.0)
 
 Sistema de agenda, comandas, caixa e comissões para salões e estúdios.
 HTML + CSS + JavaScript puro (módulos ES), sem framework e sem dependências externas.
@@ -106,57 +106,12 @@ As regras ficam no template Studio Claro 1.3 (parte `12-telas-e-orientacao`).
 
 ## Versões
 
-Versão atual: **1.8.0**. O histórico completo está em [`../CHANGELOG.md`](../CHANGELOG.md). A versão fica no código em `js/main.js` (`VERSAO`) e em `sw.js` (`VERSION`), e os dois precisam ser iguais.
+Versão atual: **1.9.0**. O histórico completo está em [`../CHANGELOG.md`](../CHANGELOG.md). A versão fica no código em `js/versao.js` (`VERSAO`) e em `sw.js` (`VERSION`), e os dois precisam ser iguais.
 
-## Testado (v1.8.0)
+## Testado (v1.9.0)
 
-Números da validação do Thiago em 01/12/2026 e da suíte depois das correções QA-01 a QA-04:
+Suíte completa (`bash 05-testes/rodar.sh`) em 09/12/2026: **TUDO OK**.
 
-- **Unitários:** 107 testes, todos passando, nenhum `todo` (antes das correções: 103 testes, 13 `todo` dos bugs abertos).
-- **E2E:** regressão U-01 a U-17 38/38, tela de status 35/35, QA status (XSS, 360 px, service worker offline) 12/12, QA atualização 1.7.0 para 1.8.0 10/10, CRUD 156 checks (149 PASS, 0 BUG, 7 REGRA/dúvida conhecidos).
-- `bash 05-testes/rodar.sh`: TUDO OK. Cobertura de código em % não é medida (sem ferramenta configurada).
-
-Cobertura funcional herdada da 1.7.0:
-
-- **Unitários (`05-testes/unit/`):**
-  - a aplicação não expõe o cofre;
-  - escalada de privilégio bloqueada;
-  - troca do próprio PIN só com o PIN atual;
-  - último gestor protegido;
-  - inativar apaga o PIN;
-  - campos fixos do estabelecimento;
-  - edição de cliente com permissão;
-  - visibilidade da comanda;
-  - validações nos casos de uso;
-  - tipo de registro autenticado;
-  - uma tentativa de PIN por vez e bloqueio;
-  - backup sem registros adulterados;
-  - backup v2 com senha: ida e volta, senha errada, arquivo adulterado, custo do KDF fora da faixa e formato antigo;
-  - troca da chave dos dados;
-  - "1.500" lido como R$ 1.500,00;
-  - pagamento parcial com o resto pendente;
-  - item cancelado não volta a ativo em comanda fechada;
-  - estorno só com o caixa do dia aberto;
-  - produtos: CA-06 (venda com comissão, caixa, relatório e estorno), CA-07 (venda sem preço recusada), validações, permissões e convivência com serviços na mesma comanda;
-  - biometria: ativar com PIN, entrar sem PIN, segredo errado, cancelamento, troca de PIN, PIN do gestor, desativação, backup e troca da chave.
-- **E2E (`05-testes/e2e_cdp.py`, celular de 390 px):**
-  - configuração inicial com PIN fraco recusado;
-  - PIN errado;
-  - agenda;
-  - favorito e comanda;
-  - venda de produto pela aba Produto (2 unidades, comissão de 10% mostrada), cartão na comanda, agenda sem o produto, lista e ficha de produtos;
-  - item incluído depois de abrir o fechamento entra no total;
-  - pagamento parcial com o resto pendente e abertura do caixa;
-  - entrada de "1.500" no caixa e dinheiro na gaveta;
-  - nenhum caractere usado como ícone;
-  - console sem acesso à sessão;
-  - tela de segurança;
-  - biometria com o autenticador virtual do Chrome (WebAuthn PRF): ativar e entrar sem PIN;
-  - layout: menu fixo no tablet em pé; no notebook, lista ao lado da ficha de cliente e relatórios em duas colunas;
-  - segunda aba travada;
-  - nenhuma tela com rolagem horizontal.
-- **E2E backup (`05-testes/e2e_backup_cdp.py`):** exportar com senha (regras da senha, arquivo sem dados em claro), restaurar com sessão aberta, Esqueci o PIN (arquivo inválido, senha errada, senha certa) e APAGAR TUDO.
-- **E2E regressão (`05-testes/e2e_regressao_cdp.py`):** achados U-01 a U-17 e S-11 (foco, contraste, toque, aviso de bloqueio, antienquadramento).
-- **E2E CRUD (`05-testes/e2e_crud_cdp.py`):** serviços, profissionais, clientes e agendamentos, separando BUG de REGRA.
-
-Detalhes de segurança em [`../03-documentacao/SEGURANCA.md`](../03-documentacao/SEGURANCA.md). Regras de negócio, requisitos e regras técnicas ficam só em `../03-documentacao/` (fonte única; não há mais cópia em `04-pwa/docs/`).
+- **Unitários:** 194 testes, todos passando (base da 1.8.0: 113).
+- **E2E:** novo da 1.9.0 67/67; básico OK; backup OK; regressão U-01 a U-17 39/39; status 37/37; QA status 12/12; atualização 1.7.0 para 1.9.0 (migração do esquema 2 sobre dados reais) 10/10; conflito 8/8; CRUD 157 checks (154 PASS, 0 BUG, 3 REGRA/dúvida conhecidos).
+- Cobertura de código em % não é medida (sem ferramenta configurada).

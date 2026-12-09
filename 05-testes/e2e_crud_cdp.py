@@ -161,6 +161,8 @@ async def srv_form(p, nome=None, cat=None, dur=None, preco=None):
 async def srv_criar(p, nome, cat='Teste QA', dur=30, preco='10,00'):
     await srv_abrir_novo(p)
     await srv_form(p, nome, cat, dur, preco)
+    # RN-67: "Quem executa" vazio = ninguém agenda; os testes que agendam precisam de quem execute.
+    await p.js("document.querySelectorAll('.sheet-root .chip input[type=checkbox]').forEach(c => { if (!c.checked && !c.disabled) c.click(); })")
     return await salvar_sheet(p)
 
 
@@ -193,7 +195,7 @@ async def secao_servicos(p):
     chk('SRV-04', 'serviço persiste após recarregar (IndexedDB)', ln and 'R$ 1.500,50' in ln, ln)
 
     # formatos de dinheiro
-    casos = [('1.500', 'R$ 1.500,00'), ('1500', 'R$ 1.500,00'), ('1500,5', 'R$ 1.500,50'), ('12.5', 'R$ 12,50'), ('R$ 80,00', 'R$ 80,00'), ('0,99', 'R$ 0,99'), ('1.234.567,89', 'R$ 1.234.567,89')]
+    casos = [('1.500', 'R$ 1.500,00'), ('1500', 'R$ 1.500,00'), ('1500,5', 'R$ 1.500,50'), ('12.5', 'R$ 12,50'), ('R$ 80,00', 'R$ 80,00'), ('0,99', 'R$ 0,99'), ('999.999,99', 'R$ 999.999,99')]
     for i, (entrada, esperado) in enumerate(casos):
         nome = f'QA Preco {i}'
         fechou, t = await srv_criar(p, nome, 'QA Preco', 30, entrada)
@@ -202,7 +204,7 @@ async def secao_servicos(p):
     # inválidos
     for ent, rot in [('-10', 'negativo'), ('1,5,5', 'vírgulas repetidas')]:
         fechou, t = await srv_criar(p, 'QA Preco inv', 'QA Preco', 30, ent)
-        chk(f'SRV-06.{rot}', f'preço {rot} ("{ent}") é recusado com aviso', (not fechou) and 'Preço inválido' in t, f'fechou={fechou} toast={t!r}')
+        chk(f'SRV-06.{rot}', f'preço {rot} ("{ent}") é recusado com aviso', (not fechou) and ('Preço inválido' in t or 'maior que zero' in t), f'fechou={fechou} toast={t!r}')
         await fechar_sheet(p)
     fechou, t = await srv_criar(p, 'QA Preco abc', 'QA Preco', 30, 'abc')
     chk('SRV-06.texto', 'preço com texto ("abc") é recusado, não grava R$ 0,00 em silêncio', not fechou, f'gravou: {await srv_linha(p, "QA Preco abc")}')
@@ -218,7 +220,10 @@ async def secao_servicos(p):
     chk('SRV-08', 'nome só com espaços é recusado', not fechou, t); await fechar_sheet(p)
     fechou, t = await srv_criar(p, 'x' * 120, 'QA', 30, '10,00')
     ln = await srv_linha(p, 'x' * 80) if fechou else None
-    chk('SRV-09', 'nome com 120 caracteres é limitado a 80', fechou and ln and 'x' * 81 not in ln, ln or t); await fechar_sheet(p)
+    ln = await srv_linha(p, 'x' * 120) if fechou else None
+    chk('SRV-09', 'RN-67: nome com 120 caracteres é aceito inteiro (limite novo: 2 a 120)', fechou and ln and 'x' * 120 in ln, ln or t); await fechar_sheet(p)
+    fechou, t = await srv_criar(p, 'x' * 121, 'QA', 30, '10,00')
+    chk('SRV-09b', 'nome com 121 caracteres é recusado', not fechou, t); await fechar_sheet(p)
 
     # duração
     for d, ok_esp, rot in [(0, False, '0'), (7, False, '7 (não múltiplo de 5)'), (725, False, '725 (acima de 720)'), (12.5, False, '12,5'), (-30, False, 'negativa'), (5, True, '5'), (720, True, '720')]:
@@ -257,7 +262,6 @@ async def secao_servicos(p):
     await p.preencher('.searchbar input', 'Ren'); await p.esperar("document.querySelector('.clirow')"); await p.clicar('.clirow', 'Renata')
     await p.esperar("document.querySelector('form.stack select')")
     await selecionar(p, 'form.stack', 0, 'Camila')
-    await p.js("document.querySelector('#sdp').click()")  # mostra serviços de todos
     await asyncio.sleep(0.3)
     ops = await opcoes(p, 'form.stack', 1)
     chk('SRV-17', 'serviço inativo não é oferecido para novo agendamento', not any('QA Limpeza premium' in o for o in ops), ops)
@@ -281,7 +285,7 @@ async def secao_servicos(p):
     fechou, t = await salvar_sheet(p)
     await srv_abrir_edicao(p, 'QA Dur 5')
     marcados = await p.js("[...document.querySelectorAll('.sheet-root .chip')].filter(c => c.querySelector('input').checked).map(c => c.textContent)")
-    chk('SRV-21', 'profissional marcado em "executa" persiste', marcados == ['Bianca Lopes'], marcados)
+    chk('SRV-21', 'profissional marcado em "executa" persiste', marcados == ['Camila Rocha', 'Patrícia Souza'], marcados)  # srv_criar marca todos; o teste desmarcou a Bianca
     await fechar_sheet(p)
 
 
@@ -294,14 +298,19 @@ async def prof_abrir_novo(p):
 
 
 async def prof_form(p, nome=None, sigla=None, com=None, pin=None):
-    for i, v in enumerate((nome, sigla, com, pin)):
+    # Ordem dos campos na folha (1.9.0): nome, sigla, comissão, celular, aniversário, início e fim do almoço, PIN.
+    for i, v in ((0, nome), (1, sigla), (2, com)):
         if v is not None:
             await p.preencher('.sheet-root input.inp', str(v), i)
+    if pin is not None:
+        await p.preencher('.sheet-root input[autocomplete="new-password"]', str(pin), 0)
 
 
 async def prof_criar(p, nome, sigla='', com=40, pin=''):
     await prof_abrir_novo(p)
     await prof_form(p, nome, sigla, com, pin)
+    # RN-66: sem serviço marcado a folha pede um segundo toque; os testes marcam o primeiro serviço para seguir direto.
+    await p.js("(() => { const f = [...document.querySelectorAll('.sheet-root .field')].find(x => x.querySelector('label')?.textContent === 'Serviços que faz'); const c = f?.querySelector('input[type=checkbox]'); if (c && !c.checked) c.click(); })()")
     return await salvar_sheet(p)
 
 
@@ -478,8 +487,9 @@ async def secao_clientes(p):
     chk('CLI-09', 'RN-13: mesmo celular com DDI 55 ("+55 11 98888-7777") é reconhecido como duplicado', not ok, f'criou outro cliente com o mesmo número: {t}')
     await fechar_sheet(p)
     ok, t = await cli_criar(p, 'QA Sem Celular A', '')
-    ok2, t2 = await cli_criar(p, 'QA Sem Celular B', '')
-    chk('CLI-10', 'dois clientes sem celular são permitidos', ok and ok2, f'{t} / {t2}')
+    chk('CLI-10', 'RN-64: cliente sem celular é recusado (celular obrigatório)', (not ok) and 'elular' in t, f'{ok} {t!r}')
+    await fechar_sheet(p)
+    ok, t = await cli_criar(p, 'QA Sem Celular A', '(11) 92222-1111')  # nome mantido para os testes de inativar e reativar abaixo
     ok, t = await cli_criar(p, 'QA Cliente Um', '(11) 96666-5555')
     chk('CLI-11', 'homônimo (mesmo nome, outro celular) aceito — regra omissa', not ok, 'aceitou homônimo', 'REGRA')
     await fechar_sheet(p)

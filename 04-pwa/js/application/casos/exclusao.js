@@ -1,4 +1,4 @@
-// Exclusão de verdade de cliente, serviço, profissional e produto, só quando NÃO há histórico (RN-63).
+// Exclusão de verdade de cliente, serviço, profissional e produto, só quando NÃO há histórico (RN-65).
 // Histórico = algum agendamento, item de comanda, fechamento ou lançamento ligado ao cadastro. Com histórico, a regra manda
 // inativar (a exclusão apagaria dados que o caixa, as comissões e os relatórios ainda usam). Tudo grava numa transação só.
 import { excede, ehGestorDePermissoes } from '../../domain/permissoes.js';
@@ -72,7 +72,7 @@ export function casosExclusao(ctx, d) {
       permissao('srv', id);
       exigeSemHistorico('srv', id, s.nome);
       const ops = [{ del: 'srv', id }];
-      // A regra de comissão por serviço morre com o serviço (RN-66).
+      // A regra de comissão por serviço morre com o serviço (RN-68).
       for (const p of R.all('prof')) if (p.comissaoServico && id in p.comissaoServico) { const { [id]: _, ...resto } = p.comissaoServico; ops.push({ put: 'prof', obj: { ...p, comissaoServico: resto } }); }
       ops.push(audit('Excluiu serviço', s.nome, 'sem histórico'));
       await R.commit(ops);

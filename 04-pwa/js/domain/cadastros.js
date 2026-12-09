@@ -1,4 +1,4 @@
-// Regras de cadastro de cliente, profissional e serviço (RN-62 a RN-66). Funções puras: devolvem a mensagem do
+// Regras de cadastro de cliente, profissional e serviço (RN-64 a RN-68). Funções puras: devolvem a mensagem do
 // problema ou null. Os casos de uso as chamam, então a regra vale mesmo sem a tela (RT-20).
 import { normalizaCelular, isEmail } from './validacao.js';
 import { norm } from '../shared/texto.js';
@@ -47,7 +47,7 @@ export function aniversarioNormalizado(raw, hoje = new Date()) {
   return ano != null ? `${p(dia)}/${p(mes)}/${ano}` : `${p(dia)}/${p(mes)}`;
 }
 
-// ---------- Cliente (RN-62) ----------
+// ---------- Cliente (RN-64) ----------
 // `cel` aqui é o texto digitado ou os dígitos. `exigeCelular` = false só para ler/gravar o que já existe (cliente antigo sem celular).
 export function clienteProblem({ nome, cel, email, obs, aniversario }, { exigeCelular = true, emailMudou = true } = {}) {
   const n = aparado(nome);
@@ -71,7 +71,7 @@ export function pctProblem(valor, rotulo = 'A comissão') {
 }
 export const pctNumero = (v) => (typeof v === 'string' ? Number(v.replace(',', '.')) : Number(v));
 
-// ---------- Folga e almoço do profissional (RN-67) ----------
+// ---------- Folga e almoço do profissional (RN-69) ----------
 export function folgaProblem(folga) {
   if (!Array.isArray(folga)) return 'Folga inválida.';
   if (!folga.every((d) => Number.isInteger(d) && d >= 0 && d <= 6)) return 'Os dias de folga vão de 0 (domingo) a 6 (sábado).';
@@ -88,7 +88,7 @@ export function almocoProblem(almoco) {
   return null;
 }
 
-// ---------- Profissional (RN-64) ----------
+// ---------- Profissional (RN-66) ----------
 export function profissionalProblem({ nome, comissao, celular, aniversario, folga, almoco }) {
   const n = aparado(nome);
   if (!n) return 'Informe o nome do profissional.';
@@ -98,7 +98,7 @@ export function profissionalProblem({ nome, comissao, celular, aniversario, folg
     || folgaProblem(folga ?? []) || almocoProblem(almoco ?? null);
 }
 
-// ---------- Serviço (RN-65) ----------
+// ---------- Serviço (RN-67) ----------
 // `outros`: os demais serviços (para o nome único entre os ativos).
 export function servicoProblem({ nome, categoria, duracao, preco, ativo = true }, outros = []) {
   const n = aparado(nome), c = aparado(categoria);

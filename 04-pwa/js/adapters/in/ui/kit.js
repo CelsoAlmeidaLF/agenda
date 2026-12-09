@@ -1,6 +1,6 @@
 // Kit de interface: roteador por hash, menu, folhas, avisos e peças. Sem innerHTML: todo texto entra por textContent.
 import { h, icon, clear } from './dom.js';
-import { initials } from '../../../shared/texto.js';
+import { initials, mascaraCelular } from '../../../shared/texto.js';
 
 // ---------- Roteador (hash) ----------
 const routes = new Map();
@@ -183,6 +183,13 @@ export function field(label, input, hint) {
   return h('div', { class: 'field' }, h('label', { for: id }, label), input, hint ? h('small', { id: id + '-dica' }, hint) : null);
 }
 export const input = (attrs) => h('input', { class: 'inp', autocomplete: 'off', ...attrs });
+// Campo de celular com máscara (DD) 9XXXX-XXXX. O valor do campo é o texto mascarado; os casos de uso aceitam com ou sem máscara.
+export function celularInput(attrs = {}) {
+  const el = h('input', { class: 'inp', autocomplete: 'off', type: 'tel', inputmode: 'tel', maxlength: 15, placeholder: '(11) 91234-5678', ...attrs });
+  el.value = mascaraCelular(el.value);
+  el.addEventListener('input', () => { el.value = mascaraCelular(el.value); });
+  return el;
+}
 export function select(options, value, attrs = {}) {
   return h('select', { class: 'inp', ...attrs }, options.map(([v, t]) => h('option', { value: v, selected: String(v) === String(value) }, t)));
 }

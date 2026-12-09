@@ -1,4 +1,4 @@
-// 1.9.0: cliente no modelo do ZION (RN-62). Rodar: node --test 05-testes/unit/cadastro-cliente.test.mjs
+// 1.9.0: cliente no modelo do ZION (RN-64). Rodar: node --test 05-testes/unit/cadastro-cliente.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { prontoComoAdmin } from './apoio.mjs';
@@ -8,7 +8,7 @@ import { mascaraCelular } from '../../04-pwa/js/shared/texto.js';
 const DIA = '2026-10-22';
 const ok = { nome: 'Ana Souza', cel: '(11) 91234-5678' };
 
-test('RN-62: nome de 3 a 120 caracteres', async () => {
+test('RN-64: nome de 3 a 120 caracteres', async () => {
   const m = await prontoComoAdmin();
   await assert.rejects(m.app.salvarCliente({ ...ok, nome: 'Al' }), /de 3 a 120/);
   await assert.rejects(m.app.salvarCliente({ ...ok, nome: '   ' }), /Informe o nome/);
@@ -17,7 +17,7 @@ test('RN-62: nome de 3 a 120 caracteres', async () => {
   assert.equal((await m.app.salvarCliente({ nome: 'y'.repeat(120), cel: '11 90000-0001' })).nome.length, 120);
 });
 
-test('RN-62: celular obrigatório no formato (DDD) 9XXXX-XXXX, guardado só com dígitos e sem DDI; único entre os ativos', async () => {
+test('RN-64: celular obrigatório no formato (DDD) 9XXXX-XXXX, guardado só com dígitos e sem DDI; único entre os ativos', async () => {
   const m = await prontoComoAdmin();
   const a = await m.app.salvarCliente(ok);
   assert.equal(a.cel, '11912345678');
@@ -32,7 +32,7 @@ test('RN-62: celular obrigatório no formato (DDD) 9XXXX-XXXX, guardado só com 
   assert.ok((await m.app.salvarCliente({ nome: 'Outra Pessoa', cel: '11912345678' })).id);
 });
 
-test('RN-62: cliente antigo sem celular continua válido na leitura e em agendamentos; o celular só é exigido ao editar', async () => {
+test('RN-64: cliente antigo sem celular continua válido na leitura e em agendamentos; o celular só é exigido ao editar', async () => {
   const m = await prontoComoAdmin();
   const camila = m.byNome('Camila Rocha');
   const srv = m.app.servicos().find((s) => s.profs.includes(camila.id));
@@ -48,7 +48,7 @@ test('RN-62: cliente antigo sem celular continua válido na leitura e em agendam
   assert.equal(ed.cel, '11955550001');
 });
 
-test('RN-62: aniversário dd/mm ou dd/mm/aaaa, opcional; 29/02 sem ano vale; ano futuro e datas que não existem são recusados', async () => {
+test('RN-64: aniversário dd/mm ou dd/mm/aaaa, opcional; 29/02 sem ano vale; ano futuro e datas que não existem são recusados', async () => {
   const m = await prontoComoAdmin();
   assert.equal((await m.app.salvarCliente({ ...ok, aniversario: '15/03' })).aniversario, '15/03');
   const c2 = await m.app.salvarCliente({ nome: 'Bia Dois', cel: '11 90000-0002', aniversario: '5/3/1990' });
@@ -65,14 +65,14 @@ test('RN-62: aniversário dd/mm ou dd/mm/aaaa, opcional; 29/02 sem ano vale; ano
   assert.equal((await m.app.salvarCliente({ id: c.id, nome: 'Ana Souza', cel: '11912345678' })).aniversario, '15/03');
 });
 
-test('RN-62: observações até 5.000 caracteres', async () => {
+test('RN-64: observações até 5.000 caracteres', async () => {
   const m = await prontoComoAdmin();
   const c = await m.app.salvarCliente({ ...ok, obs: 'x'.repeat(5000) });
   assert.equal(c.obs.length, 5000);
   await assert.rejects(m.app.salvarCliente({ ...ok, nome: 'Bia Dois', cel: '11 90000-0002', obs: 'x'.repeat(5001) }), /5000/);
 });
 
-test('RN-62: o que só a genérica tem continua: e-mail opcional validado, favoritos, inativar e reativar, cliente avulso', async () => {
+test('RN-64: o que só a genérica tem continua: e-mail opcional validado, favoritos, inativar e reativar, cliente avulso', async () => {
   const m = await prontoComoAdmin();
   const camila = m.byNome('Camila Rocha');
   const srv = m.app.servicos().find((s) => s.profs.includes(camila.id));
@@ -91,7 +91,7 @@ test('RN-62: o que só a genérica tem continua: e-mail opcional validado, favor
   assert.equal(m.app.cliente(c.id).ativo, true);
 });
 
-test('RN-62: cliente novo criado dentro do agendamento segue a mesma regra (nome 3+, celular obrigatório)', async () => {
+test('RN-64: cliente novo criado dentro do agendamento segue a mesma regra (nome 3+, celular obrigatório)', async () => {
   const m = await prontoComoAdmin();
   const camila = m.byNome('Camila Rocha');
   const srv = m.app.servicos().find((s) => s.profs.includes(camila.id));
@@ -107,7 +107,7 @@ test('RN-62: cliente novo criado dentro do agendamento segue a mesma regra (nome
   assert.equal(m.app.clientes().length, antes);
 });
 
-test('RN-62: o gestor sem permissão de contatos edita o cliente sem mexer no celular guardado', async () => {
+test('RN-64: o gestor sem permissão de contatos edita o cliente sem mexer no celular guardado', async () => {
   const m = await prontoComoAdmin();
   const c = await m.app.salvarCliente(ok);
   const ger = await m.app.salvarProfissional({ nome: 'Atendente', comissao: 0 });

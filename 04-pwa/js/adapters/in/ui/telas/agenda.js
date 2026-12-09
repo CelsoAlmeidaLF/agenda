@@ -1,7 +1,7 @@
 // Agenda em grade, lista de comandas, lembretes e bloqueios.
 import { h, icon, today, addDays, toMin, fromMin, nowMin, relDay, fmtDate, parseDate, e164 } from '../base.js';
 import { can } from '../../../../domain/permissoes.js';
-import { dayBounds, intervalsOf } from '../../../../domain/agenda.js';
+import { dayBounds, intervalsOf, faixasIndisponiveis } from '../../../../domain/agenda.js';
 import { route, go, sheet, closeSheet, run, field, input, avatar, pill, emptyState, rerender, dangerBtn } from '../kit.js';
 
 let S; // aplicação (casos de uso), injetada pela raiz de composição
@@ -48,6 +48,15 @@ function headerActions(name, d) {
   ];
 }
 
+// RN-73: aviso de backup vencido. "Depois" esconde só nesta sessão (o app bloqueado recarrega e o aviso volta).
+function lembreteBackup() {
+  const l = S.lembreteBackup();
+  if (!l.vencido || sessionStorage.getItem('bk-adiado')) return null;
+  const nota = h('div', { class: 'note', id: 'lembrete-backup', role: 'status' }, h('b', null, l.nunca ? 'Você ainda não fez backup deste aparelho. ' : `Faz ${l.passados} dias do último backup. `), 'Sem backup, trocar de aparelho ou limpar o navegador apaga tudo.',
+    h('div', { class: 'acts-row' }, h('button', { class: 'btn sm', type: 'button', id: 'bk-agora', onclick: () => go('backup') }, 'Fazer backup'), h('button', { class: 'btn sm', type: 'button', id: 'bk-depois', onclick: () => { sessionStorage.setItem('bk-adiado', '1'); nota.remove(); } }, 'Depois')));
+  return nota;
+}
+
 export function registerAgenda(app) {
   S = app;
   // Girar o celular muda a altura das linhas: redesenha a agenda aberta.
@@ -74,7 +83,8 @@ export function registerAgenda(app) {
 
     // Primeiro horário livre da coluna (de agora em diante, se for hoje); serve de sugestão no botão "Novo horário".
     const nextFree = (p) => {
-      const ocupado = (m) => itens.some((i) => i.profId === p.id && m >= toMin(i.hora) && m < toMin(i.hora) + i.duracao) || blqs.some((b) => b.profId === p.id && m >= toMin(b.inicio) && m < toMin(b.fim));
+      const fx = faixasIndisponiveis(p, d);
+      const ocupado = (m) => fx.some((f) => m >= f.ini && m < f.fim) || itens.some((i) => i.profId === p.id && m >= toMin(i.hora) && m < toMin(i.hora) + i.duracao) || blqs.some((b) => b.profId === p.id && m >= toMin(b.inicio) && m < toMin(b.fim));
       const aberto = (m) => ivs.some(([a, b]) => m >= a && m < b);
       const de = d === today() ? Math.max(start, Math.ceil(nowMin() / slot) * slot) : start;
       for (let m = de; m < end; m += slot) if (aberto(m) && !ocupado(m)) return fromMin(m);
@@ -84,6 +94,11 @@ export function registerAgenda(app) {
       const col = h('div', { class: 'gcol' });
       col.style.setProperty('height', nSlots * RH + 'px');
       col.setAttribute('role', 'group'); col.setAttribute('aria-labelledby', 'gh-' + p.id);
+      const fxs = faixasIndisponiveis(p, d);
+      for (const f of fxs) { // folga e almoço fixos do profissional (RN-69): faixa bloqueada na grade, sem horário clicável
+        const a = Math.max(start, f.ini), b = Math.min(end, f.fim);
+        if (b > a) col.append(h('div', { class: 'fx fx-' + f.tipo, role: 'img', 'aria-label': f.tipo === 'folga' ? `${p.nome}: folga neste dia` : `${p.nome}: almoço das ${fromMin(f.ini)} às ${fromMin(f.fim)}`, style: { top: y(a) + 'px', height: y(b) - y(a) + 'px' } }, h('span', null, f.tipo === 'folga' ? 'Folga' : 'Almoço')));
+      }
       for (const [a, b] of gaps) col.append(h('div', { class: 'hatch', 'aria-hidden': 'true', style: { top: y(a) + 'px', height: y(b) - y(a) + 'px' } }));
       const podeNovo = emUso(p) && can(me, 'agenda.editar', { profId: p.id });
       // Ordem do DOM = ordem do Tab: "Novo horário" (visível só com foco), bloqueios e atendimentos; os 22 horários vazios vêm por último e saem do Tab.
@@ -93,7 +108,7 @@ export function registerAgenda(app) {
           h('b', null, `${b.inicio} Bloqueio`), h('span', null, b.motivo)));
       }
       for (const it of itens.filter((x) => x.profId === p.id)) {
-        const st = S.statusDe(it.status); // nome, cor e sigla vêm da configuração (Gestão)
+        const st = S.statusDe(it.status); // nome, cor e sigla vêm da configuração (Configurações)
         const top = y(toMin(it.hora)), hgt = Math.max(30, (it.duracao / slot) * RH - 4), fimIt = fromMin(toMin(it.hora) + it.duracao);
         col.append(h('button', { class: 'ap st-' + it.status, 'aria-label': `${it.hora} às ${fimIt}, ${S.nomeCliente(it)}, ${it.nome}, com ${p.nome}, status ${st.nome}${it.nota ? ', com nota interna' : ''}`,
           style: { top: top + 2 + 'px', height: hgt + 'px', '--sc': st.cor }, onclick: () => go('comanda', { id: it.comandaId }) },
@@ -104,6 +119,7 @@ export function registerAgenda(app) {
       }
       if (podeNovo) {
         for (let k = 0; k < nSlots; k++) {
+          if (fxs.some((f) => start + k * slot >= f.ini && start + k * slot < f.fim)) continue;
           const hm = fromMin(start + k * slot);
           col.append(h('button', { class: 'slot' + ((start + (k + 1) * slot) % 60 === 0 ? ' hr' : ''), tabindex: '-1', style: { top: k * RH + 'px', height: RH + 'px' }, 'aria-label': `Novo em ${hm} com ${p.nome}`, onclick: () => (can(me, 'agenda.bloqueio', { profId: p.id }) ? slotMenu(d, hm, p, slot) : go('novo', { d, h: hm, p: p.id })) })); // sem permissão de bloqueio só há uma ação: pula a folha (U-12)
         }
@@ -121,9 +137,9 @@ export function registerAgenda(app) {
 
     return {
       title: dayTitle(d), sub: e.nome, actions: headerActions('agenda', d), wide: true,
-      body: h('div', null, dateBar('agenda', d), fechado ? h('p', { class: 'note' }, 'O estabelecimento está fechado neste dia (veja Gestão › Horário de funcionamento).') : null,
+      body: h('div', null, dateBar('agenda', d), lembreteBackup(), fechado ? h('p', { class: 'note' }, 'O estabelecimento está fechado neste dia (veja Configurações › Horário de funcionamento).') : null,
         !fechado && ps.length && !itens.length ? h('p', { class: 'note' }, 'Nenhum horário marcado neste dia. Toque em um horário da grade (ou em Novo horário, no topo da coluna) para agendar.') : null,
-        ps.length ? h('div', { class: 'gwrap card' }, grid) : emptyState('equipe', 'Nenhum profissional na agenda', 'Cadastre a equipe em Gestão › Equipe.')),
+        ps.length ? h('div', { class: 'gwrap card' }, grid) : emptyState('equipe', 'Nenhum profissional na agenda', 'Cadastre a equipe em Configurações › Equipe.')),
       fab: can(me, 'agenda.editar', { profId: me.id }) || can(me, 'agenda.verTodos') ? { label: 'Agendar ou vender', onclick: () => go('novo', { d }) } : null,
       after: (main) => { const g = main.querySelector('.gwrap'); if (g && d === today()) g.scrollTop = Math.max(0, y(nowMin()) - 120); },
     };

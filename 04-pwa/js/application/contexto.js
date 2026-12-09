@@ -21,5 +21,6 @@ export function criarContexto(portas) {
   }
   const audit = (acao, alvo, detalhe = '') => ({ put: 'audit', obj: { id: uid(), em: agoraISO(), autor: cofre.userId(), acao, alvo, detalhe: clip(detalhe, 300) } });
   const lanc = (o) => ({ put: 'lanc', obj: { id: uid(), em: agoraISO(), autor: cofre.userId(), forma: null, origem: null, ...o } });
-  return { cofre, relogio, ids, biometria, me, est, hoje, agoraISO, uid, nomeProf, need, audit, lanc, can: (a, c) => can(me(), a, c) };
+  const importacao = portas.importacao || null; // leitura/geração de planilhas e contatos do celular (opcional)
+  return { cofre, relogio, ids, biometria, importacao, me, est, hoje, agoraISO, uid, nomeProf, need, audit, lanc, can: (a, c) => can(me(), a, c) };
 }

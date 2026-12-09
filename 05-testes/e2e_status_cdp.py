@@ -60,10 +60,10 @@ async def principal():
     await p.teclar(PIN)
     await p.esperar("document.querySelector('.shell')", 60)
 
-    # Lugar da tela: Gestão › Estabelecimento › Status dos agendamentos
-    await p.ir('#/gestao')
+    # Lugar da tela: Configurações › Estabelecimento › Status dos agendamentos
+    await p.ir('#/configuracoes')
     r = await p.js("[...document.querySelectorAll('h3.gtitle')].filter(h => h.textContent === 'Estabelecimento').map(h => [...h.nextElementSibling.querySelectorAll('.navrow')].map(b => b.textContent.trim()))[0]")
-    chk('ST-01', 'Gestão › Estabelecimento tem "Status dos agendamentos"', r and 'Status dos agendamentos' in r, r)
+    chk('ST-01', 'Configurações › Estabelecimento tem "Status dos agendamentos"', r and 'Status dos agendamentos' in r, r)
     await p.clicar('.navrow', 'Status dos agendamentos')
     await p.esperar("location.hash === '#/status' && document.querySelector('.strow')")
     chk('ST-02', 'a tela lista os 7 status de fábrica na ordem', await p.js(NOMES) == ['Marcado', 'Confirmado', 'Em espera', 'Iniciado', 'Atrasado', 'Cancelado', 'Pago'], await p.js(NOMES))
@@ -209,13 +209,13 @@ async def principal():
 
     # Desktop e arquivos de captura
     await p.cmd('Emulation.setDeviceMetricsOverride', width=1366, height=900, deviceScaleFactor=1, mobile=False)
-    await p.ir('#/gestao'); await p.ir('#/status'); await p.esperar("document.querySelector('.strow')")
+    await p.ir('#/configuracoes'); await p.ir('#/status'); await p.esperar("document.querySelector('.strow')")
     await foto(p, '07-lista-desktop.png')
     await abrir_status(p, 'Iniciado')
     await foto(p, '08-editar-desktop.png')
     await fechar_folha(p)
     await p.cmd('Emulation.setDeviceMetricsOverride', width=320, height=640, deviceScaleFactor=1, mobile=True)
-    await p.ir('#/gestao'); await p.ir('#/status'); await p.esperar("document.querySelector('.strow')")
+    await p.ir('#/configuracoes'); await p.ir('#/status'); await p.esperar("document.querySelector('.strow')")
     chk('ST-33', '320px: sem rolagem horizontal na lista', await p.js("document.documentElement.scrollWidth <= innerWidth"), await p.js("document.documentElement.scrollWidth"))
     await abrir_status(p, 'Atrasado')
     chk('ST-34', '320px: sem rolagem horizontal na folha', await p.js("(() => { const s = document.querySelector('.sheet-b'); return s.scrollWidth <= s.clientWidth + 1; })()"), await p.js("[document.querySelector('.sheet-b').scrollWidth, document.querySelector('.sheet-b').clientWidth]"))

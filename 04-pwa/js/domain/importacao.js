@@ -1,5 +1,5 @@
-// Importação em massa de clientes, profissionais e serviços (RN-70). Planejar não grava nada: devolve o que entraria, o que já existe
-// e as linhas recusadas, para a tela mostrar a prévia. As regras de cada campo são as mesmas dos cadastros (RN-62, RN-64, RN-65),
+// Importação em massa de clientes, profissionais e serviços (RN-72). Planejar não grava nada: devolve o que entraria, o que já existe
+// e as linhas recusadas, para a tela mostrar a prévia. As regras de cada campo são as mesmas dos cadastros (RN-64, RN-66, RN-67),
 // então a planilha não entra com o que a tela recusaria. Leitura de arquivo (xlsx, csv, vcf, json) fica nos adaptadores.
 import { clienteProblem, servicoProblem, pctProblem, pctNumero, celularDigitos, celularOpcionalProblem, aniversarioNormalizado, ehCelularBR, almocoProblem, LIM } from './cadastros.js';
 import { isData, isEmail } from './validacao.js';
@@ -159,7 +159,7 @@ export function planejarImportacao(tipo, linhas, estado) {
     for (let r = 1; r < linhas.length; r++) {
       const row = linhas[r], ln = r + 1;
       const nome = cel(row, iNome), categoria = cel(row, iCat);
-      if (ativosNomes.has(norm(nome)) && nome) { existentes++; continue; } // nome único entre os ativos (RN-65)
+      if (ativosNomes.has(norm(nome)) && nome) { existentes++; continue; } // nome único entre os ativos (RN-67)
       const preco = parseMoney(row[iPre] ?? '');
       const durRaw = cel(row, iDur).replace(/\s*min$/i, '');
       const duracao = durRaw === '' ? NaN : Number(durRaw);

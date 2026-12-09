@@ -1,30 +1,15 @@
-// Gestão: estabelecimento, horário, caixa, serviços, equipe, permissões e segurança.
+// Configurações: ajustes do estabelecimento, horário, caixa, serviços, equipe, permissões e segurança.
 import { campoSenha, pinInput } from '../campo-senha.js';
 import { h, icon, money, parseMoney, centsToInput, fmtDateTime, onlyDigits, fmtPhone, DIAS } from '../base.js';
 import { can, PERM_CATALOG } from '../../../../domain/permissoes.js';
 import { CORES, AREAS, SERVICO_PRINCIPAL, UFS } from '../../../../domain/equipe.js';
 import { pinProblem } from '../../../../domain/pin.js';
-import { route, go, sheet, closeSheet, toast, erroCampo, run, field, input, select, avatar, emptyState, navRow, rerender, dangerBtn, pill } from '../kit.js';
+import { route, go, sheet, closeSheet, toast, erroCampo, run, field, input, celularInput, select, avatar, emptyState, navRow, rerender, dangerBtn, pill } from '../kit.js';
 
 let S; // aplicação (casos de uso), injetada pela raiz de composição
 
 export function registerGestao(app) {
   S = app;
-  route('gestao', () => {
-    const me = S.me();
-    const grp = (t, ...rows) => { const r = rows.filter(Boolean); return r.length ? h('div', null, h('h3', { class: 'gtitle' }, t), h('div', { class: 'card' }, r)) : null; };
-    // Tela larga: os grupos ficam em duas colunas.
-    const body = h('div', { class: 'duo' },
-      h('p', { class: 'divider span-2' }, 'OPERAÇÃO'),
-      grp('Estabelecimento', can(me, 'gestao.est') && navRow('Geral', () => go('estabelecimento')), can(me, 'gestao.est') && navRow('Horário de funcionamento', () => go('horario')), can(me, 'gestao.est') && navRow('Agenda e caixa', () => go('preferencias')), can(me, 'gestao.status') && navRow('Status dos agendamentos', () => go('status'))),
-      grp('Serviços', can(me, 'gestao.itens') && navRow('Lista de serviços', () => go('servicos'))),
-      grp('Produtos', can(me, 'gestao.itens') && navRow('Lista de produtos', () => go('produtos'))),
-      grp('Equipe', can(me, 'gestao.equipe') && navRow('Lista de profissionais', () => go('profissionais'))),
-      h('p', { class: 'divider span-2' }, 'SISTEMA'),
-      grp('Segurança', navRow('Meu PIN e biometria', () => go('meupin')), can(me, 'seguranca') && navRow('Bloqueio, backup e dados', () => go('seguranca')), can(me, 'seguranca') && navRow('Auditoria', () => go('auditoria'))));
-    return { title: 'Gestão', sub: S.est().nome, layout: 'largo', body };
-  });
-
   route('estabelecimento', () => {
     if (!can(S.me(), 'gestao.est')) return deny('Estabelecimento');
     const e = S.est();
@@ -42,7 +27,7 @@ export function registerGestao(app) {
         endereco: { cep: f.cep.value.trim(), rua: f.rua.value.trim(), num: f.num.value.trim(), comp: f.comp.value.trim(), bairro: f.bairro.value.trim(), cidade: f.cidade.value.trim(), uf: f.uf.value },
         tel1: onlyDigits(f.tel1.value), tel2: onlyDigits(f.tel2.value), email: f.email.value.trim() }), 'Dados salvos').catch(() => {});
     };
-    return { title: 'Estabelecimento', back: 'gestao', body: h('div', { class: 'stack' },
+    return { title: 'Estabelecimento', back: 'configuracoes', body: h('div', { class: 'stack' },
       h('div', { class: 'card pad stack' }, field('Nome', f.nome, 'Nome ou marca pela qual o estabelecimento é conhecido.'), field('Serviço principal', f.servicoPrincipal), field('Razão social', f.razao), field('CNPJ', f.cnpj)),
       h('h3', { class: 'gtitle' }, 'Endereço'),
       h('div', { class: 'card pad stack' }, h('div', { class: 'row2' }, field('CEP', f.cep), field('Estado', f.uf)), field('Rua', f.rua), h('div', { class: 'row2' }, field('Número', f.num), field('Complemento', f.comp)), h('div', { class: 'row2' }, field('Bairro', f.bairro), field('Cidade', f.cidade))),
@@ -64,7 +49,7 @@ export function registerGestao(app) {
         h('button', { class: 'link right block', onclick: () => { hor[d].push(hor[d].length ? ['13:00', '19:00'] : ['08:00', '19:00']); draw(); } }, '+ Adicionar intervalo')))));
     };
     draw();
-    return { title: 'Horário de funcionamento', back: 'gestao', body: h('div', { class: 'stack' }, h('p', { class: 'muted' }, 'Indique os dias e horários de atendimento. Use mais de um intervalo para marcar pausas, como o almoço.'), box),
+    return { title: 'Horário de funcionamento', back: 'configuracoes', body: h('div', { class: 'stack' }, h('p', { class: 'muted' }, 'Indique os dias e horários de atendimento. Use mais de um intervalo para marcar pausas, como o almoço.'), box),
       footer: h('button', { class: 'bar pri', onclick: () => run(() => S.salvarHorario(hor), 'Horário salvo').catch(() => {}) }, h('span', null, 'Salvar horário')) };
   });
 
@@ -78,7 +63,7 @@ export function registerGestao(app) {
       h('h3', { class: 'gtitle' }, 'Fechamento de caixa'),
       h('p', { class: 'muted' }, 'O estabelecimento usa fechamento de caixa para controlar entradas e saídas?'),
       h('div', { class: 'card' }, opt('nao', 'Não', 'O estabelecimento não usa fechamento de caixa.'), opt('sim', 'Sim', 'É preciso informar todo dia o valor inicial do caixa.')));
-    return { title: 'Agenda e caixa', back: 'gestao', body,
+    return { title: 'Agenda e caixa', back: 'configuracoes', body,
       footer: h('button', { class: 'bar pri', onclick: () => run(() => S.salvarPreferencias({ slot: Number(slot.value), usaCaixa: body.querySelector('input[name=cx]:checked')?.value === 'sim' }), 'Preferências salvas').catch(() => {}) }, h('span', null, 'Salvar')) };
   });
 
@@ -87,7 +72,7 @@ export function registerGestao(app) {
     const all = S.servicos(true);
     const cats = new Map();
     for (const s of all) { if (!cats.has(s.categoria)) cats.set(s.categoria, []); cats.get(s.categoria).push(s); }
-    return { title: 'Serviços', back: 'gestao',
+    return { title: 'Serviços', back: 'configuracoes',
       body: all.length ? h('div', { class: 'stack' }, [...cats].map(([c, ss]) => h('div', null, h('h3', { class: 'gtitle' }, c), h('div', { class: 'card' }, ss.map((s) => h('button', { class: 'srow' + (s.ativo === false ? ' off' : ''), onclick: () => editarServico(s) }, h('span', null, h('b', null, s.nome), h('small', null, `${money(s.preco)} | ${s.duracao >= 60 ? Math.floor(s.duracao / 60) + 'h' + (s.duracao % 60 ? ' ' + (s.duracao % 60) + 'm' : '') : s.duracao + ' min'}${s.ativo === false ? ' · inativo' : ''}`)), icon('right', 16, 'chev'))))))) : emptyState('scissors', 'Nenhum serviço', 'Toque em + para cadastrar.'),
       fab: { label: 'Novo serviço', onclick: () => editarServico(null) } };
   });
@@ -95,7 +80,7 @@ export function registerGestao(app) {
   route('profissionais', async () => {
     if (!can(S.me(), 'gestao.equipe')) return deny('Equipe');
     const logins = new Set((await S.acessos()).map((l) => l.id));
-    return { title: 'Profissionais', back: 'gestao',
+    return { title: 'Profissionais', back: 'configuracoes',
       body: h('div', { class: 'card' }, S.profs(true).map((p) => h('button', { class: 'prow' + (p.ativo === false ? ' off' : ''), onclick: () => editarProf(p, logins.has(p.id)) }, avatar(p, 46),
         h('span', { class: 'pn' }, h('b', null, p.nome), h('small', null, `${p.area} · comissão ${p.comissao}%${p.ativo === false ? ' · inativo' : ''}`)),
         logins.has(p.id) ? pill('Com PIN', '#16a34a') : pill('Sem acesso', '#7d7f86')))),
@@ -125,7 +110,7 @@ export function registerGestao(app) {
     const a = pinInput({ autocomplete: 'current-password' });
     const b = pinInput({ autocomplete: 'new-password' });
     const c = pinInput({ autocomplete: 'new-password' });
-    return { title: 'Meu PIN e biometria', back: 'gestao', body: h('div', { class: 'stack' },
+    return { title: 'Meu PIN e biometria', back: 'configuracoes', body: h('div', { class: 'stack' },
       h('div', { class: 'card pad stack' }, h('p', { class: 'muted' }, 'O PIN é a chave que abre os dados criptografados neste aparelho. Use 6 números, sem sequências.'), field('PIN atual', a), field('Novo PIN', b), field('Repita o novo PIN', c)),
       await cartaoBiometria()),
       footer: h('button', { class: 'bar pri', onclick: async () => {
@@ -143,19 +128,10 @@ export function registerGestao(app) {
     const lock = select([[1, '1 minuto'], [3, '3 minutos'], [5, '5 minutos'], [10, '10 minutos'], [15, '15 minutos']], e.lockMin || 5);
     const persisted = await navigator.storage?.persisted?.().catch(() => false);
     const est = await navigator.storage?.estimate?.().catch(() => null);
-    const file = h('input', { type: 'file', accept: '.json,application/json', class: 'inp' });
-    const bkSenha = campoSenha('Senha do backup', { autocomplete: 'new-password', maxlength: 200 }, 'Mínimo de 12 caracteres. Uma frase com 4 palavras serve. Não é o seu PIN.');
-    const bkSenha2 = campoSenha('Repita a senha do backup', { autocomplete: 'new-password', maxlength: 200 });
-    const rsSenha = campoSenha('Senha do backup a restaurar', { autocomplete: 'off', maxlength: 200 });
-    const rsPin = campoSenha('Seu PIN (confirma a restauração)', { autocomplete: 'current-password', inputmode: 'numeric', maxlength: 6 });
     const apPin = campoSenha('Seu PIN (confirma o apagamento)', { autocomplete: 'current-password', inputmode: 'numeric', maxlength: 6 });
-    file.addEventListener('change', async () => {
-      const f = file.files[0]; const fmt = f ? S.tipoBackup(await f.text()) : 0;
-      rsSenha.label.textContent = fmt === 1 ? 'PIN do backup (formato antigo)' : 'Senha do backup a restaurar';
-    });
     const pinK = pinInput({ autocomplete: 'current-password', 'aria-label': 'Seu PIN' });
     const conf = input({ placeholder: 'Digite APAGAR TUDO', maxlength: 20, 'aria-label': 'Confirmação' });
-    return { title: 'Segurança', back: 'gestao', body: h('div', { class: 'stack' },
+    return { title: 'Segurança', back: 'configuracoes', body: h('div', { class: 'stack' },
       h('div', { class: 'card pad stack-s' }, h('h3', { class: 'ch' }, icon('shield', 22), 'Proteção dos dados'),
         h('p', { class: 'small' }, 'Os dados ficam no banco do navegador (IndexedDB), cifrados com AES-256-GCM. A chave é aberta pelo PIN de cada profissional (PBKDF2-SHA256, 600 mil iterações).'),
         h('div', { class: 'kv' }, h('span', null, 'Armazenamento persistente'), h('b', null, persisted ? 'Ativado' : 'Não garantido')),
@@ -164,25 +140,7 @@ export function registerGestao(app) {
         !persisted ? h('button', { class: 'btn sm', onclick: async () => { const ok = await navigator.storage?.persist?.(); toast(ok ? 'Armazenamento persistente ativado' : 'O navegador não liberou. Instale o app na tela inicial.', ok); rerender(); } }, 'Pedir armazenamento persistente') : null),
       h('div', { class: 'card pad stack-s' }, field('Bloquear automaticamente após inatividade', lock),
         h('button', { class: 'btn', onclick: () => run(() => S.salvarBloqueioAutomatico(Number(lock.value)), 'Bloqueio automático salvo').catch(() => {}) }, 'Salvar')),
-      h('div', { class: 'card pad stack-s' }, h('h3', { class: 'ch' }, 'Backup'),
-        h('p', { class: 'small aviso-bk' }, h('b', null, 'Sem a senha do backup o arquivo não abre, e não existe como recuperá-la. '), 'Anote a senha num lugar seguro, fora deste aparelho, e guarde o arquivo separado dela. O backup é criptografado pela senha, não pelo PIN.'),
-        bkSenha, bkSenha2,
-        h('button', { class: 'btn pri', onclick: async () => {
-          const data = await run(() => S.exportarBackup(bkSenha.value, bkSenha2.value)).catch(() => null);
-          if (!data) return;
-          bkSenha.value = bkSenha2.value = '';
-          const url = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
-          const a = h('a', { href: url, download: `studio-agenda-backup-${new Date().toISOString().slice(0, 10)}.json` });
-          document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
-          toast('Backup gerado. Guarde a senha: sem ela ele não abre.', true);
-        } }, 'Baixar backup criptografado'),
-        h('hr'),
-        h('p', { class: 'small muted' }, 'Restaurar substitui os dados atuais. Backups antigos (formato anterior) pedem o PIN de um profissional da época; os novos pedem a senha do backup.'),
-        file, rsSenha, rsPin,
-        dangerBtn('Restaurar backup (substitui os dados atuais)', async () => {
-          if (!file.files[0]) return toast('Escolha o arquivo de backup.');
-          try { await S.restaurarBackup(await file.files[0].text(), rsSenha.value, rsPin.value); toast('Backup restaurado. Entre de novo.', true); setTimeout(() => { S.bloquear(); location.reload(); }, 800); } catch (err) { toast(err.message); }
-        })),
+      can(S.me(), 'seguranca') ? h('div', { class: 'card' }, navRow('Backup e restauração', () => go('backup'))) : null,
       can(S.me(), 'gestao.equipe') ? h('div', { class: 'card pad stack-s' }, h('h3', { class: 'ch' }, icon('key', 22), 'Trocar a chave dos dados'),
         h('p', { class: 'small muted' }, 'Use depois de desligar alguém da equipe. Todos os dados são cifrados de novo com uma chave nova: cópias antigas do banco deixam de abrir os dados atuais e backups antigos restauram só o estado da época deles. Só você continua com acesso; crie de novo o PIN de cada profissional em Gestão › Equipe. Faça um backup novo em seguida.'),
         field('Seu PIN', pinK),
@@ -198,7 +156,7 @@ export function registerGestao(app) {
   route('auditoria', () => {
     if (!can(S.me(), 'seguranca')) return deny('Auditoria');
     const list = S.auditoria();
-    return { title: 'Auditoria', back: 'gestao', body: h('div', { class: 'card' }, list.map((a) => h('div', { class: 'mov' },
+    return { title: 'Auditoria', back: 'configuracoes', body: h('div', { class: 'card' }, list.map((a) => h('div', { class: 'mov' },
       h('div', { class: 'mov-c' }, h('small', { class: 'muted' }, `${fmtDateTime(a.em)} · ${S.nomeProf(a.autor)}`), h('b', null, a.acao), a.alvo ? h('span', null, a.alvo) : null, a.detalhe ? h('small', { class: 'muted' }, a.detalhe) : null)))) };
   });
 }
@@ -223,11 +181,37 @@ async function cartaoBiometria() {
     } }, icon('fingerprint', 20), 'Ativar a biometria'));
 }
 
-const deny = (t) => ({ title: t, back: 'gestao', body: emptyState('lock', 'Sem acesso', 'Peça ao gestor para liberar esta permissão.') });
+const deny = (t) => ({ title: t, back: 'configuracoes', body: emptyState('lock', 'Sem acesso', 'Peça ao gestor para liberar esta permissão.') });
+
+// Chips de serviços agrupados por categoria, com filtro por nome e "Marcar todos" / "Limpar" quando a lista é longa (RN-47).
+// `sel` é o conjunto de ids marcados (alterado no lugar). `travados`: ids que ficam marcados e sem edição (serviço desativado já vinculado).
+function chipsServicos(lista, sel, { travados = new Set(), aoMudar = () => {} } = {}) {
+  const filtro = input({ placeholder: 'Filtrar serviços', 'aria-label': 'Filtrar serviços', class: 'inp search' });
+  const box = h('div', { class: 'stack-s' });
+  const cats = new Map();
+  for (const x of lista) { if (!cats.has(x.categoria)) cats.set(x.categoria, []); cats.get(x.categoria).push(x); }
+  const draw = () => {
+    const t = filtro.value.trim().toLowerCase();
+    box.replaceChildren(...[...cats].map(([cat, xs]) => {
+      const vis = xs.filter((x) => !t || x.nome.toLowerCase().includes(t));
+      if (!vis.length) return null;
+      return h('div', { class: 'stack-s' }, h('small', { class: 'lbl' }, cat), h('div', { class: 'chips' }, vis.map((x) => h('label', { class: 'chip' },
+        h('input', { type: 'checkbox', checked: sel.has(x.id) || travados.has(x.id), disabled: travados.has(x.id), onchange: (e) => { e.target.checked ? sel.add(x.id) : sel.delete(x.id); aoMudar(); } }),
+        h('span', null, x.ativo === false ? `${x.nome} (inativo)` : x.nome)))));
+    }).filter(Boolean));
+  };
+  filtro.addEventListener('input', draw);
+  draw();
+  const ativos = lista.filter((x) => x.ativo !== false);
+  const acoes = lista.length > 6 ? h('div', { class: 'acts-row' },
+    h('button', { class: 'btn sm', type: 'button', onclick: () => { ativos.forEach((x) => sel.add(x.id)); draw(); aoMudar(); } }, 'Marcar todos'),
+    h('button', { class: 'btn sm', type: 'button', onclick: () => { ativos.forEach((x) => sel.delete(x.id)); draw(); aoMudar(); } }, 'Limpar')) : null;
+  return h('div', { class: 'stack-s' }, lista.length > 6 ? filtro : null, acoes, box);
+}
 
 function editarServico(s) {
-  const n = input({ value: s?.nome || '', maxlength: 80 });
-  const cat = input({ value: s?.categoria || '', maxlength: 40, list: 'cats', placeholder: 'Ex.: Cílios' });
+  const n = input({ value: s?.nome || '', maxlength: 120 });
+  const cat = input({ value: s?.categoria || '', maxlength: 80, list: 'cats', placeholder: 'Ex.: Cílios', required: true });
   const dl = h('datalist', { id: 'cats' }, [...new Set(S.servicos(true).map((x) => x.categoria))].map((c) => h('option', { value: c })));
   const dur = input({ type: 'number', min: 5, max: 720, step: 5, value: s?.duracao || 30 });
   const pr = input({ inputmode: 'decimal', value: s ? centsToInput(s.preco) : '' });
@@ -235,37 +219,94 @@ function editarServico(s) {
   const sel = new Set(s?.profs || []);
   const pbox = h('div', { class: 'chips' }, profs.map((p) => h('label', { class: 'chip' }, h('input', { type: 'checkbox', checked: sel.has(p.id), onchange: (e) => (e.target.checked ? sel.add(p.id) : sel.delete(p.id)) }), h('span', null, p.nome))));
   const at = h('input', { type: 'checkbox', checked: s?.ativo !== false, id: 'sat' });
-  sheet(s ? 'Editar serviço' : 'Novo serviço', h('div', { class: 'stack' }, field('Nome', n), field('Categoria', cat), dl, h('div', { class: 'row2' }, field('Duração (min)', dur), field('Preço (R$)', pr)),
-    h('div', { class: 'field' }, h('label', null, 'Profissionais que executam'), pbox, h('small', null, 'Nenhum marcado = todos executam.')),
-    h('label', { class: 'chk', for: 'sat' }, at, h('span', null, 'Serviço ativo'))),
+  const aviso = h('p', { class: 'note', hidden: true }, 'Nenhum profissional marcado: ninguém poderá agendar este serviço até você escolher quem o executa.');
+  const mostrarAviso = () => { aviso.hidden = sel.size > 0; };
+  pbox.addEventListener('change', mostrarAviso); mostrarAviso();
+  sheet(s ? 'Editar serviço' : 'Novo serviço', h('div', { class: 'stack' }, field('Nome', n), field('Categoria', cat), dl, h('div', { class: 'row2' }, field('Duração (min)', dur, 'De 5 a 720, de 5 em 5.'), field('Preço (R$)', pr, 'Maior que zero.')),
+    h('div', { class: 'field' }, h('label', null, 'Quem executa'), pbox, h('small', null, 'Só quem estiver marcado aparece para agendar este serviço. Nenhum marcado = ninguém agenda.')), aviso,
+    h('label', { class: 'chk', for: 'sat' }, at, h('span', null, 'Serviço ativo')),
+    s ? blocoExclusao('srv', s.id, 'serviço', () => S.excluirServico(s.id), () => { at.checked = false; }) : null),
     h('button', { class: 'btn pri', onclick: () => run(() => S.salvarServico({ id: s?.id, nome: n.value, categoria: cat.value, duracao: Number(dur.value), preco: pr.value.trim() ? parseMoney(pr.value) : null, profs: [...sel], ativo: at.checked }), 'Serviço salvo').then(() => { closeSheet(); rerender(); }).catch(() => {}) }, 'Salvar'));
+}
+
+// Exclusão de verdade só sem histórico (RN-65). Com histórico, explica e oferece inativar (aqui: desmarcar "ativo" e salvar).
+export function blocoExclusao(tipo, id, rotulo, excluir, inativar) {
+  const uso = S.usoDe(tipo, id);
+  if (!uso.total) return h('div', { class: 'stack-s' }, h('p', { class: 'muted small' }, `Este ${rotulo} nunca foi usado: pode ser excluído de vez.`),
+    dangerBtn(`Excluir ${rotulo}`, () => run(excluir, `${rotulo[0].toUpperCase()}${rotulo.slice(1)} excluído`).then(() => { closeSheet(); go(tipo === 'srv' ? 'servicos' : tipo === 'prof' ? 'profissionais' : tipo === 'cli' ? 'clientes' : 'produtos'); }).catch(() => {})));
+  return h('div', { class: 'note', role: 'note' }, h('b', null, `Este ${rotulo} não pode ser excluído. `), `Ele tem histórico (${uso.resumo}) que precisa ser mantido. Em vez de excluir, ${inativar ? 'inative: desmarque "ativo" e salve.' : 'inative.'}`);
 }
 
 function editarProf(p, temLogin) {
   const me = S.me();
-  const n = input({ value: p?.nome || '', maxlength: 60 });
+  const podeItens = can(me, 'gestao.itens');
+  const n = input({ value: p?.nome || '', maxlength: 120 });
   const sg = input({ value: p?.sigla || '', maxlength: 3, placeholder: 'Auto' });
   const ar = select(AREAS.map((a) => [a, a]), p?.area || 'Outros');
-  const cm = input({ type: 'number', min: 0, max: 100, step: 0.5, value: p?.comissao ?? 40 });
+  const cm = input({ type: 'number', min: 0, max: 100, step: 0.01, value: p?.comissao ?? 40, inputmode: 'decimal' });
+  const cel = celularInput({ value: p?.celular || '' });
+  const niv = input({ value: p?.aniversario || '', maxlength: 10, placeholder: 'dd/mm ou dd/mm/aaaa', inputmode: 'numeric' });
   let cor = p?.cor || CORES[S.profs(true).length % CORES.length];
   const sw = h('div', { class: 'chips' }, CORES.map((c) => h('label', { class: 'sw' }, h('input', { type: 'radio', name: 'cor', checked: c === cor, onchange: () => { cor = c; }, 'aria-label': 'Cor ' + c }), h('i', { style: { '--c': c } }))));
   const atende = h('input', { type: 'checkbox', id: 'pat', checked: p?.atende !== false });
   const ativo = h('input', { type: 'checkbox', id: 'pav', checked: p?.ativo !== false });
   const proprio = p && p.id === me.id;
   const pin1 = proprio ? null : pinInput({ autocomplete: 'new-password', placeholder: temLogin ? 'Deixe vazio para manter' : '6 números' });
+
+  // Folga semanal e almoço fixo (RN-69).
+  const folga = new Set(p?.folga || []);
+  const folgaBox = h('div', { class: 'chips', role: 'group', 'aria-label': 'Dias de folga na semana' }, [1, 2, 3, 4, 5, 6, 0].map((d) => h('label', { class: 'chip' },
+    h('input', { type: 'checkbox', checked: folga.has(d), onchange: (e) => (e.target.checked ? folga.add(d) : folga.delete(d)) }), h('span', null, DIAS[d].slice(0, 3)))));
+  const aIni = input({ type: 'time', value: p?.almoco?.ini || '12:00', step: 300, 'aria-label': 'Início do almoço' });
+  const aFim = input({ type: 'time', value: p?.almoco?.fim || '13:00', step: 300, 'aria-label': 'Fim do almoço' });
+  const modo = (val, txt) => h('label', { class: 'radio' }, h('input', { type: 'radio', name: 'almoco', value: val, checked: (val === 'proprio') === !!p?.almoco, onchange: () => { aIni.disabled = aFim.disabled = val !== 'proprio'; } }), h('span', null, txt));
+  aIni.disabled = aFim.disabled = !p?.almoco;
+
+  // Serviços que faz (RN-47) e comissão por serviço (RN-68).
+  const todos = S.servicos(true);
+  const vinculadosHoje = new Set(todos.filter((x) => p && (x.profs || []).includes(p.id)).map((x) => x.id));
+  const selSrv = new Set([...vinculadosHoje].filter((id) => S.servico(id).ativo !== false));
+  const travados = new Set([...vinculadosHoje].filter((id) => S.servico(id).ativo === false));
+  const regras = { ...(p?.comissaoServico || {}) };
+  const regrasBox = h('div', { class: 'stack-s' });
+  const aviso = h('p', { class: 'note', hidden: true }, 'Sem serviços, este profissional não aparece para agendar. Toque em Salvar de novo para salvar mesmo assim.');
+  let confirmouSemServico = false;
+  const desenhaRegras = () => {
+    const ids = [...selSrv, ...travados];
+    regrasBox.replaceChildren(...(ids.length ? [h('small', { class: 'lbl' }, 'Comissão por serviço (vazio = usa a comissão padrão)'),
+      ...ids.map((sid) => { const x = S.servico(sid); const i = input({ type: 'number', min: 0, max: 100, step: 0.01, inputmode: 'decimal', value: regras[sid] ?? '', placeholder: 'padrão', 'aria-label': `Comissão em ${x.nome} (%)` });
+        i.addEventListener('input', () => { if (i.value === '') delete regras[sid]; else regras[sid] = i.value; });
+        return h('div', { class: 'kv' }, h('span', null, x.nome), i); })] : []));
+    aviso.hidden = true; confirmouSemServico = false;
+  };
+  desenhaRegras();
+  const chips = podeItens ? chipsServicos(todos.filter((x) => x.ativo !== false || travados.has(x.id)), selSrv, { travados, aoMudar: desenhaRegras }) : null;
+
   const salvar = async () => {
     if (pin1?.value) { const prob = pinProblem(pin1.value); if (prob) return erroCampo(pin1, prob); }
+    const nenhum = podeItens && selSrv.size === 0 && travados.size === 0 && atende.checked && ativo.checked;
+    if (nenhum && !confirmouSemServico) { aviso.hidden = false; confirmouSemServico = true; return; }
+    const prop = body.querySelector('input[name=almoco]:checked')?.value === 'proprio';
     try {
-      const obj = await S.salvarProfissional({ id: p?.id, nome: n.value, sigla: sg.value, area: ar.value, comissao: Number(cm.value), cor, ativo: ativo.checked, atende: atende.checked });
+      const obj = await S.salvarProfissional({ id: p?.id, nome: n.value, sigla: sg.value, area: ar.value, comissao: cm.value, cor, ativo: ativo.checked, atende: atende.checked,
+        celular: cel.value, aniversario: niv.value, folga: [...folga], almoco: prop ? { ini: aIni.value, fim: aFim.value } : null,
+        servIds: podeItens ? [...selSrv] : undefined, comissaoServico: Object.fromEntries(Object.entries(regras).filter(([k]) => selSrv.has(k) || travados.has(k))) });
       if (pin1?.value) await S.definirPin(obj.id, pin1.value);
       closeSheet(); toast('Profissional salvo', true); rerender();
     } catch (e) { toast(e.message); }
   };
-  sheet(p ? 'Editar profissional' : 'Novo profissional', h('div', { class: 'stack' }, field('Nome', n), h('div', { class: 'row2' }, field('Sigla', sg), field('Área', ar)), field('Comissão padrão (%)', cm), h('div', { class: 'field' }, h('label', null, 'Cor na agenda'), sw),
+  const body = h('div', { class: 'stack' }, field('Nome', n), h('div', { class: 'row2' }, field('Sigla', sg), field('Área', ar)), field('Comissão padrão (%)', cm, 'De 0 a 100, com até 2 casas.'),
+    h('div', { class: 'row2' }, field('Celular (opcional)', cel), field('Aniversário (opcional)', niv)),
+    h('div', { class: 'field' }, h('label', null, 'Cor na agenda'), sw),
+    h('div', { class: 'field' }, h('label', null, 'Folga semanal'), folgaBox, h('small', null, 'Nos dias marcados ele não recebe agendamentos e a agenda mostra "Folga".')),
+    h('fieldset', { class: 'pg' }, h('legend', null, 'Almoço'), modo('estudio', 'Segue o horário do estúdio (padrão: a pausa do horário de funcionamento)'), modo('proprio', 'Horário próprio, todo dia'), h('div', { class: 'row2' }, field('Início', aIni), field('Fim', aFim))),
+    podeItens ? h('div', { class: 'field' }, h('label', null, 'Serviços que faz'), chips, h('small', null, 'É o mesmo vínculo de "Quem executa" no cadastro do serviço: marcar aqui marca lá.')) : null,
+    regrasBox, aviso,
     h('label', { class: 'chk', for: 'pat' }, atende, h('span', null, 'Atende clientes (aparece na agenda)')),
     h('label', { class: 'chk', for: 'pav' }, ativo, h('span', null, 'Profissional ativo')),
-    pin1 ? field(temLogin ? 'Redefinir PIN de acesso' : 'Criar PIN de acesso', pin1, 'Passe o PIN pessoalmente ao profissional. Ele pode trocar depois em Gestão › Meu PIN.') : h('p', { class: 'muted small' }, 'O seu PIN é trocado em Gestão › Meu PIN.'),
+    pin1 ? field(temLogin ? 'Redefinir PIN de acesso' : 'Criar PIN de acesso', pin1, 'Passe o PIN pessoalmente ao profissional. Ele pode trocar depois em Configurações › Meu PIN.') : h('p', { class: 'muted small' }, 'O seu PIN é trocado em Configurações › Meu PIN.'),
     p && can(me, 'gestao.perm') ? h('button', { class: 'btn block', onclick: () => { closeSheet(); go('permissoes', { id: p.id }); } }, icon('shield', 18), 'Permissões') : null,
-    p && temLogin && p.id !== me.id ? dangerBtn('Remover acesso por PIN', () => run(() => S.removerAcesso(p.id), 'Acesso removido').then(() => { closeSheet(); rerender(); }).catch(() => {})) : null),
-    h('button', { class: 'btn pri', onclick: salvar }, 'Salvar'));
+    p && temLogin && p.id !== me.id ? dangerBtn('Remover acesso por PIN', () => run(() => S.removerAcesso(p.id), 'Acesso removido').then(() => { closeSheet(); rerender(); }).catch(() => {})) : null,
+    p && p.id !== me.id ? blocoExclusao('prof', p.id, 'profissional', () => S.excluirProfissional(p.id), () => { ativo.checked = false; }) : null);
+  sheet(p ? 'Editar profissional' : 'Novo profissional', body, h('button', { class: 'btn pri', onclick: salvar }, 'Salvar'));
 }

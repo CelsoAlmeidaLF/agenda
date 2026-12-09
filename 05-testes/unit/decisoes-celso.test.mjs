@@ -8,7 +8,7 @@ import { HorarioPassado } from '../../04-pwa/js/application/erros.js';
 const renata = (m) => m.app.clientes().find((c) => c.nome === 'Renata Oliveira');
 const base = (m) => { const camila = m.byNome('Camila Rocha'); return { camila, srv: m.app.servicos().find((s) => s.profs.includes(camila.id)) }; };
 
-test('R1: serviço sem preço dá "Informe o preço"; NaN é "Preço inválido"; 0 não vale mais (RN-65, 1.9.0)', async () => {
+test('R1: serviço sem preço dá "Informe o preço"; NaN é "Preço inválido"; 0 não vale mais (RN-67, 1.9.0)', async () => {
   const m = await prontoComoAdmin();
   const novo = { nome: 'Cortesia', categoria: 'Geral', duracao: 30, profs: [] };
   await assert.rejects(m.app.salvarServico({ ...novo, preco: null }), /Informe o preço/);

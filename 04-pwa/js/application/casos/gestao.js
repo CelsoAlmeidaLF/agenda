@@ -79,7 +79,7 @@ export function casosGestao(ctx, d) {
       await R.commit([{ put: 'est', obj: { ...est(), lockMin: m } }, audit('Alterou bloqueio automático', '', `${m} min`)]);
     },
 
-    // ---------- Serviços (RN-65) ----------
+    // ---------- Serviços (RN-67) ----------
     // "Quem executa" (profs) vazio = NINGUÉM agenda este serviço (RN-47, esquema 2). O vínculo é o mesmo de "Serviços que faz"
     // do profissional e vale nos dois sentidos: a ficha do profissional lê e grava este mesmo campo.
     async salvarServico(s) {
@@ -100,7 +100,7 @@ export function casosGestao(ctx, d) {
     },
 
     // ---------- Equipe ----------
-    // Campos novos (RN-64, RN-66, RN-67) só mudam quando vêm no pedido; ausentes mantêm o que o cadastro já tem.
+    // Campos novos (RN-66, RN-68, RN-69) só mudam quando vêm no pedido; ausentes mantêm o que o cadastro já tem.
     // `servIds` (serviços que o profissional faz) é gravado junto, na mesma transação, nos serviços (RN-47).
     async salvarProfissional(p) {
       need('gestao.equipe');

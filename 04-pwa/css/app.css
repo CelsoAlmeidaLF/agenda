@@ -2942,3 +2942,47 @@ button.prow:hover, button.srow:hover {
     gap: 10px;
   }
 }
+
+/* Folga e almoço fixos do profissional (RN-67): faixa bloqueada, sem horário clicável. Contraste AA com o texto escuro. */
+.fx {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 1;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 4px;
+  background: repeating-linear-gradient(135deg, #f1e4ea 0 6px, #e7d3dc 6px 7.2px);
+  color: #5a2a40;
+  font-size: 0.75rem;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.fx-almoco {
+  align-items: center;
+  padding-top: 0;
+}
+
+/* Relatório do fechamento do caixa (RN-68): imprime só o documento. */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+
+  .relatorio-cx, .relatorio-cx * {
+    visibility: visible;
+  }
+
+  .relatorio-cx {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+}

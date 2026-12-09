@@ -1,4 +1,4 @@
-// Gestão › Estabelecimento › Status dos agendamentos (RN-06): lista, ordem, status inicial e edição de cada status.
+// Configurações › Estabelecimento › Status dos agendamentos (RN-06): lista, ordem, status inicial e edição de cada status.
 // Toda a regra mora em application/casos/status.js; aqui só há interface. Erros do caso de uso aparecem no campo ou na folha.
 import { h, icon } from '../base.js';
 import { can } from '../../../../domain/permissoes.js';
@@ -33,7 +33,7 @@ const novoId = (p) => `${p}${++uid}`;
 export function registerStatus(app) {
   S = app;
   route('status', () => {
-    if (!can(S.me(), 'gestao.status')) return { title: 'Status dos agendamentos', back: 'gestao', body: emptyState('lock', 'Sem acesso', 'Peça ao gestor para liberar as Configurações do estabelecimento.') };
+    if (!can(S.me(), 'gestao.status')) return { title: 'Status dos agendamentos', back: 'configuracoes', body: emptyState('lock', 'Sem acesso', 'Peça ao gestor para liberar as Configurações do estabelecimento.') };
     const lista = h('ul', { class: 'card stlist' });
     const inicialBox = h('div', { class: 'card pad stack-s' });
     const aviso = h('p', { class: 'sr', role: 'status', 'aria-live': 'polite' });
@@ -52,7 +52,7 @@ export function registerStatus(app) {
       if (foco) (lista.querySelector(foco) || document.querySelector('.fab'))?.focus();
     };
     desenhar();
-    return { title: 'Status dos agendamentos', sub: S.est().nome, back: 'gestao', body, fab: { label: 'Novo status', onclick: () => editarStatus(null, () => desenhar('.nada')) } };
+    return { title: 'Status dos agendamentos', sub: S.est().nome, back: 'configuracoes', body, fab: { label: 'Novo status', onclick: () => editarStatus(null, () => desenhar('.nada')) } };
   });
 }
 

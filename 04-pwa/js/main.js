@@ -5,6 +5,8 @@
 import * as db from './adapters/out/indexeddb.js';
 import { createCofreCifrado } from './adapters/out/cofre-cifrado.js';
 import { relogioDoSistema, idsAleatorios } from './adapters/out/relogio.js';
+import { lerArquivoPlanilha, gerarModeloXlsx, gerarModeloCsv } from './adapters/out/planilhas/planilhas.js';
+import { suportaSeletorContatos, selecionarContatosDoCelular, classificarErroSeletorContatos } from './adapters/out/contatos-celular.js';
 import { createBiometriaWebAuthn } from './adapters/out/biometria-webauthn.js';
 import { createApp } from './application/app.js';
 import { can } from './domain/permissoes.js';
@@ -17,19 +19,22 @@ import { registerClientes } from './adapters/in/ui/telas/clientes.js';
 import { registerEquipe } from './adapters/in/ui/telas/equipe.js';
 import { registerFinanceiro } from './adapters/in/ui/telas/financeiro.js';
 import { registerGestao } from './adapters/in/ui/telas/gestao.js';
+import { registerConfiguracoes } from './adapters/in/ui/telas/configuracoes.js';
 import { registerStatus } from './adapters/in/ui/telas/status.js';
 import { registerProdutos } from './adapters/in/ui/telas/produtos.js';
 
-const VERSAO = '1.8.0';
+import { VERSAO } from './versao.js';
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); window.__stkInstalar = e; });
 const PUBLIC = new Set(['setup', 'login']);
 
-const app = createApp({ cofre: createCofreCifrado({ db }), relogio: relogioDoSistema, ids: idsAleatorios, biometria: createBiometriaWebAuthn({ nomeApp: 'Studio Agenda' }) });
+const app = createApp({ cofre: createCofreCifrado({ db }), relogio: relogioDoSistema, ids: idsAleatorios, biometria: createBiometriaWebAuthn({ nomeApp: 'Studio Agenda' }),
+  importacao: { lerArquivo: lerArquivoPlanilha, modeloXlsx: gerarModeloXlsx, modeloCsv: gerarModeloCsv, contatosSuporta: suportaSeletorContatos, contatosSelecionar: selecionarContatosDoCelular, contatosErro: classificarErroSeletorContatos } });
 
 // Bloquear apaga a chave da memória; recarregar a página descarta o resto (telas, rascunhos).
 function bloquear() { app.bloquear(); location.reload(); }
 
 registerAuth(app, { onLogin: () => { startIdleLock(); const r = current(); go(PUBLIC.has(r.name) ? 'agenda' : r.name, PUBLIC.has(r.name) ? {} : r.params); } });
-registerAgenda(app); registerComanda(app); registerClientes(app); registerEquipe(app); registerFinanceiro(app); registerGestao(app); registerProdutos(app); registerStatus(app);
+registerAgenda(app); registerComanda(app); registerClientes(app); registerEquipe(app); registerFinanceiro(app); registerGestao(app); registerProdutos(app); registerStatus(app); registerConfiguracoes(app);
 
 setNav(() => {
   if (!app.desbloqueado()) return null;
@@ -42,7 +47,7 @@ setNav(() => {
     item('financeiro', 'Financeiro', 'money', can(me, 'caixa.ver') || can(me, 'relatorios') || can(me, 'equipe.ver', { profId: me.id })),
     item('clientes', 'Clientes', 'clientes'),
     item('equipe', 'Equipe', 'equipe', can(me, 'equipe.ver', { profId: me.id }) || can(me, 'equipe.ver', {})),
-    item('gestao', 'Gestão', 'gestao'),
+    item('configuracoes', 'Configurações', 'gestao'),
     h('hr'),
     h('button', { class: 'nav-i lock', onclick: bloquear }, icon('lock', 24), h('span', null, 'Bloquear agora')),
     h('small', { class: 'ver' }, `Studio Agenda v${VERSAO}`));

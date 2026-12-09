@@ -132,8 +132,22 @@ export function casosSessao(ctx) {
       if (prob) throw new Error(prob);
       if (senha !== confirmacao) throw new Error('As duas senhas do backup não são iguais.');
       const texto = await R.exportBackup(senha);
-      await R.commit([audit('Exportou backup', '')]);
+      await R.commit([{ put: 'est', obj: { ...ctx.est(), ultimoBackup: agoraISO() } }, audit('Exportou backup', '')]);
       return texto;
+    },
+    // RN-73: lembrete de backup. 0 = desligado; senão avisa quando passam N dias do último backup (ou do primeiro uso, se nunca fez).
+    async salvarLembreteBackup(dias) {
+      need('seguranca');
+      if (![0, 7, 15, 30].includes(Number(dias))) throw new Error('Escolha desligado, 7, 15 ou 30 dias.');
+      await R.commit([{ put: 'est', obj: { ...ctx.est(), backupLembrete: Number(dias) } }, audit('Alterou lembrete de backup', '', Number(dias) ? `${dias} dias` : 'desligado')]);
+    },
+    lembreteBackup() {
+      const e = ctx.est();
+      const dias = e.backupLembrete ?? 7;
+      const base = e.ultimoBackup || e.usoDesde;
+      if (!dias || !base || !ctx.can('seguranca')) return { vencido: false, dias, ultimoBackup: e.ultimoBackup || null };
+      const passados = Math.floor((ctx.relogio.agora().getTime() - new Date(base).getTime()) / 86400000);
+      return { vencido: passados >= dias, dias, passados, ultimoBackup: e.ultimoBackup || null, nunca: !e.ultimoBackup };
     },
     // 0 = não é backup, 1 = formato antigo (pede o PIN da época), 2 = formato atual (pede a senha do backup).
     tipoBackup: (texto) => R.formatoBackup(texto),

@@ -38,11 +38,11 @@ async def principal():
     await p.teclar(PIN)
     await p.esperar("document.querySelector('.shell')", 60)
 
-    # ---- Service worker: v1.8.0 instalado com os 3 JS novos e funcionando offline
+    # ---- Service worker: v1.9.0 instalado com os 3 JS novos e funcionando offline
     sw = await p.js("""(async () => { const reg = await navigator.serviceWorker.ready; const ks = await caches.keys();
       const out = {}; for (const k of ks) out[k] = (await (await caches.open(k)).keys()).map(r => new URL(r.url).pathname); return { ativo: !!reg.active, chaves: ks, itens: out }; })()""")
-    chk('SW-01', 'service worker ativo e cache v1.8.0 criado', sw['ativo'] and any(k.endswith('v1.8.0') for k in sw['chaves']), sw['chaves'])
-    cache = next((v for k, v in sw['itens'].items() if k.endswith('v1.8.0')), [])
+    chk('SW-01', 'service worker ativo e cache v1.9.0 criado', sw['ativo'] and any(k.endswith('v1.9.0') for k in sw['chaves']), sw['chaves'])
+    cache = next((v for k, v in sw['itens'].items() if k.endswith('v1.9.0')), [])
     for f in ('/js/domain/status.js', '/js/application/casos/status.js', '/js/adapters/in/ui/telas/status.js'):
         chk('SW-02', f'{f} no cache', f in cache, len(cache))
     fonte = (Path(e2e_cdp.APP) / 'sw.js').read_text()

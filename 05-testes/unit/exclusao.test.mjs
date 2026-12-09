@@ -1,4 +1,4 @@
-// 1.9.0: exclusão de cliente, serviço, profissional e produto só sem histórico (RN-63). Rodar: node --test 05-testes/unit/exclusao.test.mjs
+// 1.9.0: exclusão de cliente, serviço, profissional e produto só sem histórico (RN-65). Rodar: node --test 05-testes/unit/exclusao.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { prontoComoAdmin, entrarComo, PIN_ADMIN } from './apoio.mjs';

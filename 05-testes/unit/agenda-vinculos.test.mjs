@@ -85,7 +85,7 @@ test('B5: cliente já gravado com DDI (dados antigos) é pego pela comparação 
   await assert.rejects(m.app.salvarCliente({ nome: 'Novo', cel: '11 97777-6666' }), /já existe um cliente/i);
 });
 
-test('B7: celular com letras, sem dígitos ou fora do formato é "Celular inválido"; vazio não vale mais (RN-62, 1.9.0)', async () => {
+test('B7: celular com letras, sem dígitos ou fora do formato é "Celular inválido"; vazio não vale mais (RN-64, 1.9.0)', async () => {
   const m = await prontoComoAdmin();
   await assert.rejects(m.app.salvarCliente({ nome: 'Xis', cel: 'abcdefghijk' }), /Celular inválido/);
   await assert.rejects(m.app.salvarCliente({ nome: 'Xis', cel: '11 9888a-7777' }), /Celular inválido/);

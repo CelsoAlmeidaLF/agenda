@@ -3,9 +3,9 @@ import { h, icon, today, toMin, fromMin, money, parseMoney, centsToInput, norm, 
 import { can } from '../../../../domain/permissoes.js';
 import { ehPago } from '../../../../domain/status.js';
 import { FORMAS, comandaTotals } from '../../../../domain/financeiro.js';
-import { isCelular } from '../../../../domain/validacao.js';
 import { NeedCaixa, HorarioPassado } from '../../../../application/erros.js';
-import { route, go, sheet, closeSheet, toast, erroCampo, run, field, input, select, avatar, pill, emptyState, dangerBtn, rerender } from '../kit.js';
+import { MODOS_COMISSAO, linhasEstornaveis, estornadoDoFechamento, saldoEstornavel } from '../../../../domain/estorno.js';
+import { route, go, sheet, closeSheet, toast, erroCampo, run, field, input, celularInput, select, avatar, pill, emptyState, dangerBtn, rerender } from '../kit.js';
 import { dayTitle, waLink, telLink } from './agenda.js';
 
 let S; // aplicação (casos de uso), injetada pela raiz de composição
@@ -74,14 +74,13 @@ export function registerComanda(app) {
     const di = input({ type: 'date', value: atual?.data || d, required: true });
     const hi = input({ type: 'time', value: atual?.hora || hora || '09:00', step: 300, required: true });
     const ps = select(profsOk.map((x) => [x.id, `${x.nome} · ${x.area}${favs.has(x.id) ? ' · favorito' : ''}${x.ativo === false ? ' (inativo)' : x.atende === false ? ' (não atende)' : ''}`]), atual?.profId || p || (profsOk.find((x) => x.id === me.id) || profsOk[0]).id);
-    const soDoProf = h('input', { type: 'checkbox', id: 'sdp', checked: true });
     const ss = select([], '');
     const precoI = can(me, 'preco.editar') ? input({ inputmode: 'decimal', placeholder: 'Preço do serviço' }) : null;
     const nota = h('textarea', { class: 'inp', maxlength: 300, rows: 2, placeholder: 'Notas internas (não aparecem para o cliente)' }, atual?.nota || '');
     const resumo = h('p', { class: 'muted small' });
     const fillSrv = () => {
       // O serviço atual do agendamento fica na lista mesmo inativo (marcado "(inativo)"); só os demais exigem ativo.
-      const lista = S.servicos(true).filter((s) => (s.id === atual?.srvId && s.ativo === false) || (s.ativo !== false && (!soDoProf.checked || !s.profs?.length || s.profs.includes(ps.value))))
+      const lista = S.servicos(true).filter((s) => (s.id === atual?.srvId && atual?.profId === ps.value) || (s.ativo !== false && (s.profs || []).includes(ps.value)))
         .map((s) => (s.ativo === false ? { ...s, nome: `${s.nome} (inativo)` } : s));
       const prev = ss.value || atual?.srvId;
       ss.replaceChildren(...groupOptions(lista));
@@ -90,11 +89,11 @@ export function registerComanda(app) {
     };
     const upd = () => {
       const s = S.servico(ss.value);
-      if (!s) { resumo.textContent = 'Nenhum serviço disponível para este profissional.'; return; }
+      if (!s) { resumo.textContent = 'Este profissional ainda não executa nenhum serviço. Vincule em Configurações › Serviços ou Profissionais.'; return; }
       if (precoI && !precoI.dataset.touched) precoI.value = centsToInput(atual?.srvId === s.id ? atual.preco : s.preco);
       resumo.textContent = `${s.duracao} min · termina às ${fromMin(toMin(hi.value || '00:00') + s.duracao)} · ${money(precoI ? parseMoney(precoI.value) : s.preco)}`;
     };
-    ps.addEventListener('change', fillSrv); soDoProf.addEventListener('change', fillSrv); ss.addEventListener('change', () => { if (precoI) delete precoI.dataset.touched; upd(); }); hi.addEventListener('input', upd);
+    ps.addEventListener('change', fillSrv); ss.addEventListener('change', () => { if (precoI) delete precoI.dataset.touched; upd(); }); hi.addEventListener('input', upd);
     precoI?.addEventListener('input', () => { precoI.dataset.touched = '1'; upd(); });
     fillSrv();
     const fav = cli ? h('button', { class: 'hbtn fav', type: 'button', 'aria-label': 'Profissional favorito do cliente', onclick: async () => {
@@ -129,7 +128,6 @@ export function registerComanda(app) {
         atual ? null : segTabs('servico', { d, h: hora, p }),
         h('div', { class: 'card pad row2' }, field('Data', di), field('Hora', hi)),
         h('div', { class: 'row-end' }, field('Profissional', ps), fav),
-        h('label', { class: 'chk', for: 'sdp' }, soDoProf, h('span', null, 'Mostrar só os serviços executados por este profissional')),
         field('Serviço', ss), precoI ? field('Preço (R$)', precoI) : null, resumo,
         field('Notas internas', nota),
         h('button', { class: 'btn pri block', type: 'submit' }, atual ? 'Salvar alterações' : 'Salvar na comanda')),
@@ -169,7 +167,9 @@ export function registerComanda(app) {
     let footer = null;
     if (c.status === 'aberta' && S.podeFechar(id)) footer = h('button', { class: 'bar pri', onclick: () => go('fechamento', { id }) }, h('span', null, 'Fechamento'), h('b', null, money(total)));
     else if (fech) footer = h('div', { class: 'stack-s' }, h('div', { class: 'bar okbar' + (fech.pendente ? ' pend' : '') }, h('span', null, `${fech.pendente ? `Pendente ${money(fech.pendente)}` : 'Pago'} · Fechamento nº ${String(fech.numero).padStart(6, '0')}`), h('b', null, money(fech.total))),
-      can(me, 'comanda.anular') ? dangerBtn('Anular fechamento', () => anular(fech.id), 'btn danger block') : null);
+      (fech.estornos || []).length ? h('p', { class: 'note', id: 'resumo-estornos' }, `Estornado ${money(estornadoDoFechamento(fech))} em ${fech.estornos.length} estorno(s). Ainda pode devolver ${money(saldoEstornavel(fech))}.`) : null,
+      can(me, 'comanda.anular') && !fech.anulado && saldoEstornavel(fech) > 0 ? h('button', { class: 'btn block', type: 'button', id: 'estornar-parcial', onclick: () => estornoSheet(fech) }, 'Estornar (parcial)') : null,
+      can(me, 'comanda.anular') && !(fech.estornos || []).length ? dangerBtn('Anular fechamento', () => anular(fech.id), 'btn danger block') : null);
     return {
       title: dayTitle(c.data), sub: 'Comanda', back: () => go('agenda', { d: c.data }), layout: 'largo',
       // Tela larga: os itens da comanda ficam em duas colunas.
@@ -263,6 +263,37 @@ export function registerComanda(app) {
   });
 }
 
+// Estorno parcial (RN-71): por item ou por valor, com motivo, forma de devolução e o que fazer com a comissão.
+function estornoSheet(fech, rasc = {}) {
+  const modo = select([['valor', 'Por valor'], ['itens', 'Por item']], rasc.modo || 'valor', { id: 'es-modo' });
+  const valor = input({ inputmode: 'decimal', placeholder: '0,00', id: 'es-valor', value: rasc.valor || '' });
+  const forma = select(Object.entries(FORMAS).filter(([k]) => k !== 'credito_cliente' || fech.cliId).map(([k, n]) => [k, k === 'credito_cliente' ? 'Crédito na conta do cliente' : n]), rasc.forma || 'dinheiro', { id: 'es-forma' });
+  const com = select([['proporcional', MODOS_COMISSAO.proporcional], ['integral', MODOS_COMISSAO.integral], ['nenhuma', MODOS_COMISSAO.nenhuma]], rasc.comissao || 'proporcional', { id: 'es-comissao' });
+  const motivo = input({ maxlength: 200, id: 'es-motivo', value: rasc.motivo || '' });
+  const disponiveis = linhasEstornaveis(fech);
+  const marcados = new Set(rasc.itens || []);
+  const lista = h('div', { class: 'card' }, disponiveis.map((l) => {
+    const cb = h('input', { type: 'checkbox', value: l.itemId, checked: marcados.has(l.itemId), onchange: () => { cb.checked ? marcados.add(l.itemId) : marcados.delete(l.itemId); calc(); } });
+    return h('label', { class: 'chk' }, cb, h('span', null, `${l.nome} · ${money(l.preco - (l.desconto || 0))}`));
+  }));
+  const info = h('p', { class: 'small', id: 'es-info', 'aria-live': 'polite' });
+  const dados = () => ({ modo: modo.value, itens: [...marcados], valor: parseMoney(valor.value), forma: forma.value, motivo: motivo.value, comissao: com.value });
+  const calc = () => {
+    lista.hidden = modo.value !== 'itens'; campoValor.hidden = modo.value !== 'valor';
+    try { const pl = S.previaEstorno(fech.id, dados()); info.textContent = `Devolve ${money(pl.valor)}${pl.comissoes.length ? ` e retira ${money(pl.comissoes.reduce((a, x) => a + x.valor, 0))} de comissão` : ' e não mexe na comissão'}.`; }
+    catch (e) { info.textContent = e.message; }
+  };
+  const campoValor = field('Valor a devolver (R$)', valor, `Ainda pode devolver até ${money(saldoEstornavel(fech))}.`);
+  for (const el of [modo, valor, forma, com]) el.addEventListener(el === valor ? 'input' : 'change', calc);
+  sheet('Estornar fechamento', h('div', { class: 'stack' }, field('Como estornar', modo), campoValor, lista, field('Devolver por', forma), field('Comissão dos profissionais', com, 'Decisão do gestor: devolve toda a comissão, só a parte proporcional ao valor estornado, ou nenhuma.'),
+    field('Motivo', motivo, '3 a 200 caracteres.'), info, h('p', { class: 'small muted' }, 'O valor sai do caixa de hoje, com referência a este fechamento. Se o caixa de hoje estiver fechado, não é possível estornar.')),
+    h('button', { class: 'btn pri', type: 'button', id: 'es-confirmar', onclick: async () => {
+      try { await S.estornarFechamento(fech.id, dados()); closeSheet(); toast('Estorno registrado', true); rerender(); }
+      catch (e) { if (e instanceof NeedCaixa) abrirCaixaSheet(e.data, () => estornoSheet(fech, dados())); else toast(e.message); }
+    } }, 'Confirmar estorno'));
+  calc();
+}
+
 // O estorno sai do caixa de hoje; se ele não foi aberto, pede a abertura e tenta de novo.
 async function anular(fechId) {
   try { await S.anularFechamento(fechId); toast('Fechamento anulado e valores estornados', true); rerender(); }
@@ -307,7 +338,7 @@ function produtoForm({ d, p, atual }) {
   const lista = S.produtosAVenda();
   const topo = atual ? null : segTabs('produto', { d, p });
   if (!vendedores.length) return { title: 'Adicionar à comanda…', sub: nomeCli, back: true, body: h('div', { class: 'stack' }, topo, emptyState('lock', 'Sem permissão para lançar produtos', 'Peça ao gestor para liberar "Gestão dos produtos nos agendamentos".')) };
-  if (!lista.length) return { title: 'Adicionar à comanda…', sub: nomeCli, back: true, body: h('div', { class: 'stack' }, topo, emptyState('cart', 'Nenhum produto à venda', 'Cadastre produtos e ative a venda em Gestão › Lista de produtos.')) };
+  if (!lista.length) return { title: 'Adicionar à comanda…', sub: nomeCli, back: true, body: h('div', { class: 'stack' }, topo, emptyState('cart', 'Nenhum produto à venda', 'Cadastre produtos e ative a venda em Configurações › Lista de produtos.')) };
   const groups = new Map();
   for (const x of lista) { if (!groups.has(x.categoria)) groups.set(x.categoria, []); groups.get(x.categoria).push(x); }
   const ps = h('select', { class: 'inp' }, [...groups].map(([cat, xs]) => h('optgroup', { label: cat }, xs.map((x) => h('option', { value: x.id, selected: atual?.prodId === x.id }, `${x.nome} · ${money(x.venda.preco)}`)))));
@@ -346,16 +377,15 @@ function statusSheet(it) {
 }
 
 function novoClienteSheet(nome, cel, seguir) {
-  const n = input({ value: nome, maxlength: 80, required: true });
-  const t = input({ value: cel, inputmode: 'tel', maxlength: 20, placeholder: '(11) 90000-0000' });
-  sheet('Novo cliente', h('div', { class: 'stack' }, field('Nome', n), field('Celular (opcional)', t)),
+  const n = input({ value: nome, maxlength: 120, required: true });
+  const t = celularInput({ value: cel, required: true });
+  sheet('Novo cliente', h('div', { class: 'stack' }, field('Nome', n, 'De 3 a 120 caracteres.'), field('Celular', t, '(DDD) 9XXXX-XXXX. É obrigatório e único por cliente.')),
     h('button', { class: 'btn pri', onclick: () => {
-      if (!n.value.trim()) return erroCampo(n, 'Informe o nome do cliente.');
+      if (n.value.trim().length < 3) return erroCampo(n, 'O nome precisa ter de 3 a 120 caracteres.');
       const d = onlyDigits(t.value);
-      if (t.value.trim() && !d) return erroCampo(t, 'Celular inválido. Use DDD + número, por exemplo (11) 90000-0000.');
-      if (d && !isCelular(d)) return erroCampo(t, 'Celular inválido. Use DDD + número, por exemplo (11) 90000-0000.');
-      if (d && S.celularEmUso(d)) return erroCampo(t, 'Já existe um cliente com este celular. Procure-o na busca.');
-      closeSheet(); seguir({ novoNome: n.value.trim(), novoCel: t.value }); // o caso de uso valida e normaliza (letras, DDI)
+      if (!/^[1-9]{2}9\d{8}$/.test(d)) return erroCampo(t, 'Celular inválido. Use (DDD) 9XXXX-XXXX, por exemplo (11) 91234-5678.');
+      if (S.celularEmUso(d)) return erroCampo(t, 'Já existe um cliente com este celular. Procure-o na busca.');
+      closeSheet(); seguir({ novoNome: n.value.trim(), novoCel: t.value });
     } }, 'Continuar'));
 }
 

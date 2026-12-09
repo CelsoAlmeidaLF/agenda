@@ -2,7 +2,7 @@
 tipo: guia-de-testes
 data: 2026-11-26
 autor: Paulo (Tech Lead)
-status: vigente (v1.8.0)
+status: vigente (v1.9.0)
 ---
 
 # Testes — Agenda genérica (Studio Agenda)
@@ -54,6 +54,12 @@ Cada e2e sobe o próprio servidor estático e um Chrome headless com a CSP ativa
 | `e2e_backup_cdp.py` | exportar com senha, restaurar com sessão aberta, Esqueci o PIN (arquivo inválido, senha errada, senha certa) e APAGAR TUDO | para no primeiro erro |
 | `e2e_regressao_cdp.py` | achados U-01 a U-17 e S-11 de 26/11 (foco, contraste, toque, aviso de bloqueio, antienquadramento) | PASS/FAIL por achado; código 1 se algum falhar |
 | `e2e_status_cdp.py` | tela Status dos agendamentos (RN-06, v1.8.0): lugar no menu, lista, ordem por botões, status inicial, edição, contraste, transições, desativar, excluir, foco, 360 e 320px | PASS/FAIL por check; código 1 se algum falhar |
+| `unit/cadastros-servico-prof.test.mjs` (20), `unit/cadastro-cliente.test.mjs` (9) | RN-64, RN-66, RN-67, RN-68, RN-69 e RN-47: validações de serviço, profissional e cliente, migração do esquema 2, comissão por serviço, folga e almoço | idem |
+| `unit/exclusao.test.mjs` (10) | RN-65: exclusão só sem histórico, profissional não exclui a si mesmo, auditoria, vínculos desfeitos | idem |
+| `unit/caixa-fechamento.test.mjs` (12) | RN-70: esperado por forma, diferença com motivo, dia travado em lançamento, pagamento e fechamento, reabertura de gestor, comanda aberta, relatório | idem |
+| `unit/estorno-parcial.test.mjs` (16) | RN-71: estorno por item e por valor, comissão integral, proporcional e nenhuma, forma de devolução, dia fechado, anulação total, relatório do mês | idem |
+| `unit/importacao.test.mjs` (6), `unit/planilhas-adaptador.test.mjs` (5), `unit/lembrete-backup.test.mjs` (3) | RN-72 e RN-73: planejar e importar clientes, serviços e profissionais, leitura de csv, vCard, JSON e Google, limites e defesas, lembrete de backup | idem |
+| `e2e_v190_cdp.py` | v1.9.0 em 360 px: Configurações, cliente com máscara e exclusão, folga e almoço na grade, fechamento do caixa, relatório, reabertura, estorno parcial, importação, lembrete de backup e rolagem horizontal | PASS/FAIL por check; código 1 se algum falhar |
 | `e2e_crud_cdp.py` | CRUD de serviços, profissionais, clientes e agendamentos (criar, remarcar, cancelar, conflitos, vínculos, persistência) | ver abaixo |
 | `legado/` | scripts Playwright da v1.0.0 | não rodam mais; só histórico |
 
@@ -82,5 +88,5 @@ Próximo passo sugerido para o QA: um teste unitário por CA descoberto (CA-02, 
 ## Antes de publicar
 
 1. `05-testes/rodar.sh` com `RESULTADO: TUDO OK`.
-2. Versão igual em `04-pwa/js/main.js` (`VERSAO`) e `04-pwa/sw.js` (`VERSION`), com a entrada no `CHANGELOG.md`.
+2. Versão igual em `04-pwa/js/versao.js` (`VERSAO`) e `04-pwa/sw.js` (`VERSION`), com a entrada no `CHANGELOG.md`.
 3. Arquivo novo em `04-pwa/js/` precisa entrar no `SHELL` do `sw.js`, senão funciona online e quebra offline. Hoje nenhum teste confere isso (achado T-15).

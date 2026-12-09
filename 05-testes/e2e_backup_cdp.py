@@ -57,12 +57,18 @@ async def entrar(p):
     await p.esperar("document.querySelector('.shell')", 40)
 
 
+_CEL = 0
+
+
 async def criar_cliente(p, nome):
     await p.ir('#/clientes')
     await p.esperar("document.querySelector('.fab')")
     await p.clicar('.fab')
     await p.esperar("document.querySelector('.sheet-root input.inp')")
     await p.preencher('.sheet-root input.inp', nome, 0)
+    global _CEL
+    _CEL += 1  # RN-64: celular obrigatório e único
+    await p.preencher('.sheet-root input.inp', f'1191111{_CEL:04d}', 1)
     await p.clicar('.sheet-root .sheet-f .btn.pri')
     await p.esperar("location.hash.startsWith('#/cliente?')")
 
@@ -91,7 +97,7 @@ async def principal():
     await criar_cliente(p, 'QA Antes Do Backup')
 
     # --- Exportar: regras da senha e conteúdo do arquivo
-    await p.ir('#/seguranca')
+    await p.ir('#/backup')
     await p.esperar("document.body.innerText.includes('Baixar backup criptografado')")
     await p.js("""window.__bk = null; const o = URL.createObjectURL.bind(URL);
       URL.createObjectURL = (b) => { b.text().then(t => { window.__bk = t; }); return o(b); }""")
@@ -118,7 +124,7 @@ async def principal():
     # --- Restaurar pela Segurança (sessão aberta): substitui os dados atuais
     await criar_cliente(p, 'QA Depois Do Backup')
     assert await tem_cliente(p, 'QA Depois Do Backup')
-    await p.ir('#/seguranca')
+    await p.ir('#/backup')
     await p.esperar("document.querySelector('input[type=file]')")
     await anexar(p, bk)
     await p.esperar("document.body.innerText.includes('Senha do backup a restaurar')")
@@ -128,7 +134,7 @@ async def principal():
     await aviso(p, 'não abre este backup')
     await p.esperar("!document.querySelector('.toast')", 15)  # a verificação anterior terminou
     assert await tem_cliente(p, 'QA Depois Do Backup'), 'senha errada não pode alterar os dados'
-    await p.ir('#/seguranca')
+    await p.ir('#/backup')
     await anexar(p, bk)
     await campo(p, 'Senha do backup a restaurar', SENHA)
     await campo(p, 'Seu PIN (confirma a restauração)', PIN)

@@ -3,9 +3,10 @@ import { h, icon, money, parseMoney, fmtPhone, fmtDate, toMin, fromMin, norm, on
 import { can } from '../../../../domain/permissoes.js';
 import { FORMAS, FORMAS_CAIXA } from '../../../../domain/financeiro.js';
 import { NeedCaixa } from '../../../../application/erros.js';
-import { route, go, sheet, closeSheet, toast, run, field, input, select, avatar, pill, emptyState, tabs, rerender, dangerBtn, telaLarga } from '../kit.js';
+import { route, go, sheet, closeSheet, toast, run, field, input, celularInput, select, avatar, pill, emptyState, tabs, rerender, dangerBtn, telaLarga } from '../kit.js';
 import { waLink, telLink } from './agenda.js';
 import { abrirCaixaSheet } from './comanda.js';
+import { blocoExclusao } from './gestao.js';
 
 let S; // aplicação (casos de uso), injetada pela raiz de composição
 
@@ -88,7 +89,7 @@ function visaoCliente(c, podeContato) {
   };
   return h('div', { class: 'stack' },
     h('div', { class: 'card pad' }, h('h3', { class: 'ch' }, icon('clientes', 22), 'Dados do cliente'),
-      podeContato ? h('div', { class: 'vis-h' }, h('div', null, h('small', { class: 'muted' }, 'Celular'), h('div', null, c.cel ? fmtPhone(c.cel) : '—'), c.email ? h('small', null, c.email) : null),
+      podeContato ? h('div', { class: 'vis-h' }, h('div', null, h('small', { class: 'muted' }, 'Celular'), h('div', null, c.cel ? fmtPhone(c.cel) : '—'), c.email ? h('small', null, c.email) : null, c.aniversario ? h('small', null, `Aniversário: ${c.aniversario}`) : null),
         c.cel ? h('div', { class: 'acts-row' }, h('a', { class: 'circ wa', href: waLink(c.cel, `Olá, ${c.nome.split(' ')[0]}!`), target: '_blank', rel: 'noopener noreferrer', 'aria-label': 'WhatsApp' }, icon('whats', 22)), h('a', { class: 'circ tel', href: telLink(c.cel), 'aria-label': 'Ligar' }, icon('phone', 22))) : null)
         : h('p', { class: 'muted small' }, 'Você não tem permissão para ver os contatos deste cliente.'),
       c.obs ? h('p', { class: 'note' }, c.obs) : null,
@@ -143,14 +144,17 @@ export function editarCliente(c) {
   const meu = c ? S.ehMeuCliente(c.id) : false;
   if (c ? !can(me, 'cliente.editar', { ehMeuCliente: meu }) : !can(me, 'cliente.criar')) return toast('Você não tem permissão para editar este cliente.');
   const podeContato = !c || can(me, 'cliente.contatos', { ehMeuCliente: meu });
-  const n = input({ value: c?.nome || '', maxlength: 80, required: true });
-  const cel = input({ value: c?.cel ? fmtPhone(c.cel) : '', inputmode: 'tel', maxlength: 20, disabled: !podeContato, placeholder: '(11) 90000-0000' });
+  const n = input({ value: c?.nome || '', maxlength: 120, required: true });
+  const cel = celularInput({ value: c?.cel ? fmtPhone(c.cel) : '', disabled: !podeContato, required: true });
   const em = input({ value: c?.email || '', type: 'email', maxlength: 120, disabled: !podeContato });
-  const obs = h('textarea', { class: 'inp', rows: 3, maxlength: 500, placeholder: 'Preferências, alergias a produtos…' }, c?.obs || '');
-  sheet(c ? 'Editar cliente' : 'Novo cliente', h('div', { class: 'stack' }, field('Nome', n), h('div', { class: 'row2' }, field('Celular', cel), field('E-mail', em)), field('Observações (só a equipe vê)', obs)),
+  const niv = input({ value: c?.aniversario || '', maxlength: 10, inputmode: 'numeric', placeholder: 'dd/mm ou dd/mm/aaaa' });
+  const obs = h('textarea', { class: 'inp', rows: 3, maxlength: 5000, placeholder: 'Preferências, alergias a produtos…' }, c?.obs || '');
+  sheet(c ? 'Editar cliente' : 'Novo cliente', h('div', { class: 'stack' }, field('Nome', n, 'De 3 a 120 caracteres.'), h('div', { class: 'row2' }, field('Celular', cel, c && !c.cel ? 'Este cadastro é antigo e está sem celular: informe um para salvar.' : '(DDD) 9XXXX-XXXX. Cada celular só pode ter um cliente.'), field('E-mail (opcional)', em)),
+    field('Aniversário (opcional)', niv), field('Observações (só a equipe vê)', obs),
+    c ? blocoExclusao('cli', c.id, 'cliente', () => S.excluirCliente(c.id), null) : null),
     [c && c.ativo === false ? dangerBtn('Reativar', () => run(() => S.reativarCliente(c.id), 'Cliente reativado').then(() => { closeSheet(); go('cliente', { id: c.id }); }).catch(() => {}), 'btn')
       : c ? dangerBtn('Inativar', () => run(() => S.inativarCliente(c.id), 'Cliente inativado').then(() => { closeSheet(); go('clientes'); }).catch(() => {})) : null,
-      h('button', { class: 'btn pri', onclick: async () => { const r = await run(() => S.salvarCliente({ id: c?.id, nome: n.value, cel: cel.value, email: em.value, obs: obs.value }), 'Cliente salvo').catch(() => null); if (r) { closeSheet(); go('cliente', { id: r.id }); } } }, 'Salvar')]);
+      h('button', { class: 'btn pri', onclick: async () => { const r = await run(() => S.salvarCliente({ id: c?.id, nome: n.value, cel: cel.value, email: em.value, obs: obs.value, aniversario: niv.value }), 'Cliente salvo').catch(() => null); if (r) { closeSheet(); go('cliente', { id: r.id }); } } }, 'Salvar')]);
 }
 
 function lancarSheet(c, tipo) {

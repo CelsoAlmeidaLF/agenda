@@ -1,13 +1,14 @@
-// Gestão › Produtos: lista, ficha (informações, consumo, venda) e comissões de venda (RN-54 a RN-59).
+// Configurações › Produtos: lista, ficha (informações, consumo, venda) e comissões de venda (RN-54 a RN-59).
 import { h, icon, money, parseMoney, centsToInput, fmtDateTime, norm } from '../base.js';
 import { can } from '../../../../domain/permissoes.js';
 import { UNIDADES_CONSUMO } from '../../../../domain/financeiro.js';
+import { blocoExclusao } from './gestao.js';
 import { route, go, sheet, closeSheet, toast, erroCampo, run, field, input, select, emptyState, rerender, pill, avatar, telaLarga } from '../kit.js';
 
 let S; // aplicação (casos de uso), injetada pela raiz de composição
 
 const ATIVO = '#16a34a', INATIVO = '#7d7f86';
-const deny = (t) => ({ title: t, back: 'gestao', body: emptyState('lock', 'Sem permissão', 'Peça ao gestor para liberar o acesso.') });
+const deny = (t) => ({ title: t, back: 'configuracoes', body: emptyState('lock', 'Sem permissão', 'Peça ao gestor para liberar o acesso.') });
 
 export function registerProdutos(app) {
   S = app;
@@ -18,9 +19,9 @@ export function registerProdutos(app) {
     const fab = { label: 'Novo produto', onclick: () => infoSheet(null) };
     const sub = `${S.produtos(true).length} cadastrados`;
     // Tela larga: lista à esquerda e a ficha escolhida à direita.
-    if (telaLarga()) return { title: 'Produtos', sub, back: 'gestao', layout: 'largo', fab,
+    if (telaLarga()) return { title: 'Produtos', sub, back: 'configuracoes', layout: 'largo', fab,
       body: h('div', { class: 'split' }, h('div', { class: 'mestre' }, listaProdutos(q, null)), h('div', { class: 'card' }, emptyState('box', 'Escolha um produto', 'A ficha aparece aqui, ao lado da lista.'))) };
-    return { title: 'Produtos', sub, back: 'gestao', body: listaProdutos(q, null), fab };
+    return { title: 'Produtos', sub, back: 'configuracoes', body: listaProdutos(q, null), fab };
   });
 
   // ---------- Ficha do produto ----------
@@ -29,7 +30,7 @@ export function registerProdutos(app) {
     const p = S.produto(id);
     if (!p) return { title: 'Produto', back: 'produtos', body: emptyState('box', 'Produto não encontrado', '') };
     const ficha = fichaProduto(p);
-    if (telaLarga()) return { title: 'Produtos', sub: p.nome, back: 'gestao', layout: 'largo', fab: { label: 'Novo produto', onclick: () => infoSheet(null) },
+    if (telaLarga()) return { title: 'Produtos', sub: p.nome, back: 'configuracoes', layout: 'largo', fab: { label: 'Novo produto', onclick: () => infoSheet(null) },
       body: h('div', { class: 'split' }, h('div', { class: 'mestre' }, listaProdutos('', p.id)), h('div', { class: 'detalhe' }, ficha)) };
     return { title: 'Ficha do produto', back: 'produtos', body: ficha };
   });
@@ -92,6 +93,7 @@ function fichaProduto(p) {
     h('button', { class: 'card navrow', onclick: () => go('produto-comissoes', { id: p.id }) },
       h('span', { class: 'sec-t' }, icon('equipe', 20), h('span', null, h('b', null, 'Comissões de venda'), h('small', { class: 'muted block' }, nCom ? `${nCom} profissional(is) com comissão` : 'Nenhum profissional com comissão'))), icon('right', 16, 'chev')),
     h('button', { class: 'btn block ' + (p.ativo === false ? 'pri' : 'danger'), onclick: () => run(() => S.alternarProduto(p.id), p.ativo === false ? 'Produto ativado' : 'Produto desativado').then(rerender).catch(() => {}) }, p.ativo === false ? 'Ativar produto' : 'Desativar produto'),
+    blocoExclusao('prod', p.id, 'produto', () => S.excluirProduto(p.id), null),
     h('div', { class: 'meta muted small' },
       h('p', null, `Produto #${p.codigo}`),
       h('p', null, `Criado em ${fmtDateTime(p.criadoEm)} · Por ${S.nomeProf(p.criadoPor)}`),

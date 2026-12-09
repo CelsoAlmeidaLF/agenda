@@ -105,7 +105,7 @@ function recovery() {
     });
     sheet('Esqueci o PIN', h('div', { class: 'stack' },
       h('p', null, 'Por segurança, o PIN não pode ser recuperado: ele é a chave que abre os dados criptografados.'),
-      h('p', null, h('b', null, '1. '), 'Peça a um gestor que entre e redefina o seu PIN em Gestão › Equipe.'),
+      h('p', null, h('b', null, '1. '), 'Peça a um gestor que entre e redefina o seu PIN em Configurações › Equipe.'),
       h('p', null, h('b', null, '2. '), 'Ou restaure um backup. É preciso a senha do backup (definida ao exportar); backups antigos pedem o PIN de um profissional da época. Sem a senha, o arquivo não abre.'),
       file, senha,
       h('button', { class: 'btn', onclick: async () => {

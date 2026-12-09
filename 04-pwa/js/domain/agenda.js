@@ -50,7 +50,7 @@ export function conflitosAoOcupar({ items, statusId, statusLista, desde }) {
   return out.sort((x, y) => (x.item.data + x.item.hora).localeCompare(y.item.data + y.item.hora));
 }
 
-// RN-67: folga semanal e almoço fixo do profissional. Somam-se ao horário do estúdio e aos bloqueios pontuais.
+// RN-69: folga semanal e almoço fixo do profissional. Somam-se ao horário do estúdio e aos bloqueios pontuais.
 // Devolve as faixas indisponíveis do dia em minutos: { tipo: 'folga' | 'almoco', ini, fim }. Folga = o dia todo.
 // O almoço padrão é o do estúdio (a pausa entre os intervalos do horário de funcionamento, que já fecha a agenda); quem
 // tem horário próprio (`prof.almoco`) soma o dele.

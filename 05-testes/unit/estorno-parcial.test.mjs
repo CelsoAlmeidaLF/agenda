@@ -1,4 +1,4 @@
-// 1.9.0: estorno parcial (RN-69), junto da anulação total que já existia (RN-36). Rodar: node --test 05-testes/unit/estorno-parcial.test.mjs
+// 1.9.0: estorno parcial (RN-71), junto da anulação total que já existia (RN-36). Rodar: node --test 05-testes/unit/estorno-parcial.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { prontoComoAdmin, entrarComo, PIN_ADMIN } from './apoio.mjs';

@@ -1,4 +1,4 @@
-// 1.9.0: fechamento do caixa do dia (RN-68). Rodar: node --test 05-testes/unit/caixa-fechamento.test.mjs
+// 1.9.0: fechamento do caixa do dia (RN-70). Rodar: node --test 05-testes/unit/caixa-fechamento.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { prontoComoAdmin, entrarComo, PIN_ADMIN } from './apoio.mjs';
@@ -24,7 +24,7 @@ async function diaMovimentado() {
   return { m, camila, a, b, dinheiroEsperado: 10000 + a.preco - 2000, pixEsperado: b.preco + 1000 };
 }
 
-test('RN-68: esperado em dinheiro = inicial + entradas - saídas; as demais formas pelos pagamentos do dia', async () => {
+test('RN-70: esperado em dinheiro = inicial + entradas - saídas; as demais formas pelos pagamentos do dia', async () => {
   const { m, dinheiroEsperado, pixEsperado } = await diaMovimentado();
   const p = m.app.previaFechamentoCaixa(DIA);
   assert.equal(p.esperado.dinheiro, dinheiroEsperado);
@@ -37,7 +37,7 @@ test('RN-68: esperado em dinheiro = inicial + entradas - saídas; as demais form
   assert.equal(p.fechado, null);
 });
 
-test('RN-68: contado igual ao esperado fecha sem motivo; diferença exige motivo de 3 a 200 caracteres', async () => {
+test('RN-70: contado igual ao esperado fecha sem motivo; diferença exige motivo de 3 a 200 caracteres', async () => {
   const { m, dinheiroEsperado } = await diaMovimentado();
   await assert.rejects(m.app.fecharCaixa({ data: DIA, contado: dinheiroEsperado - 500 }), /motivo da diferença/);
   await assert.rejects(m.app.fecharCaixa({ data: DIA, contado: dinheiroEsperado - 500, motivo: 'ab' }), /de 3 a 200/);
@@ -50,7 +50,7 @@ test('RN-68: contado igual ao esperado fecha sem motivo; diferença exige motivo
   assert.equal(f.esperado.dinheiro, dinheiroEsperado);
 });
 
-test('RN-68: sobra e falta são calculadas com sinal e guardam o motivo', async () => {
+test('RN-70: sobra e falta são calculadas com sinal e guardam o motivo', async () => {
   const { m, dinheiroEsperado } = await diaMovimentado();
   const f = await m.app.fecharCaixa({ data: DIA, contado: dinheiroEsperado - 350, motivo: 'troco errado' });
   assert.equal(f.diferenca, -350);
@@ -60,7 +60,7 @@ test('RN-68: sobra e falta são calculadas com sinal e guardam o motivo', async 
   assert.match(aud.detalhe, /diferença/);
 });
 
-test('RN-68: caixa fechado trava o dia: lançamento, fechamento de comanda, crédito, conta de profissional e anulação', async () => {
+test('RN-70: caixa fechado trava o dia: lançamento, fechamento de comanda, crédito, conta de profissional e anulação', async () => {
   const { m, camila, dinheiroEsperado } = await diaMovimentado();
   const srv = m.app.servicos().find((s) => s.profs.includes(camila.id));
   const aberta = await m.app.agendar({ cliId: renata(m).id, data: DIA, hora: '15:00', profId: camila.id, srvId: srv.id });
@@ -78,7 +78,7 @@ test('RN-68: caixa fechado trava o dia: lançamento, fechamento de comanda, cré
   assert.match(new CaixaFechado(DIA).message, /22\/10\/2026/);
 });
 
-test('RN-68: o fechamento da comanda em outro dia (data diferente) continua valendo; só o dia fechado trava', async () => {
+test('RN-70: o fechamento da comanda em outro dia (data diferente) continua valendo; só o dia fechado trava', async () => {
   const { m, camila, dinheiroEsperado } = await diaMovimentado();
   const srv = m.app.servicos().find((s) => s.profs.includes(camila.id));
   const aberta = await m.app.agendar({ cliId: renata(m).id, data: DIA, hora: '16:00', profId: camila.id, srvId: srv.id });
@@ -88,7 +88,7 @@ test('RN-68: o fechamento da comanda em outro dia (data diferente) continua vale
   assert.equal(f.data, '2026-10-23');
 });
 
-test('RN-68: comanda aberta no dia pede confirmação antes de fechar o caixa (fechar mesmo assim ou cancelar)', async () => {
+test('RN-70: comanda aberta no dia pede confirmação antes de fechar o caixa (fechar mesmo assim ou cancelar)', async () => {
   const { m, camila, dinheiroEsperado } = await diaMovimentado();
   const srv = m.app.servicos().find((s) => s.profs.includes(camila.id));
   await m.app.agendar({ cliId: renata(m).id, data: DIA, hora: '14:00', profId: camila.id, srvId: srv.id });
@@ -101,7 +101,7 @@ test('RN-68: comanda aberta no dia pede confirmação antes de fechar o caixa (f
   assert.equal(f.comandasAbertas, 1);
 });
 
-test('RN-68: comanda sem item a cobrar (cancelado) não conta como aberta', async () => {
+test('RN-70: comanda sem item a cobrar (cancelado) não conta como aberta', async () => {
   const { m, camila, dinheiroEsperado } = await diaMovimentado();
   const srv = m.app.servicos().find((s) => s.profs.includes(camila.id));
   const it = await m.app.agendar({ cliId: renata(m).id, data: DIA, hora: '14:00', profId: camila.id, srvId: srv.id });
@@ -110,7 +110,7 @@ test('RN-68: comanda sem item a cobrar (cancelado) não conta como aberta', asyn
   await m.app.fecharCaixa({ data: DIA, contado: dinheiroEsperado });
 });
 
-test('RN-68: só gestor reabre, com motivo; fica na auditoria e no histórico do dia; depois lança e fecha de novo', async () => {
+test('RN-70: só gestor reabre, com motivo; fica na auditoria e no histórico do dia; depois lança e fecha de novo', async () => {
   const { m, dinheiroEsperado } = await diaMovimentado();
   await m.app.fecharCaixa({ data: DIA, contado: dinheiroEsperado - 100, motivo: 'faltou troco' });
   const recep = await m.app.salvarProfissional({ nome: 'Recepcionista', comissao: 0 });
@@ -136,7 +136,7 @@ test('RN-68: só gestor reabre, com motivo; fica na auditoria e no histórico do
   assert.equal(m.app.caixaDia(DIA).reaberturas.length, 1);
 });
 
-test('RN-68: permissões do fechamento e da reabertura', () => {
+test('RN-70: permissões do fechamento e da reabertura', () => {
   const ger = { id: 'g', perm: { ...PERM_RECEPCAO, gestao_equipe: 1, gestao_perm: true } };
   assert.equal(can({ id: 'r', perm: PERM_RECEPCAO }, 'caixa.fechar'), true);
   assert.equal(can({ id: 'r', perm: PERM_RECEPCAO }, 'caixa.reabrir'), false);
@@ -145,7 +145,7 @@ test('RN-68: permissões do fechamento e da reabertura', () => {
   assert.equal(can({ id: 'p', perm: { ...PERM_PROFISSIONAL, gestao_equipe: 1, gestao_perm: true } }, 'caixa.reabrir'), false); // gestor sem acesso de edição ao caixa
 });
 
-test('RN-68: regras de entrada: sem caixa aberto, dia futuro, fechamento desligado', async () => {
+test('RN-70: regras de entrada: sem caixa aberto, dia futuro, fechamento desligado', async () => {
   const m = await prontoComoAdmin();
   await assert.rejects(m.app.fecharCaixa({ data: DIA, contado: 0 }), /Abra o caixa/);
   await m.app.abrirCaixa(DIA, 0);
@@ -156,7 +156,7 @@ test('RN-68: regras de entrada: sem caixa aberto, dia futuro, fechamento desliga
   assert.equal((await m.app.lancarCaixa({ data: DIA, tipo: 'entrada', valor: 100, forma: 'dinheiro', desc: 'x' })), undefined);
 });
 
-test('RN-68: dia fechado sem movimento fecha com contado zero; abrir de novo um dia fechado continua recusado', async () => {
+test('RN-70: dia fechado sem movimento fecha com contado zero; abrir de novo um dia fechado continua recusado', async () => {
   const m = await prontoComoAdmin();
   await m.app.abrirCaixa(DIA, 5000);
   await assert.rejects(m.app.fecharCaixa({ data: DIA, contado: 0 }), /motivo/);
@@ -166,7 +166,7 @@ test('RN-68: dia fechado sem movimento fecha com contado zero; abrir de novo um 
   await assert.rejects(m.app.lancarCaixa({ data: '2026-10-24', tipo: 'entrada', valor: 1, forma: 'pix', desc: 'x' }), NeedCaixa);
 });
 
-test('RN-68: relatório do fechamento traz abertura, esperado por forma, contado, diferença, motivo, movimentos e reaberturas', async () => {
+test('RN-70: relatório do fechamento traz abertura, esperado por forma, contado, diferença, motivo, movimentos e reaberturas', async () => {
   const { m, dinheiroEsperado } = await diaMovimentado();
   await m.app.fecharCaixa({ data: DIA, contado: dinheiroEsperado + 200, motivo: 'gorjeta no caixa' });
   const r = m.app.relatorioFechamentoCaixa(DIA);

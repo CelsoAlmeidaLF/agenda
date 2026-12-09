@@ -19,7 +19,7 @@ export function casosAgenda(ctx, d) {
 
   return {
     // ---------- Clientes ----------
-    // RN-62: nome de 3 a 120; celular obrigatório no formato (DDD) 9XXXX-XXXX e único entre os ativos; aniversário dd/mm[/aaaa] opcional;
+    // RN-64: nome de 3 a 120; celular obrigatório no formato (DDD) 9XXXX-XXXX e único entre os ativos; aniversário dd/mm[/aaaa] opcional;
     // observações até 5.000; e-mail opcional validado. Cliente antigo sem celular segue válido na leitura: o celular só é exigido ao editar.
     async salvarCliente(c) {
       const atual = c.id ? R.get('cli', c.id) : null;

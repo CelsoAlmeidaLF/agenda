@@ -1,4 +1,4 @@
-// Estorno parcial de fechamento (RN-69). Funções puras, tudo em centavos inteiros.
+// Estorno parcial de fechamento (RN-71). Funções puras, tudo em centavos inteiros.
 // Convive com a anulação total (RN-36), que reabre a comanda: o estorno parcial devolve dinheiro e comissão sem reabrir nada.
 import { pct, money } from '../shared/money.js';
 

@@ -73,7 +73,7 @@ export function can(user, action, ctx = {}) {
     case 'caixa.ver': return p.caixa >= 1;
     case 'caixa.lancar': return p.caixa === 2;
     case 'caixa.abrir': return p.caixa === 2 && p.caixa_abrir;
-    // RN-68: quem abre o caixa o fecha; reabrir um dia fechado é de gestor (gere permissões) com acesso de edição ao caixa.
+    // RN-70: quem abre o caixa o fecha; reabrir um dia fechado é de gestor (gere permissões) com acesso de edição ao caixa.
     case 'caixa.fechar': return p.caixa === 2 && p.caixa_abrir;
     case 'caixa.reabrir': return p.caixa === 2 && ehGestorDePermissoes(p);
     case 'relatorios': return p.relatorios === 1;

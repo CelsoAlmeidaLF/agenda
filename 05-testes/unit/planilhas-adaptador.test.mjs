@@ -1,4 +1,4 @@
-// 1.9.0: leitura e geração de planilhas (RN-70). Rodar: node --test 05-testes/unit/planilhas-adaptador.test.mjs
+// 1.9.0: leitura e geração de planilhas (RN-72). Rodar: node --test 05-testes/unit/planilhas-adaptador.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { lerArquivoPlanilha, gerarModeloXlsx, gerarModeloCsv } from '../../04-pwa/js/adapters/out/planilhas/planilhas.js';

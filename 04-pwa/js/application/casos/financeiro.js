@@ -12,7 +12,7 @@ export function casosFinanceiro(ctx, d) {
   const R = ctx.cofre;
   const { need, audit, lanc, uid, agoraISO, est } = ctx;
   const exigeData = (data) => { if (!isData(data)) throw new Error('Data inválida.'); };
-  // RN-68: dia com caixa fechado não recebe lançamento, pagamento nem fechamento de comanda.
+  // RN-70: dia com caixa fechado não recebe lançamento, pagamento nem fechamento de comanda.
   const exigeDiaAberto = (data) => { if (d.caixaFechado(data)) throw new CaixaFechado(data); };
   const comandasAbertasDoDia = (data) => R.all('comanda').filter((c) => c.data === data && c.status === 'aberta' && d.cobraveis(d.itensDaComanda(c.id)).length > 0)
     .map((c) => ({ comandaId: c.id, cliente: d.nomeCliente(c), itens: d.cobraveis(d.itensDaComanda(c.id)).length }));
@@ -40,7 +40,7 @@ export function casosFinanceiro(ctx, d) {
       await R.commit([lanc({ conta: 'caixa', data, cat: tipo === 'saida' ? 'Saída' : 'Entrada', valor: v, forma: f, desc: clip(desc, 120) }), audit(`Lançou ${tipo} no caixa`, clip(desc, 60), money(valor))]);
     },
 
-    // ---------- Fechamento do caixa do dia (RN-68) ----------
+    // ---------- Fechamento do caixa do dia (RN-70) ----------
     // Esperado em dinheiro = inicial + entradas - saídas em dinheiro; Pix, débito e crédito = líquido do dia. O usuário informa o
     // dinheiro contado; a diferença pede motivo. Fechado, o dia trava até um gestor reabrir (com motivo, na auditoria).
     previaFechamentoCaixa(data) {
@@ -164,7 +164,7 @@ export function casosFinanceiro(ctx, d) {
       return fech;
     },
 
-    // ---------- Estorno parcial (RN-69) ----------
+    // ---------- Estorno parcial (RN-71) ----------
     // Por item ou por valor, com motivo, devolvendo pela forma escolhida e com o gestor decidindo a comissão (integral, proporcional
     // ou nenhuma). Sai no caixa do dia do ESTORNO (hoje), com referência ao fechamento original; se hoje está fechado, é bloqueado.
     previaEstorno(fechId, dados) {
@@ -268,7 +268,7 @@ export function casosFinanceiro(ctx, d) {
       if (!isMes(ym)) throw new Error('Mês inválido.');
       const validos = R.all('fech').filter((f) => !f.anulado);
       const fs = validos.filter((f) => f.data.startsWith(ym));
-      // Estornos (RN-69) abatem o faturamento do mês do fechamento e a comissão devolvida abate a comissão do profissional.
+      // Estornos (RN-71) abatem o faturamento do mês do fechamento e a comissão devolvida abate a comissão do profissional.
       const liquidoDe = (f) => Math.max(0, f.total - (f.gorjeta?.valor || 0) - Math.min(estornadoDoFechamento(f), f.total - (f.gorjeta?.valor || 0)));
       const fat = fs.reduce((s, f) => s + liquidoDe(f), 0);
       const estornado = fs.reduce((s, f) => s + estornadoDoFechamento(f), 0);

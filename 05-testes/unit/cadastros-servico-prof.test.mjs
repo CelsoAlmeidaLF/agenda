@@ -1,5 +1,5 @@
-// 1.9.0: serviço no modelo do ZION (RN-65), vínculo serviço x profissional nos dois sentidos (RN-47), comissão por serviço (RN-66),
-// folga e almoço (RN-67) e migração do esquema 1 para 2 (RT-28). Rodar: node --test 05-testes/unit/cadastros-servico-prof.test.mjs
+// 1.9.0: serviço no modelo do ZION (RN-67), vínculo serviço x profissional nos dois sentidos (RN-47), comissão por serviço (RN-68),
+// folga e almoço (RN-69) e migração do esquema 1 para 2 (RT-28). Rodar: node --test 05-testes/unit/cadastros-servico-prof.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { prontoComoAdmin, entrarComo, PIN_ADMIN } from './apoio.mjs';
@@ -11,7 +11,7 @@ const renata = (m) => m.app.clientes().find((c) => c.nome === 'Renata Oliveira')
 const base = { nome: 'Hidratação', categoria: 'Cabelos', duracao: 30, preco: 5000, profs: [] };
 
 // ---------- Serviço ----------
-test('RN-65: nome de 2 a 120, categoria obrigatória, duração 5 a 720 de 5 em 5, preço > 0', async () => {
+test('RN-67: nome de 2 a 120, categoria obrigatória, duração 5 a 720 de 5 em 5, preço > 0', async () => {
   const m = await prontoComoAdmin();
   await assert.rejects(m.app.salvarServico({ ...base, nome: 'A' }), /de 2 a 120/);
   await assert.rejects(m.app.salvarServico({ ...base, nome: 'x'.repeat(121) }), /de 2 a 120/);
@@ -27,7 +27,7 @@ test('RN-65: nome de 2 a 120, categoria obrigatória, duração 5 a 720 de 5 em 
   assert.equal(grande.preco, 100000000);
 });
 
-test('RN-65: nome único entre os ativos (sem acento e sem caixa); inativo libera o nome; reativar confere de novo', async () => {
+test('RN-67: nome único entre os ativos (sem acento e sem caixa); inativo libera o nome; reativar confere de novo', async () => {
   const m = await prontoComoAdmin();
   const a = await m.app.salvarServico({ ...base, nome: 'Escova Progressiva' });
   await assert.rejects(m.app.salvarServico({ ...base, nome: 'escova progressiva', categoria: 'Outra' }), /Já existe um serviço ativo/);
@@ -39,7 +39,7 @@ test('RN-65: nome único entre os ativos (sem acento e sem caixa); inativo liber
   assert.equal(b2.preco, 6000);
 });
 
-test('RN-65: serviço antigo sem categoria só vira "Geral" na migração; salvar sem categoria é recusado', () => {
+test('RN-67: serviço antigo sem categoria só vira "Geral" na migração; salvar sem categoria é recusado', () => {
   const r = migrarV1paraV2({ servicos: [{ id: 's1', nome: 'X', categoria: '', profs: ['p1'] }], profs: [{ id: 'p1', ativo: true }] });
   assert.equal(r.servicosAlterados[0].categoria, 'Geral');
   assert.equal(r.categoriasCorrigidas, 1);
@@ -120,7 +120,7 @@ test('RN-47: mexer nos serviços pela ficha exige a permissão dos itens e a gra
 });
 
 // ---------- Profissional ----------
-test('RN-64: nome de 2 a 120, comissão de 0 a 100 com até 2 casas, celular e aniversário opcionais e validados', async () => {
+test('RN-66: nome de 2 a 120, comissão de 0 a 100 com até 2 casas, celular e aniversário opcionais e validados', async () => {
   const m = await prontoComoAdmin();
   const p = { nome: 'Joana', comissao: 40 };
   await assert.rejects(m.app.salvarProfissional({ ...p, nome: 'J' }), /de 2 a 120/);
@@ -141,7 +141,7 @@ test('RN-64: nome de 2 a 120, comissão de 0 a 100 com até 2 casas, celular e a
   assert.equal(pctProblem('12,5'), null);
 });
 
-test('RN-66: comissão por serviço sobrescreve a padrão no cálculo do fechamento; sem regra vale a padrão; % fica congelado', async () => {
+test('RN-68: comissão por serviço sobrescreve a padrão no cálculo do fechamento; sem regra vale a padrão; % fica congelado', async () => {
   const m = await prontoComoAdmin();
   const camila = m.byNome('Camila Rocha');
   const [s1, s2] = m.app.servicos().filter((s) => s.profs.includes(camila.id));
@@ -161,7 +161,7 @@ test('RN-66: comissão por serviço sobrescreve a padrão no cálculo do fechame
   assert.equal(m.app.fechamento(f.id).linhas.find((l) => l.itemId === a.id).pct, 60.5);
 });
 
-test('RN-66: regra com mais de 2 casas ou fora de 0-100 é recusada; regra de serviço que ele não faz é descartada', async () => {
+test('RN-68: regra com mais de 2 casas ou fora de 0-100 é recusada; regra de serviço que ele não faz é descartada', async () => {
   const m = await prontoComoAdmin();
   const camila = m.byNome('Camila Rocha'), bianca = m.byNome('Bianca Lopes');
   const proprio = m.app.servicos().find((s) => s.profs.includes(camila.id));
@@ -176,7 +176,7 @@ test('RN-66: regra com mais de 2 casas ou fora de 0-100 é recusada; regra de se
 });
 
 // ---------- Folga e almoço ----------
-test('RN-67: folga semanal recusa agendar naquele dia, com mensagem clara; outro dia segue livre', async () => {
+test('RN-69: folga semanal recusa agendar naquele dia, com mensagem clara; outro dia segue livre', async () => {
   const m = await prontoComoAdmin();
   const camila = m.byNome('Camila Rocha');
   const srv = m.app.servicos().find((s) => s.profs.includes(camila.id));
@@ -186,7 +186,7 @@ test('RN-67: folga semanal recusa agendar naquele dia, com mensagem clara; outro
   assert.equal(sexta.data, '2026-10-23');
 });
 
-test('RN-67: almoço fixo bloqueia só a faixa; encostar no limite vale; a mensagem cita o horário', async () => {
+test('RN-69: almoço fixo bloqueia só a faixa; encostar no limite vale; a mensagem cita o horário', async () => {
   const m = await prontoComoAdmin();
   const camila = m.byNome('Camila Rocha');
   const srv = m.app.servicos().find((s) => s.profs.includes(camila.id) && s.duracao === 40) || m.app.servicos().find((s) => s.profs.includes(camila.id));
@@ -197,7 +197,7 @@ test('RN-67: almoço fixo bloqueia só a faixa; encostar no limite vale; a mensa
   assert.equal(antes.hora, '14:00');
 });
 
-test('RN-67: o almoço padrão é o do estúdio (pausa no horário de funcionamento); folga soma ao horário do estúdio e aos bloqueios pontuais', async () => {
+test('RN-69: o almoço padrão é o do estúdio (pausa no horário de funcionamento); folga soma ao horário do estúdio e aos bloqueios pontuais', async () => {
   const m = await prontoComoAdmin();
   const camila = m.byNome('Camila Rocha');
   const srv = m.app.servicos().find((s) => s.profs.includes(camila.id));
@@ -211,7 +211,7 @@ test('RN-67: o almoço padrão é o do estúdio (pausa no horário de funcioname
   await assert.rejects(m.app.agendar({ cliId: renata(m).id, data: DIA, hora: '15:00', profId: camila.id, srvId: srv.id }), /bloqueio/);
 });
 
-test('RN-67: validação de folga (0 a 6, sem repetir) e de almoço (início antes do fim, de 5 em 5)', async () => {
+test('RN-69: validação de folga (0 a 6, sem repetir) e de almoço (início antes do fim, de 5 em 5)', async () => {
   const m = await prontoComoAdmin();
   const p = { nome: 'Joana', comissao: 10 };
   await assert.rejects(m.app.salvarProfissional({ ...p, folga: [7] }), /0 \(domingo\) a 6/);
@@ -226,7 +226,7 @@ test('RN-67: validação de folga (0 a 6, sem repetir) e de almoço (início ant
   assert.equal(almocoProblem(null), null);
 });
 
-test('RN-67: editar só a nota de um agendamento antigo não é barrado pela folga criada depois', async () => {
+test('RN-69: editar só a nota de um agendamento antigo não é barrado pela folga criada depois', async () => {
   const m = await prontoComoAdmin();
   const camila = m.byNome('Camila Rocha');
   const srv = m.app.servicos().find((s) => s.profs.includes(camila.id));

@@ -111,11 +111,14 @@ async def principal():
     chk('U-09', 'abas Serviço/Produto: botões com aria-current e sem role=tab', r['tabs'] == 0 and r['botoes'] == 2 and len(r['atual']) == 1, r)
 
     # U-17: dica ligada ao campo (aria-describedby aponta para um elemento existente)
-    await p.ir('#/seguranca'); await p.esperar("document.querySelector('input[type=password]')")
+    await p.ir('#/backup'); await p.esperar("document.querySelector('input[type=password]')")  # 1.9.0: o backup saiu de Segurança
     r = await p.js(LIGADAS)
     chk('U-17b', 'campo de senha do backup: a dica está ligada ao campo (aria-describedby)', len(r) >= 1 and all(x['ok'] for x in r), r)
     r = await olhos()
-    chk('U-05c', 'Segurança: todos os campos de senha/PIN têm olho', r['n'] >= 5 and r['sem'] == 0, r)
+    chk('U-05c', 'Backup: todos os campos de senha/PIN têm olho', r['n'] >= 4 and r['sem'] == 0, r)
+    await p.ir('#/seguranca'); await p.esperar("document.querySelector('input[type=password]')")
+    r = await olhos()
+    chk('U-05c2', 'Segurança: todos os campos de PIN têm olho', r['n'] >= 2 and r['sem'] == 0, r)
     await p.ir('#/meupin'); await p.esperar("document.querySelector('input[type=password]')")
     r = await olhos()
     chk('U-05d', 'Meu PIN: todos os campos têm olho', r['n'] >= 1 and r['sem'] == 0, r)
