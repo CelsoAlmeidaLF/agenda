@@ -91,7 +91,7 @@ As regras ficam no template Studio Claro 1.3 (parte `12-telas-e-orientacao`).
 
 | Área | O que faz |
 |---|---|
-| Entrada | Configuração inicial, escolha do profissional, teclado de PIN, **entrada com biometria** (digital ou rosto, WebAuthn PRF), bloqueio após erros, "Esqueci o PIN" (restaurar backup com a senha dele, ou apagar digitando APAGAR TUDO) |
+| Entrada | Configuração inicial, escolha do profissional, teclado de PIN, **entrada com biometria** (digital ou rosto, WebAuthn PRF), bloqueio após erros, "Esqueci o PIN" em tela cheia, sem rota (código de 8 palavras, restaurar backup com a senha dele, ou apagar digitando APAGAR TUDO) |
 | Agenda | Grade por profissional, horários fechados hachurados, linha da hora atual, bloqueios (almoço/ausência), lista de comandas do dia |
 | Agendar / Vender | Busca por nome ou celular, novo cliente, cliente avulso, favoritos, filtro de serviços do profissional, validação de conflito e de horário de funcionamento |
 | Produtos | Lista por categoria com busca (nome, categoria ou código), ficha com informações, consumo (unidade, preço de uso interno e para profissionais) e venda; ativar/desativar; comissão de venda por profissional. Venda na comanda pela aba **Produto** (quantidade e vendedor), sem ocupar horário na agenda. Relatório de produtos vendidos |

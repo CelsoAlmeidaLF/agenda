@@ -30,8 +30,8 @@ async def campo(p, rotulo, valor):
 
 async def aviso(p, esperado):
     """Espera o aviso (erro inline do campo ou toast) com o trecho `esperado` e devolve o texto."""
-    await p.esperar(f"[...document.querySelectorAll('.err.campo, .toast')].some(e => e.textContent.includes({json.dumps(esperado)}))", 15)
-    return await p.js("[...document.querySelectorAll('.err.campo, .toast')].map(e => e.textContent).join(' | ')")
+    await p.esperar(f"[...document.querySelectorAll('.err.campo, .toast, .tela-cheia .err')].some(e => e.textContent.includes({json.dumps(esperado)}))", 15)
+    return await p.js("[...document.querySelectorAll('.err.campo, .toast, .tela-cheia .err')].map(e => e.textContent).join(' | ')")
 
 
 async def dois_toques(p, texto):
@@ -154,21 +154,21 @@ async def principal():
         await p.clicar('.who-b', 'Patrícia')
     await p.esperar("[...document.querySelectorAll('button.link')].some(b => b.textContent.includes('Esqueci o PIN'))")
     await p.clicar('button.link', 'Esqueci o PIN')
-    await p.esperar("document.querySelector('.sheet-root input[type=file]')")
+    await p.esperar("document.querySelector('.tela-cheia input[type=file]')")
     await anexar(p, 'isto nao e um backup')
-    await p.clicar('.sheet-root button', 'Restaurar backup')
+    await p.clicar('.tela-cheia button', 'Restaurar backup')
     await aviso(p, 'não é um backup')
     await p.esperar("!document.querySelector('.toast')", 15)
     await anexar(p, bk)
-    await p.esperar("document.querySelector('.sheet-root').innerText.includes('Senha do backup')")
+    await p.esperar("document.querySelector('.tela-cheia').innerText.includes('Senha do backup')")
     await campo(p, 'Senha do backup', 'senha errada de proposito')
-    await p.clicar('.sheet-root button', 'Restaurar backup')
+    await p.clicar('.tela-cheia button', 'Restaurar backup')
     await aviso(p, 'não abre este backup')
     assert not await p.js("document.body.innerText.includes('Backup restaurado')"), 'senha errada não restaura'
     await p.esperar("!document.querySelector('.toast')", 15)
     await campo(p, 'Senha do backup', SENHA)
     await p.js("window.__marca = 1")  # some quando a página recarrega depois da restauração
-    await p.clicar('.sheet-root button', 'Restaurar backup')
+    await p.clicar('.tela-cheia button', 'Restaurar backup')
     await p.esperar("window.__marca === undefined && (document.querySelector('.keypad') || document.querySelector('.who-b'))", 60)
     await entrar(p)
     assert await tem_cliente(p, 'QA Antes Do Backup')
@@ -182,13 +182,15 @@ async def principal():
         await p.clicar('.who-b', 'Patrícia')
         await p.esperar("[...document.querySelectorAll('button.link')].some(b => b.textContent.includes('Esqueci o PIN'))")
     await p.clicar('button.link', 'Esqueci o PIN')
-    await p.esperar("document.querySelector('.sheet-root input[placeholder=\"Digite APAGAR TUDO\"]')")
-    await p.preencher('.sheet-root input[placeholder="Digite APAGAR TUDO"]', 'apagar')
-    await p.clicar('.sheet-root button', 'Apagar todos os dados')
+    await p.esperar("document.querySelector('#esqueci-apagar')")
+    await p.clicar('#esqueci-apagar')  # subtela de confirmação (apagar tudo é destacado como perigoso)
+    await p.esperar("document.querySelector('.tela-cheia input[placeholder=\"Digite APAGAR TUDO\"]')")
+    await p.preencher('.tela-cheia input[placeholder="Digite APAGAR TUDO"]', 'apagar')
+    await p.clicar('.tela-cheia button', 'Apagar todos os dados')
     await aviso(p, 'APAGAR TUDO')
     assert not await p.js("!!document.querySelector('form.auth-card')"), 'frase errada não pode apagar'
-    await p.preencher('.sheet-root input[placeholder="Digite APAGAR TUDO"]', 'APAGAR TUDO')
-    await p.clicar('.sheet-root button', 'Apagar todos os dados')
+    await p.preencher('.tela-cheia input[placeholder="Digite APAGAR TUDO"]', 'APAGAR TUDO')
+    await p.clicar('.tela-cheia button', 'Apagar todos os dados')
     await p.esperar("document.querySelector('form.auth-card')", 40)
     await p.foto('03-apagado-setup.png')
     existe = await p.js("(async () => (await indexedDB.databases()).map(d => d.name))()")

@@ -114,9 +114,9 @@ Sugestão: faça backup **toda semana** e sempre antes de trocar de aparelho.
 O PIN é a chave dos dados e **não pode ser recuperado por si só**. Há quatro caminhos:
 
 1. **Outro gestor redefine o seu PIN**, em Configurações › Profissionais. É o caminho mais simples.
-2. **Usar o código de recuperação de 8 palavras**, pela tela de entrada (**Esqueci o PIN** › código). Vale para o PIN de um gestor. O gestor gera o código em **Configurações › Privacidade e segurança › Recuperação do PIN**: ele aparece uma vez, deve ser anotado em papel (ou impresso no PDF) e guardado longe do celular. Usar o código o consome, e o app mostra um novo. Quem tiver o código abre todos os dados.
+2. **Usar o código de recuperação de 8 palavras**, pela tela de entrada (**Esqueci o PIN** › **Recuperar com o código**, que abre em tela cheia, em etapas: o código, o gestor, o PIN novo e o código novo; em qualquer etapa, **Voltar** sai e apaga o que você digitou; a etapa do código novo só fecha no botão **Anotei, entrar**). Vale para o PIN de um gestor. O gestor gera o código em **Configurações › Privacidade e segurança › Recuperação do PIN**: ele aparece uma vez, deve ser anotado em papel (ou impresso no PDF) e guardado longe do celular. Usar o código o consome, e o app mostra um novo. Quem tiver o código abre todos os dados. Para gerar, o app abre uma tela cheia: você digita o PIN no teclado, anota as 8 palavras e digita 3 delas para conferir.
 3. **Restaurar um backup**, pela tela de entrada (**Esqueci o PIN**). Precisa do arquivo e da senha do backup.
-4. **Apagar tudo e começar do zero**, pela tela de entrada (**Esqueci o PIN**), digitando **APAGAR TUDO**. Não pode ser desfeito. Os dados só voltam se houver backup e senha.
+4. **Apagar tudo e começar do zero**, pela tela de entrada (**Esqueci o PIN** › **Apagar tudo…**, destacado em vermelho; abre uma tela de confirmação), digitando **APAGAR TUDO**. Não pode ser desfeito. Os dados só voltam se houver backup e senha.
 
 ---
 
