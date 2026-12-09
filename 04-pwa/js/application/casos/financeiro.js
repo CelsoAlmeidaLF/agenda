@@ -1,6 +1,6 @@
 // Casos de uso financeiros: caixa, fechamento, pagamento, anulação, contas correntes e relatórios (RN-17 a RN-36).
 import { PAPEL, statusAposAnulacao, statusInicial } from '../../domain/status.js';
-import { comandaTotals, comissao, pctComissao, FORMAS, FORMAS_CAIXA, TIPOS_LANC_CAIXA, TIPOS_LANC_CLIENTE, TIPOS_LANC_PROF } from '../../domain/financeiro.js';
+import { historicoFechamentos, comandaTotals, comissao, pctComissao, FORMAS, FORMAS_CAIXA, TIPOS_LANC_CAIXA, TIPOS_LANC_CLIENTE, TIPOS_LANC_PROF } from '../../domain/financeiro.js';
 import { isData, isMes, isCentavos, isPositivo } from '../../domain/validacao.js';
 import { motivoProblem } from '../../domain/cadastros.js';
 import { planejarEstorno, estornadoDoFechamento } from '../../domain/estorno.js';
@@ -63,7 +63,9 @@ export function casosFinanceiro(ctx, d) {
       const abertas = comandasAbertasDoDia(data);
       if (abertas.length && !confirmarComandasAbertas) throw new ComandasAbertas(data, abertas);
       const fechado = { por: R.userId(), em: agoraISO(), contado, esperado: r.esperado, entradas: r.entradas, saidas: r.saidas, diferenca, motivo: diferenca !== 0 ? clip(motivo, 200) : '', comandasAbertas: abertas.length };
-      await R.commit([{ put: 'cx', obj: { ...cx, fechado } }, audit('Fechou o caixa', data, `esperado em dinheiro ${money(r.esperado.dinheiro)}, contado ${money(contado)}, diferença ${money(diferenca)}${abertas.length ? `, ${abertas.length} comanda(s) aberta(s)` : ''}`)]);
+      // B-07: cada fechamento do dia fica no histórico (`fechamentos`), para o motivo não se perder ao reabrir e fechar de novo.
+      const registro = { por: fechado.por, em: fechado.em, contado, diferenca, motivo: fechado.motivo };
+      await R.commit([{ put: 'cx', obj: { ...cx, fechado, fechamentos: [...(cx.fechamentos || []), registro] } }, audit('Fechou o caixa', data, `esperado em dinheiro ${money(r.esperado.dinheiro)}, contado ${money(contado)}, diferença ${money(diferenca)}${fechado.motivo ? `, motivo: ${fechado.motivo}` : ''}${abertas.length ? `, ${abertas.length} comanda(s) aberta(s)` : ''}`)]);
       return fechado;
     },
     async reabrirCaixa(data, motivo) {
@@ -74,7 +76,7 @@ export function casosFinanceiro(ctx, d) {
       const p = motivoProblem(motivo, 'o motivo da reabertura');
       if (p) throw new Error(p);
       const reabertura = { por: R.userId(), em: agoraISO(), motivo: clip(motivo, 200), fechadoPor: cx.fechado.por, fechadoEm: cx.fechado.em, contado: cx.fechado.contado, diferenca: cx.fechado.diferenca };
-      await R.commit([{ put: 'cx', obj: { ...cx, fechado: null, reaberturas: [...(cx.reaberturas || []), reabertura] } }, audit('Reabriu o caixa', data, clip(motivo, 200))]);
+      await R.commit([{ put: 'cx', obj: { ...cx, fechado: null, reaberturas: [...(cx.reaberturas || []), reabertura] } }, audit('Reabriu o caixa', data, `${clip(motivo, 120)} (fechamento anterior: contado ${money(cx.fechado.contado)}, diferença ${money(cx.fechado.diferenca)}${cx.fechado.motivo ? `, motivo: ${clip(cx.fechado.motivo, 80)}` : ''})`)]);
     },
     // Dados do relatório do fechamento para a tela (imprimir ou salvar em PDF pelo navegador).
     relatorioFechamentoCaixa(data) {
@@ -86,6 +88,7 @@ export function casosFinanceiro(ctx, d) {
       return {
         data, estabelecimento: est().nome, cnpj: est().cnpj, abertura: { por: ctx.nomeProf(cx.abertoPor), em: cx.em, inicial: cx.inicial },
         fechado: cx.fechado ? { ...cx.fechado, porNome: ctx.nomeProf(cx.fechado.por) } : null,
+        fechamentos: historicoFechamentos(cx).map((x) => ({ ...x, porNome: ctx.nomeProf(x.por) })),
         reaberturas: (cx.reaberturas || []).map((x) => ({ ...x, porNome: ctx.nomeProf(x.por), fechadoPorNome: ctx.nomeProf(x.fechadoPor) })),
         resumo: r, lancamentos: [...d.lancsCaixaDia(data)].reverse().map((l) => ({ ...l, autorNome: ctx.nomeProf(l.autor) })),
         geradoEm: agoraISO(),

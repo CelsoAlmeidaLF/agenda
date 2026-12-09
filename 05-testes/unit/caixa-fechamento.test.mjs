@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { prontoComoAdmin, entrarComo, PIN_ADMIN } from './apoio.mjs';
 import { CaixaFechado, ComandasAbertas, NeedCaixa } from '../../04-pwa/js/application/erros.js';
+import { historicoFechamentos } from '../../04-pwa/js/domain/financeiro.js';
 import { can, PERM_RECEPCAO, PERM_PROFISSIONAL } from '../../04-pwa/js/domain/permissoes.js';
 
 const DIA = '2026-10-22';
@@ -128,7 +129,7 @@ test('RN-70: só gestor reabre, com motivo; fica na auditoria e no histórico do
   assert.equal(cx.reaberturas.length, 1);
   assert.equal(cx.reaberturas[0].motivo, 'esqueci uma saída');
   assert.equal(cx.reaberturas[0].diferenca, -100);
-  assert.equal(m.app.auditoria().find((a) => a.acao === 'Reabriu o caixa').detalhe, 'esqueci uma saída');
+  assert.match(m.app.auditoria().find((a) => a.acao === 'Reabriu o caixa').detalhe, /^esqueci uma saída \(fechamento anterior: .*motivo: faltou troco\)$/);
   await assert.rejects(m.app.reabrirCaixa(DIA, 'outra vez'), /não está fechado/);
   await m.app.lancarCaixa({ data: DIA, tipo: 'saida', valor: 100, forma: 'dinheiro', desc: 'a saída esquecida' });
   const f = await m.app.fecharCaixa({ data: DIA, contado: dinheiroEsperado - 100 });
@@ -182,4 +183,33 @@ test('RN-70: relatório do fechamento traz abertura, esperado por forma, contado
   await m.app.reabrirCaixa(DIA, 'conferir de novo');
   assert.equal(m.app.relatorioFechamentoCaixa(DIA).reaberturas[0].motivo, 'conferir de novo');
   await assert.rejects(async () => m.app.relatorioFechamentoCaixa('2026-01-01'), /Não há caixa aberto/);
+});
+
+// B-07 (1.9.1): o motivo do 1º fechamento não pode se perder ao reabrir e fechar de novo.
+test('B-07: histórico de fechamentos do dia guarda contado, diferença, motivo, autor e hora; vai ao relatório e à auditoria', async () => {
+  const { m, dinheiroEsperado } = await diaMovimentado();
+  await m.app.fecharCaixa({ data: DIA, contado: dinheiroEsperado - 190, motivo: 'quebra de troco' });
+  await m.app.reabrirCaixa(DIA, 'esqueci uma saída');
+  await m.app.fecharCaixa({ data: DIA, contado: dinheiroEsperado - 190 + 40, motivo: 'sobrou do troco' });
+  const rel = m.app.relatorioFechamentoCaixa(DIA);
+  assert.equal(rel.fechamentos.length, 2);
+  assert.deepEqual(rel.fechamentos.map((x) => [x.contado, x.diferenca, x.motivo]),
+    [[dinheiroEsperado - 190, -190, 'quebra de troco'], [dinheiroEsperado - 150, -150, 'sobrou do troco']]);
+  assert.ok(rel.fechamentos.every((x) => x.por && x.porNome && x.em));
+  // O motivo do 1º fechamento está na auditoria do fechamento e da reabertura.
+  const aud = m.app.auditoria();
+  assert.ok(aud.some((a) => a.acao === 'Fechou o caixa' && /motivo: quebra de troco/.test(a.detalhe)));
+  assert.match(aud.find((a) => a.acao === 'Reabriu o caixa').detalhe, /motivo: quebra de troco/);
+  // Fechamento sem diferença entra no histórico com motivo vazio.
+  const n = await prontoComoAdmin();
+  await n.app.abrirCaixa(DIA, 0);
+  await n.app.fecharCaixa({ data: DIA, contado: 0 });
+  assert.deepEqual(n.app.relatorioFechamentoCaixa(DIA).fechamentos.map((x) => x.motivo), ['']);
+});
+
+test('B-07: caixa da 1.9.0 (sem `fechamentos`) reconstrói o histórico das reaberturas e do fechamento atual', () => {
+  const cx = { reaberturas: [{ fechadoPor: 'a', fechadoEm: 't1', contado: 900, diferenca: -100 }], fechado: { por: 'b', em: 't2', contado: 950, diferenca: -50, motivo: 'x' } };
+  assert.deepEqual(historicoFechamentos(cx), [{ por: 'a', em: 't1', contado: 900, diferenca: -100, motivo: '' }, { por: 'b', em: 't2', contado: 950, diferenca: -50, motivo: 'x' }]);
+  assert.deepEqual(historicoFechamentos({ fechamentos: [{ a: 1 }] }), [{ a: 1 }]);
+  assert.deepEqual(historicoFechamentos({}), []);
 });
