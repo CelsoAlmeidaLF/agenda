@@ -155,6 +155,7 @@ export function planejarImportacao(tipo, linhas, estado) {
     const profPorNome = new Map(estado.profs.filter((p) => p.ativo !== false).map((p) => [norm(p.nome), p.id]));
     const todosQueAtendem = estado.profs.filter((p) => p.ativo !== false && p.atende !== false).map((p) => p.id);
     let semProf = 0;
+    const faltantes = [];
     for (let r = 1; r < linhas.length; r++) {
       const row = linhas[r], ln = r + 1;
       const nome = cel(row, iNome), categoria = cel(row, iCat);
@@ -171,12 +172,14 @@ export function planejarImportacao(tipo, linhas, estado) {
         else {
           const falt = [];
           for (const nm of pRaw.split(/[,|]+/).map((x) => x.trim()).filter(Boolean)) { const id = profPorNome.get(norm(nm)); if (id) profs.push(id); else falt.push(nm); }
-          if (falt.length && !profs.length) { erros.push(`Linha ${ln} (${nome}): profissional não encontrado (${falt.join(', ')}).`); continue; }
+          if (falt.length) faltantes.push(...falt);
+          if (!profs.length) semProf++;
         }
       } else semProf++;
       ativosNomes.add(norm(nome));
       novos.push({ nome, categoria, preco, duracao, profs: [...new Set(profs)] });
     }
+    if (faltantes.length) avisos.push(`Profissional(is) não encontrado(s) e ignorado(s) nos vínculos: ${[...new Set(faltantes)].slice(0, 8).join(', ')}. Cadastre-os e vincule em Configurações.`);
     if (semProf) avisos.push(`${semProf} serviço(s) sem profissional: entram, mas ninguém poderá agendá-los até você escolher quem os executa.`);
   }
   return { tipo, novos, existentes, erros, avisos, totalLinhas: linhas.length - 1 };

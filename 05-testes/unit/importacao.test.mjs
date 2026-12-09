@@ -54,11 +54,12 @@ test('serviços: nome único entre ativos, duração 5-720 de 5 em 5, preço > 0
     ['Prof Fantasma', 'Cabelos', '10', '30', 'Fulano Inexistente'],
   ];
   const p = m.app.planejarImportacao('servicos', linhas);
-  assert.equal(p.novos.length, 2);
+  assert.equal(p.novos.length, 3); // o de profissional inexistente entra sem vínculo, com aviso
   assert.equal(p.existentes, 1);
-  assert.equal(p.erros.length, 4);
-  assert.equal(p.avisos.length, 1);
-  assert.match(p.avisos[0], /ninguém poderá agendá-los/);
+  assert.equal(p.erros.length, 3);
+  assert.equal(p.avisos.length, 2);
+  assert.ok(p.avisos.some((a) => /ninguém poderá agendá-los/.test(a)));
+  assert.ok(p.avisos.some((a) => /Fulano Inexistente/.test(a)));
   await m.app.importar('servicos', linhas);
   const novo = m.app.servicos().find((s) => s.nome === 'Serviço Novo');
   assert.deepEqual(novo.profs, [camila.id]);
