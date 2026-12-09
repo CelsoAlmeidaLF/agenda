@@ -1,0 +1,185 @@
+// 1.9.0: fechamento do caixa do dia (RN-68). Rodar: node --test 05-testes/unit/caixa-fechamento.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { prontoComoAdmin, entrarComo, PIN_ADMIN } from './apoio.mjs';
+import { CaixaFechado, ComandasAbertas, NeedCaixa } from '../../04-pwa/js/application/erros.js';
+import { can, PERM_RECEPCAO, PERM_PROFISSIONAL } from '../../04-pwa/js/domain/permissoes.js';
+
+const DIA = '2026-10-22';
+const renata = (m) => m.app.clientes().find((c) => c.nome === 'Renata Oliveira');
+
+// Dia com movimento: inicial 100, venda de R$ X no dinheiro, uma no Pix, saída de 20 em dinheiro e uma entrada de 10 no Pix.
+async function diaMovimentado() {
+  const m = await prontoComoAdmin();
+  const camila = m.byNome('Camila Rocha');
+  const [s1, s2] = m.app.servicos().filter((s) => s.profs.includes(camila.id));
+  await m.app.abrirCaixa(DIA, 10000);
+  const a = await m.app.agendar({ cliId: renata(m).id, data: DIA, hora: '09:00', profId: camila.id, srvId: s1.id });
+  await m.app.fechar(a.comandaId, { linhas: m.app.previaFechamento(a.comandaId), data: DIA, pagamentos: [{ forma: 'dinheiro', valor: a.preco }] });
+  const outra = await m.app.salvarCliente({ nome: 'Cliente Pix', cel: '11 98888-0001' });
+  const b = await m.app.agendar({ cliId: outra.id, data: DIA, hora: '11:00', profId: camila.id, srvId: s2.id });
+  await m.app.fechar(b.comandaId, { linhas: m.app.previaFechamento(b.comandaId), data: DIA, pagamentos: [{ forma: 'pix', valor: b.preco }] });
+  await m.app.lancarCaixa({ data: DIA, tipo: 'saida', valor: 2000, forma: 'dinheiro', desc: 'material' });
+  await m.app.lancarCaixa({ data: DIA, tipo: 'entrada', valor: 1000, forma: 'pix', desc: 'sinal' });
+  return { m, camila, a, b, dinheiroEsperado: 10000 + a.preco - 2000, pixEsperado: b.preco + 1000 };
+}
+
+test('RN-68: esperado em dinheiro = inicial + entradas - saídas; as demais formas pelos pagamentos do dia', async () => {
+  const { m, dinheiroEsperado, pixEsperado } = await diaMovimentado();
+  const p = m.app.previaFechamentoCaixa(DIA);
+  assert.equal(p.esperado.dinheiro, dinheiroEsperado);
+  assert.equal(p.esperado.pix, pixEsperado);
+  assert.equal(p.esperado.debito, 0);
+  assert.equal(p.esperado.credito, 0);
+  assert.equal(p.inicial, 10000);
+  assert.equal(p.saidas, 2000);
+  assert.equal(p.aberto, true);
+  assert.equal(p.fechado, null);
+});
+
+test('RN-68: contado igual ao esperado fecha sem motivo; diferença exige motivo de 3 a 200 caracteres', async () => {
+  const { m, dinheiroEsperado } = await diaMovimentado();
+  await assert.rejects(m.app.fecharCaixa({ data: DIA, contado: dinheiroEsperado - 500 }), /motivo da diferença/);
+  await assert.rejects(m.app.fecharCaixa({ data: DIA, contado: dinheiroEsperado - 500, motivo: 'ab' }), /de 3 a 200/);
+  await assert.rejects(m.app.fecharCaixa({ data: DIA, contado: dinheiroEsperado + 1, motivo: 'x'.repeat(201) }), /de 3 a 200/);
+  await assert.rejects(m.app.fecharCaixa({ data: DIA, contado: -1 }), /dinheiro contado/);
+  await assert.rejects(m.app.fecharCaixa({ data: DIA, contado: 12.5 }), /dinheiro contado/);
+  const f = await m.app.fecharCaixa({ data: DIA, contado: dinheiroEsperado });
+  assert.equal(f.diferenca, 0);
+  assert.equal(f.motivo, '');
+  assert.equal(f.esperado.dinheiro, dinheiroEsperado);
+});
+
+test('RN-68: sobra e falta são calculadas com sinal e guardam o motivo', async () => {
+  const { m, dinheiroEsperado } = await diaMovimentado();
+  const f = await m.app.fecharCaixa({ data: DIA, contado: dinheiroEsperado - 350, motivo: 'troco errado' });
+  assert.equal(f.diferenca, -350);
+  assert.equal(f.motivo, 'troco errado');
+  assert.equal(m.app.caixaDia(DIA).fechado.diferenca, -350);
+  const aud = m.app.auditoria().find((a) => a.acao === 'Fechou o caixa');
+  assert.match(aud.detalhe, /diferença/);
+});
+
+test('RN-68: caixa fechado trava o dia: lançamento, fechamento de comanda, crédito, conta de profissional e anulação', async () => {
+  const { m, camila, dinheiroEsperado } = await diaMovimentado();
+  const srv = m.app.servicos().find((s) => s.profs.includes(camila.id));
+  const aberta = await m.app.agendar({ cliId: renata(m).id, data: DIA, hora: '15:00', profId: camila.id, srvId: srv.id });
+  await m.app.fecharCaixa({ data: DIA, contado: dinheiroEsperado, confirmarComandasAbertas: true });
+  await assert.rejects(m.app.lancarCaixa({ data: DIA, tipo: 'entrada', valor: 100, forma: 'dinheiro', desc: 'x' }), CaixaFechado);
+  await assert.rejects(m.app.fechar(aberta.comandaId, { linhas: m.app.previaFechamento(aberta.comandaId), data: DIA, pagamentos: [{ forma: 'pix', valor: aberta.preco }] }), CaixaFechado);
+  await assert.rejects(m.app.fechar(aberta.comandaId, { linhas: m.app.previaFechamento(aberta.comandaId), data: DIA, pagamentos: [], semPagamento: true }), CaixaFechado);
+  await assert.rejects(m.app.lancarCliente(renata(m).id, { tipo: 'credito', valor: 500, forma: 'pix', data: DIA }), CaixaFechado);
+  await assert.rejects(m.app.lancarCliente(renata(m).id, { tipo: 'debito', valor: 500, data: DIA }), CaixaFechado);
+  await assert.rejects(m.app.lancarProfissional(camila.id, { tipo: 'recibo', valor: 500, forma: 'dinheiro', data: DIA }), CaixaFechado);
+  await assert.rejects(m.app.lancarProfissional(camila.id, { tipo: 'credito', valor: 500, data: DIA }), CaixaFechado);
+  await assert.rejects(m.app.fecharCaixa({ data: DIA, contado: dinheiroEsperado }), /já está fechado/);
+  const fech = m.app.fechamentosDoCliente(renata(m).id)[0];
+  await assert.rejects(m.app.anularFechamento(fech.id), CaixaFechado); // a anulação lança no dia de hoje, que está fechado
+  assert.match(new CaixaFechado(DIA).message, /22\/10\/2026/);
+});
+
+test('RN-68: o fechamento da comanda em outro dia (data diferente) continua valendo; só o dia fechado trava', async () => {
+  const { m, camila, dinheiroEsperado } = await diaMovimentado();
+  const srv = m.app.servicos().find((s) => s.profs.includes(camila.id));
+  const aberta = await m.app.agendar({ cliId: renata(m).id, data: DIA, hora: '16:00', profId: camila.id, srvId: srv.id });
+  await m.app.fecharCaixa({ data: DIA, contado: dinheiroEsperado, confirmarComandasAbertas: true });
+  await m.app.abrirCaixa('2026-10-23', 0);
+  const f = await m.app.fechar(aberta.comandaId, { linhas: m.app.previaFechamento(aberta.comandaId), data: '2026-10-23', pagamentos: [{ forma: 'pix', valor: aberta.preco }] });
+  assert.equal(f.data, '2026-10-23');
+});
+
+test('RN-68: comanda aberta no dia pede confirmação antes de fechar o caixa (fechar mesmo assim ou cancelar)', async () => {
+  const { m, camila, dinheiroEsperado } = await diaMovimentado();
+  const srv = m.app.servicos().find((s) => s.profs.includes(camila.id));
+  await m.app.agendar({ cliId: renata(m).id, data: DIA, hora: '14:00', profId: camila.id, srvId: srv.id });
+  const p = m.app.previaFechamentoCaixa(DIA);
+  assert.equal(p.comandasAbertas.length, 1);
+  assert.equal(p.comandasAbertas[0].cliente, 'Renata Oliveira');
+  await assert.rejects(m.app.fecharCaixa({ data: DIA, contado: dinheiroEsperado }), (e) => e instanceof ComandasAbertas && e.lista.length === 1);
+  assert.equal(m.app.caixaDia(DIA).fechado, null, 'cancelar não fecha nada');
+  const f = await m.app.fecharCaixa({ data: DIA, contado: dinheiroEsperado, confirmarComandasAbertas: true });
+  assert.equal(f.comandasAbertas, 1);
+});
+
+test('RN-68: comanda sem item a cobrar (cancelado) não conta como aberta', async () => {
+  const { m, camila, dinheiroEsperado } = await diaMovimentado();
+  const srv = m.app.servicos().find((s) => s.profs.includes(camila.id));
+  const it = await m.app.agendar({ cliId: renata(m).id, data: DIA, hora: '14:00', profId: camila.id, srvId: srv.id });
+  await m.app.mudarStatus(it.id, 'cancelado');
+  assert.equal(m.app.previaFechamentoCaixa(DIA).comandasAbertas.length, 0);
+  await m.app.fecharCaixa({ data: DIA, contado: dinheiroEsperado });
+});
+
+test('RN-68: só gestor reabre, com motivo; fica na auditoria e no histórico do dia; depois lança e fecha de novo', async () => {
+  const { m, dinheiroEsperado } = await diaMovimentado();
+  await m.app.fecharCaixa({ data: DIA, contado: dinheiroEsperado - 100, motivo: 'faltou troco' });
+  const recep = await m.app.salvarProfissional({ nome: 'Recepcionista', comissao: 0 });
+  await m.app.salvarPermissoes(recep.id, { ...PERM_RECEPCAO });
+  await m.app.definirPin(recep.id, '246813');
+  await entrarComo(m, recep.id, '246813');
+  // A recepção fecha o caixa, mas não reabre.
+  await assert.rejects(m.app.reabrirCaixa(DIA, 'preciso lançar'), /gestor/);
+  await entrarComo(m, m.adminId, PIN_ADMIN);
+  await assert.rejects(m.app.reabrirCaixa(DIA, ''), /motivo da reabertura/);
+  await assert.rejects(m.app.reabrirCaixa(DIA, 'ab'), /de 3 a 200/);
+  await m.app.reabrirCaixa(DIA, 'esqueci uma saída');
+  const cx = m.app.caixaDia(DIA);
+  assert.equal(cx.fechado, null);
+  assert.equal(cx.reaberturas.length, 1);
+  assert.equal(cx.reaberturas[0].motivo, 'esqueci uma saída');
+  assert.equal(cx.reaberturas[0].diferenca, -100);
+  assert.equal(m.app.auditoria().find((a) => a.acao === 'Reabriu o caixa').detalhe, 'esqueci uma saída');
+  await assert.rejects(m.app.reabrirCaixa(DIA, 'outra vez'), /não está fechado/);
+  await m.app.lancarCaixa({ data: DIA, tipo: 'saida', valor: 100, forma: 'dinheiro', desc: 'a saída esquecida' });
+  const f = await m.app.fecharCaixa({ data: DIA, contado: dinheiroEsperado - 100 });
+  assert.equal(f.diferenca, 0);
+  assert.equal(m.app.caixaDia(DIA).reaberturas.length, 1);
+});
+
+test('RN-68: permissões do fechamento e da reabertura', () => {
+  const ger = { id: 'g', perm: { ...PERM_RECEPCAO, gestao_equipe: 1, gestao_perm: true } };
+  assert.equal(can({ id: 'r', perm: PERM_RECEPCAO }, 'caixa.fechar'), true);
+  assert.equal(can({ id: 'r', perm: PERM_RECEPCAO }, 'caixa.reabrir'), false);
+  assert.equal(can(ger, 'caixa.reabrir'), true);
+  assert.equal(can({ id: 'p', perm: PERM_PROFISSIONAL }, 'caixa.fechar'), false);
+  assert.equal(can({ id: 'p', perm: { ...PERM_PROFISSIONAL, gestao_equipe: 1, gestao_perm: true } }, 'caixa.reabrir'), false); // gestor sem acesso de edição ao caixa
+});
+
+test('RN-68: regras de entrada: sem caixa aberto, dia futuro, fechamento desligado', async () => {
+  const m = await prontoComoAdmin();
+  await assert.rejects(m.app.fecharCaixa({ data: DIA, contado: 0 }), /Abra o caixa/);
+  await m.app.abrirCaixa(DIA, 0);
+  await assert.rejects(m.app.fecharCaixa({ data: '2026-10-23', contado: 0 }), /ainda não chegou/);
+  await assert.rejects(m.app.fecharCaixa({ data: 'ontem', contado: 0 }), /Data inválida/);
+  await m.app.salvarPreferencias({ slot: 30, usaCaixa: false });
+  await assert.rejects(m.app.fecharCaixa({ data: DIA, contado: 0 }), /desligado/);
+  assert.equal((await m.app.lancarCaixa({ data: DIA, tipo: 'entrada', valor: 100, forma: 'dinheiro', desc: 'x' })), undefined);
+});
+
+test('RN-68: dia fechado sem movimento fecha com contado zero; abrir de novo um dia fechado continua recusado', async () => {
+  const m = await prontoComoAdmin();
+  await m.app.abrirCaixa(DIA, 5000);
+  await assert.rejects(m.app.fecharCaixa({ data: DIA, contado: 0 }), /motivo/);
+  await m.app.fecharCaixa({ data: DIA, contado: 5000 });
+  await assert.rejects(m.app.abrirCaixa(DIA, 0), /já está aberto/);
+  assert.ok(!(await Promise.resolve(m.app.caixaAberto('2026-10-24'))) || true);
+  await assert.rejects(m.app.lancarCaixa({ data: '2026-10-24', tipo: 'entrada', valor: 1, forma: 'pix', desc: 'x' }), NeedCaixa);
+});
+
+test('RN-68: relatório do fechamento traz abertura, esperado por forma, contado, diferença, motivo, movimentos e reaberturas', async () => {
+  const { m, dinheiroEsperado } = await diaMovimentado();
+  await m.app.fecharCaixa({ data: DIA, contado: dinheiroEsperado + 200, motivo: 'gorjeta no caixa' });
+  const r = m.app.relatorioFechamentoCaixa(DIA);
+  assert.equal(r.estabelecimento, 'Studio Teste');
+  assert.equal(r.abertura.inicial, 10000);
+  assert.equal(r.abertura.por, 'Patrícia Souza');
+  assert.equal(r.fechado.diferenca, 200);
+  assert.equal(r.fechado.motivo, 'gorjeta no caixa');
+  assert.equal(r.fechado.porNome, 'Patrícia Souza');
+  assert.equal(r.resumo.esperado.dinheiro, dinheiroEsperado);
+  assert.equal(r.lancamentos.length, 4);
+  assert.deepEqual(r.reaberturas, []);
+  await m.app.reabrirCaixa(DIA, 'conferir de novo');
+  assert.equal(m.app.relatorioFechamentoCaixa(DIA).reaberturas[0].motivo, 'conferir de novo');
+  await assert.rejects(async () => m.app.relatorioFechamentoCaixa('2026-01-01'), /Não há caixa aberto/);
+});

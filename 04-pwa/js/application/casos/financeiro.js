@@ -2,14 +2,19 @@
 import { PAPEL, statusAposAnulacao, statusInicial } from '../../domain/status.js';
 import { comandaTotals, comissao, pctComissao, FORMAS, FORMAS_CAIXA, TIPOS_LANC_CAIXA, TIPOS_LANC_CLIENTE, TIPOS_LANC_PROF } from '../../domain/financeiro.js';
 import { isData, isMes, isCentavos, isPositivo } from '../../domain/validacao.js';
+import { motivoProblem } from '../../domain/cadastros.js';
 import { clip } from '../../shared/texto.js';
 import { money } from '../../shared/money.js';
-import { Denied, NeedCaixa } from '../erros.js';
+import { Denied, NeedCaixa, CaixaFechado, ComandasAbertas } from '../erros.js';
 
 export function casosFinanceiro(ctx, d) {
   const R = ctx.cofre;
   const { need, audit, lanc, uid, agoraISO, est } = ctx;
   const exigeData = (data) => { if (!isData(data)) throw new Error('Data inválida.'); };
+  // RN-68: dia com caixa fechado não recebe lançamento, pagamento nem fechamento de comanda.
+  const exigeDiaAberto = (data) => { if (d.caixaFechado(data)) throw new CaixaFechado(data); };
+  const comandasAbertasDoDia = (data) => R.all('comanda').filter((c) => c.data === data && c.status === 'aberta' && d.cobraveis(d.itensDaComanda(c.id)).length > 0)
+    .map((c) => ({ comandaId: c.id, cliente: d.nomeCliente(c), itens: d.cobraveis(d.itensDaComanda(c.id)).length }));
   const formaCaixa = (f, padrao) => { const v = f || padrao; if (!FORMAS_CAIXA.includes(v)) throw new Error('Forma de pagamento inválida.'); return v; };
 
   return {
@@ -20,7 +25,7 @@ export function casosFinanceiro(ctx, d) {
       exigeData(data);
       if (d.caixaDia(data)) throw new Error('O caixa deste dia já está aberto.');
       if (!isCentavos(inicial)) throw new Error('Valor inicial inválido.');
-      await R.commit([{ put: 'cx', obj: { id: data, data, inicial, abertoPor: R.userId(), em: agoraISO() } }, audit('Abriu o caixa', data, money(inicial))]);
+      await R.commit([{ put: 'cx', obj: { id: data, data, inicial, abertoPor: R.userId(), em: agoraISO(), fechado: null } }, audit('Abriu o caixa', data, money(inicial))]);
     },
     async lancarCaixa({ data, tipo, valor, forma, desc }) {
       need('caixa.lancar');
@@ -28,9 +33,62 @@ export function casosFinanceiro(ctx, d) {
       if (!TIPOS_LANC_CAIXA.includes(tipo)) throw new Error('Tipo de lançamento inválido.');
       if (!isPositivo(valor)) throw new Error('Informe um valor maior que zero.');
       const f = formaCaixa(forma, 'dinheiro');
+      exigeDiaAberto(data);
       if (!d.caixaAberto(data)) throw new NeedCaixa(data);
       const v = tipo === 'saida' ? -valor : valor;
       await R.commit([lanc({ conta: 'caixa', data, cat: tipo === 'saida' ? 'Saída' : 'Entrada', valor: v, forma: f, desc: clip(desc, 120) }), audit(`Lançou ${tipo} no caixa`, clip(desc, 60), money(valor))]);
+    },
+
+    // ---------- Fechamento do caixa do dia (RN-68) ----------
+    // Esperado em dinheiro = inicial + entradas - saídas em dinheiro; Pix, débito e crédito = líquido do dia. O usuário informa o
+    // dinheiro contado; a diferença pede motivo. Fechado, o dia trava até um gestor reabrir (com motivo, na auditoria).
+    previaFechamentoCaixa(data) {
+      need('caixa.ver', {}, 'Você não tem permissão para ver o caixa.');
+      exigeData(data);
+      return { ...d.resumoCaixa(data), aberto: !!d.caixaDia(data), fechado: d.caixaDia(data)?.fechado || null, comandasAbertas: comandasAbertasDoDia(data) };
+    },
+    async fecharCaixa({ data, contado, motivo, confirmarComandasAbertas = false }) {
+      need('caixa.fechar', {}, 'Você não tem permissão para fechar o caixa.');
+      exigeData(data);
+      if (data > ctx.hoje()) throw new Error('Não dá para fechar o caixa de um dia que ainda não chegou.');
+      if (!est().usaCaixa) throw new Error('O fechamento de caixa está desligado. Ligue em Configurações › Agenda e caixa.');
+      const cx = d.caixaDia(data);
+      if (!cx) throw new Error('Abra o caixa deste dia antes de fechá-lo.');
+      if (cx.fechado) throw new Error('O caixa deste dia já está fechado.');
+      if (!isCentavos(contado)) throw new Error('Informe o dinheiro contado (pode ser R$ 0,00).');
+      const r = d.resumoCaixa(data);
+      const diferenca = contado - r.esperado.dinheiro;
+      if (diferenca !== 0) { const p = motivoProblem(motivo, 'o motivo da diferença'); if (p) throw new Error(p); }
+      const abertas = comandasAbertasDoDia(data);
+      if (abertas.length && !confirmarComandasAbertas) throw new ComandasAbertas(data, abertas);
+      const fechado = { por: R.userId(), em: agoraISO(), contado, esperado: r.esperado, entradas: r.entradas, saidas: r.saidas, diferenca, motivo: diferenca !== 0 ? clip(motivo, 200) : '', comandasAbertas: abertas.length };
+      await R.commit([{ put: 'cx', obj: { ...cx, fechado } }, audit('Fechou o caixa', data, `esperado em dinheiro ${money(r.esperado.dinheiro)}, contado ${money(contado)}, diferença ${money(diferenca)}${abertas.length ? `, ${abertas.length} comanda(s) aberta(s)` : ''}`)]);
+      return fechado;
+    },
+    async reabrirCaixa(data, motivo) {
+      need('caixa.reabrir', {}, 'Só um gestor pode reabrir um caixa fechado.');
+      exigeData(data);
+      const cx = d.caixaDia(data);
+      if (!cx?.fechado) throw new Error('O caixa deste dia não está fechado.');
+      const p = motivoProblem(motivo, 'o motivo da reabertura');
+      if (p) throw new Error(p);
+      const reabertura = { por: R.userId(), em: agoraISO(), motivo: clip(motivo, 200), fechadoPor: cx.fechado.por, fechadoEm: cx.fechado.em, contado: cx.fechado.contado, diferenca: cx.fechado.diferenca };
+      await R.commit([{ put: 'cx', obj: { ...cx, fechado: null, reaberturas: [...(cx.reaberturas || []), reabertura] } }, audit('Reabriu o caixa', data, clip(motivo, 200))]);
+    },
+    // Dados do relatório do fechamento para a tela (imprimir ou salvar em PDF pelo navegador).
+    relatorioFechamentoCaixa(data) {
+      need('caixa.ver', {}, 'Você não tem permissão para ver o caixa.');
+      exigeData(data);
+      const cx = d.caixaDia(data);
+      if (!cx) throw new Error('Não há caixa aberto neste dia.');
+      const r = d.resumoCaixa(data);
+      return {
+        data, estabelecimento: est().nome, cnpj: est().cnpj, abertura: { por: ctx.nomeProf(cx.abertoPor), em: cx.em, inicial: cx.inicial },
+        fechado: cx.fechado ? { ...cx.fechado, porNome: ctx.nomeProf(cx.fechado.por) } : null,
+        reaberturas: (cx.reaberturas || []).map((x) => ({ ...x, porNome: ctx.nomeProf(x.por), fechadoPorNome: ctx.nomeProf(x.fechadoPor) })),
+        resumo: r, lancamentos: [...d.lancsCaixaDia(data)].reverse().map((l) => ({ ...l, autorNome: ctx.nomeProf(l.autor) })),
+        geradoEm: agoraISO(),
+      };
     },
 
     // ---------- Fechamento e pagamento ----------
@@ -45,6 +103,7 @@ export function casosFinanceiro(ctx, d) {
       const soProprios = itens.every((i) => i.profId === R.userId());
       need('comanda.fechar', { soProprios }, 'Você não tem permissão para fechar esta comanda.');
       exigeData(data);
+      exigeDiaAberto(data);
       const e = est();
       const ls = itens.map((it) => {
         const l = (linhas || []).find((x) => x.itemId === it.id) || { preco: it.preco, desconto: 0 };
@@ -111,6 +170,7 @@ export function casosFinanceiro(ctx, d) {
       const numero = String(f.numero).padStart(6, '0');
       const origem = R.all('lanc').filter((x) => x.origem === fechId);
       const hoje = ctx.hoje();
+      exigeDiaAberto(hoje);
       if (origem.some((l) => l.conta === 'caixa') && !d.caixaAberto(hoje)) throw new NeedCaixa(hoje);
       const ops = [{ put: 'fech', obj: { ...f, anulado: { por: R.userId(), em: agoraISO() } } }];
       const c = R.get('comanda', f.comandaId);
@@ -130,6 +190,7 @@ export function casosFinanceiro(ctx, d) {
       if (!TIPOS_LANC_CLIENTE.includes(tipo)) throw new Error('Tipo de lançamento inválido.');
       if (!isPositivo(valor)) throw new Error('Informe um valor maior que zero.');
       exigeData(data);
+      exigeDiaAberto(data);
       const ops = [];
       if (tipo === 'credito') {
         const recebeu = forma && forma !== 'nenhuma';
@@ -153,6 +214,7 @@ export function casosFinanceiro(ctx, d) {
       if (!p) throw new Error('Profissional não encontrado.');
       if (!isPositivo(valor)) throw new Error('Informe um valor maior que zero.');
       exigeData(data);
+      exigeDiaAberto(data);
       const sai = tipo === 'recibo' || tipo === 'adiantamento';
       const ops = [];
       let f = null;
