@@ -26,7 +26,7 @@ if [ "$modo" != "--so-unit" ]; then
   etapa "e2e QA 1.8.0: atualização sobre dados da 1.7.0 (mesma origem)" python3 e2e_qa_upgrade_cdp.py
   etapa "e2e QA 1.8.0: conflito ao ligar Ocupa horário (2 agendamentos sobrepostos, 360px)" python3 e2e_qa_conflito_cdp.py
   etapa "e2e v1.9.0 (Configurações, caixa, estorno, importação, folga e almoço, 360 px)" python3 e2e_v190_cdp.py
-  etapa "e2e recuperação do PIN por 8 palavras (RN-75) e xlsx forjado" python3 e2e_recuperacao_cdp.py
+  etapa "e2e recuperação do PIN por 8 palavras (RN-75): telas cheias, câmera, Esc/Voltar, xlsx forjado" python3 e2e_recuperacao_cdp.py
   etapa "e2e v1.9.1 (texto longo sem rolagem em 360 px, CSV Windows-1252)" python3 e2e_v191_cdp.py
   etapa "e2e CRUD (serviços, profissionais, clientes, agendamentos)" python3 e2e_crud_cdp.py
 fi
