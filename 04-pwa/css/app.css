@@ -1645,6 +1645,10 @@ textarea.inp {
 }
 
 .clirow i {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
   flex-basis: 100%;
 }
 
@@ -3017,3 +3021,18 @@ button.prow:hover, button.srow:hover {
 .cod-lista li b {
   overflow-wrap: anywhere;
 }
+
+/* B-01 (1.9.1): texto digitado pelo usuário (nome, categoria, observação, motivo) sem espaços não pode estourar a tela.
+   `overflow-wrap:anywhere` quebra só onde não há outro ponto de quebra; o `min-width:0` deixa o item flex encolher. */
+.clirow, .clirow > *, .cn, .prow, .srow, .pn, .pn > *, .srow > span, .srow b, .stn,
+.kv > *, .chip, .chip span, .pricebox, .pricebox > *, .big,
+.ch, .card h3, .card p, .card .small, .card .note, .mov, .mov > *, .ev, .ev *,
+.item-h, .item-h > *, .item-r, .item-r > *, .note-i i, .cli-head, .cli-head > *, .link-plain, .link-plain > *, .payname, .opt, .opt > * {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.chip { max-width: 100%; }
+.chip span { max-width: 100%; }
+.kv > b { text-align: right; }
+.clirow.block i, .clirow.block small { max-width: 100%; }
