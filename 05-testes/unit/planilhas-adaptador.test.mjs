@@ -1,7 +1,7 @@
 // 1.9.0: leitura e geração de planilhas (RN-72). Rodar: node --test 05-testes/unit/planilhas-adaptador.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { lerArquivoPlanilha, gerarModeloXlsx, gerarModeloCsv } from '../../04-pwa/js/adapters/out/planilhas/planilhas.js';
+import { lerArquivoPlanilha, decodificarTexto, gerarModeloXlsx, gerarModeloCsv } from '../../04-pwa/js/adapters/out/planilhas/planilhas.js';
 import { planejarImportacao } from '../../04-pwa/js/domain/importacao.js';
 
 const arq = (conteudo, name) => { const b = conteudo instanceof Uint8Array ? conteudo : new TextEncoder().encode(conteudo); return { name, size: b.length, arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) }; };
@@ -46,4 +46,23 @@ test('CSV neutraliza fórmulas na geração e na leitura volta ao texto original
   const t = gerarCsv([['nome'], ['=HYPERLINK("x")']]);
   assert.ok(!t.split('\r\n')[1].startsWith('='));
   assert.equal(lerCsv(t)[1][0], '=HYPERLINK("x")');
+});
+
+// B-03 (1.9.1): CSV em Windows-1252 (Excel BR) não pode perder os acentos.
+test('B-03: CSV em Windows-1252 (bytes cp1252 de "João Ânima") é lido com os acentos', async () => {
+  // cp1252: ã = 0xE3, Â = 0xC2 (bytes soltos, UTF-8 inválido).
+  const bytes = new Uint8Array([...'nome;celular\nJo'].map((c) => c.charCodeAt(0)).concat([0xe3], [...'o '].map((c) => c.charCodeAt(0)), [0xc2], [...'nima;11922220009'].map((c) => c.charCodeAt(0))));
+  assert.equal(decodificarTexto(bytes), 'nome;celular\nJoão Ânima;11922220009');
+  const linhas = await lerArquivoPlanilha(arq(bytes, 'clientes.csv'), 'clientes');
+  const p = planejarImportacao('clientes', linhas, vazio);
+  assert.equal(p.novos[0].nome ?? p.novos[0].dados?.nome, 'João Ânima');
+});
+
+test('B-03: UTF-8 estrito e BOM UTF-8 seguem valendo; UTF-8 não vira cp1252; UTF-16 com BOM é lido', () => {
+  const utf8 = new TextEncoder().encode('João Ânima');
+  assert.equal(decodificarTexto(utf8), 'João Ânima');
+  assert.equal(decodificarTexto(new Uint8Array([0xef, 0xbb, 0xbf, ...utf8])), 'João Ânima'); // BOM descartado
+  assert.equal(decodificarTexto(new Uint8Array([0xff, 0xfe, ...[...'Ão'].flatMap((c) => [c.charCodeAt(0), 0])])), 'Ão');
+  assert.equal(decodificarTexto(new Uint8Array([0xe9, 0xe7])), 'éç'); // cp1252 (o Node sem ICU completo não mapeia 0x80-0x9F; o navegador sim)
+  assert.equal(decodificarTexto(new Uint8Array([])), '');
 });
