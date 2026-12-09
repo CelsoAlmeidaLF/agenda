@@ -20,7 +20,7 @@ Paridade com o ZION Agenda, pelas decisões do Celso (regras RN-64 a RN-74 em `0
 - **Estorno parcial (RN-71):** por item ou valor, motivo, forma de devolução, comissão integral, proporcional ou nenhuma por decisão do gestor; sai do caixa do dia do estorno e é bloqueado em dia fechado. A anulação total continua e não vale depois de estorno parcial. O relatório do mês abate os estornos.
 
 ### Configurações e dados
-- **Gestão virou Configurações (RN-74)**, em seções: Estabelecimento, Cadastros, Backup, Importação, Instalar o app, Privacidade e segurança, Sobre. `#/gestao` segue como atalho. A recuperação do PIN por palavras é do Pedro e ficou como reserva de lugar.
+- **Gestão virou Configurações (RN-74)**, em seções: Estabelecimento, Cadastros, Backup, Importação, Instalar o app, Privacidade e segurança, Sobre. `#/gestao` segue como atalho. A recuperação do PIN por 8 palavras entrou na mesma release (abaixo).
 - **Importação (RN-72):** Excel, CSV, vCard, CSV do Google Contatos, JSON do ZION Clientes e contatos do celular, com modelos para baixar e prévia antes de gravar. Sem dependência nova (zip, xlsx e csv próprios, portados do ZION).
 - **Lembrete de backup (RN-73):** 7, 15 ou 30 dias, ou desligado.
 
@@ -29,7 +29,37 @@ Paridade com o ZION Agenda, pelas decisões do Celso (regras RN-64 a RN-74 em `0
 - Dados antigos fora das regras novas (nome de serviço repetido, preço 0, cliente sem celular) continuam abrindo; a regra só é cobrada ao editar.
 - `VERSAO` passou para `js/versao.js`; o service worker ganhou os arquivos novos e o cache `v1.9.0`.
 
+### Segurança (revisão do Pedro, 09/12/2026)
+Nenhum achado crítico ou alto. Corrigidos (CVSS 3.1, estimativa do Pedro):
+- **S-190-01 (baixa, 3.3):** célula xlsx forjada em coluna absurda (`ZZZZZZZ1`) travava a aba no preenchimento da linha. Teto de 256 colunas.
+- **S-190-02 (baixa, 3.3):** o zip tinha teto por arquivo (15 MB) mas não no total (200 entradas × 15 MB na memória). Teto de 40 MB no total.
+- **S-190-03 (baixa, 3.3):** XML do xlsx com `DOCTYPE`/`ENTITY` agora é recusado (sem expansão de entidades).
+- **S-190-04 (média, 4.2):** hom e produção dividem a origem; o SW de produção (escopo `/agenda/`) interceptava `/hom/` antes do SW de hom registrar e lia `caches.match` de TODOS os caches da origem. Agora só lê o próprio cache e ignora `/hom/`.
+- **S-190-05 (média, 4.2):** operações de dinheiro sem fila: duplo toque em "Estornar" lia o mesmo saldo duas vezes e devolvia mais do que foi pago. Todas as gravações de caixa, fechamento, estorno, anulação e contas passam por uma fila única.
+- **S-190-06 (baixa, 3.4):** migração que falhava deixava a sessão aberta sobre dados não migrados. Agora falha fechada: bloqueia, não grava nada e tenta de novo na próxima entrada.
+- **S-190-07 (baixa, 2.3):** excluir um profissional sem histórico apagava o nome do autor nas linhas da auditoria. A auditoria nova grava `autorNome`.
+- **S-190-08 (baixa, 3.1):** nome/observação importados aceitavam caracteres de controle e de inversão de texto (bidi). São removidos.
+Conferidos e sem falha: idempotência da migração e backup mais novo recusado; exclusão só sem histórico, auditada, sem excluir a si mesmo nem o último gestor; trava do dia fechado em lançar, pagar, fechar, anular e estornar; reabertura só por gestor com motivo; estorno sem valor negativo, zero, fracionado ou acima do pago, comissão limitada ao lançado; fórmula/CSV injection (modelos e leitura), XSS (a UI só usa `textContent`), tamanho de arquivo (10 MB), vCard (sem foto, limite de linhas).
+**Abertos (backlog, nenhum bloqueia a release):**
+- **A-01 (média, 4.4):** restaurar um backup mais antigo reabre dias fechados e reescreve o histórico sem passar por `caixa.reabrir` (exige permissão de segurança, PIN e a senha do backup, e a auditoria vem junto do backup). Sugestão: restauração só de gestor e registro da restauração fora do cofre.
+- **A-02 (baixa, 3.1):** `fechar` aceita qualquer data com caixa aberto (fechamento retroativo). Sugestão: limitar à data do item.
+- **A-03 (baixa, 3.3):** estorno em dinheiro de pagamento feito com crédito do cliente (quem tem `comanda.anular`, auditado). Regra de negócio a decidir.
+- **A-04 (baixa, 2.4):** o "hoje" vem do relógio do aparelho: quem muda a data lança em dia aberto anterior. Limite de app local-first.
+- **A-05 (baixa, 2.7):** importar profissionais vincula serviços (altera `srv.profs`) com só `gestao.equipe`.
+- **A-06 (baixa, 2.3):** reabrir o caixa não pede o PIN de novo (step-up).
+- **A-07 (informativa, 4.7, anterior à 1.9.0):** o PIN de 6 dígitos com PBKDF2 de 600 mil iterações é o elo mais fraco contra quem copia o banco do aparelho (10^6 combinações). O código de 8 palavras e a senha do backup (12+ caracteres) são mais fortes que o PIN.
+
+### Recuperação do PIN por 8 palavras (RN-75, ADR-010)
+- **Envelope de chaves:** a chave dos dados (DEK) é embrulhada também por uma chave derivada do código (SHA-256 das 8 palavras, PBKDF2-SHA256 de 1.000.000 de iterações, sal de 16 bytes, AES-256-GCM com os parâmetros como AAD). Nenhum verificador nem o código ficam gravados: quem confere é o GCM.
+- **Quem gera:** só gestor, com o PIN, e só vale depois de conferir 3 palavras. **Quem usa:** quem tem o código redefine o PIN de um gestor e entra; usar consome o código e mostra um novo. **Os PINs dos outros não mudam.** Gerar de novo invalida o anterior; "Trocar a chave dos dados" remove o código.
+- **Telas:** Configurações › Privacidade e segurança › Recuperação do PIN (gerar, PDF com as palavras, hash SHA-256 e QR Code, remover) e "Esqueci o PIN" › código (palavras, hash, texto do QR, PDF ou foto do QR). Lembrete na Agenda para o gestor que ainda não gerou (quem já usa o app sem código). Olho nos campos de PIN, ícones Lucide, sem botão de copiar. Lista de palavras do BIP-39 em português (MIT, `LICENSAS.md`).
+- **Tentativas:** 5 livres, depois 30 s dobrando até 1 h, contadas antes de derivar. O envelope vai dentro do backup cifrado.
+
+### Homologação segura
+- Novo `tools/publicar-hom.mjs <pasta>`: gera a cópia de `/hom/` com banco (`studio-agenda-hom`), trava de instância, prefixo de cache (`studio-agenda-hom-completo-`) e título HOMOLOGAÇÃO próprios, escopo do SW relativo a `/hom/`, `noindex`; recusa destino perigoso (raiz do sistema, pasta pessoal, raiz do repositório e ancestrais, dentro de `04-pwa`, projeto com `.git`, pasta alheia sem o marcador `.agenda-hom-gerado`); gera num temporário e só move se nada falhou; falha se sobrar literal de produção, import fora do SHELL, `localStorage` sem prefixo, manifest ou SW por caminho absoluto. Não publica nada. O prefixo isola por engano, não é fronteira de segurança (mesma origem).
+
 ### Testes
+- Revisão de segurança, recuperação do PIN e publicar-hom: `revisao-seguranca-v190`, `recuperacao-pin`, `publicar-hom` (unitários) e `e2e_recuperacao_cdp.py` (18 checks).
 - Unitários: suítes novas de cadastros (serviço e profissional), cliente, exclusão, caixa, estorno, importação, planilhas e lembrete de backup. E2E novo `e2e_v190_cdp.py`; e2e antigos ajustados às regras novas (celular obrigatório, serviço precisa de executor, Configurações).
 
 ## [1.8.0] — 2026-12-01
