@@ -1,8 +1,8 @@
 ---
 tipo: manual-do-usuario
-data: 2026-12-01
+data: 2026-12-09
 autor: Paulo (Tech Lead)
-status: vigente (v1.9.0)
+status: vigente (v1.9.1)
 ---
 
 # Manual do Studio Agenda
@@ -36,7 +36,7 @@ Use **um aparelho só** para o estabelecimento (o do balcão ou o do dono). O ap
 3. Entre com o PIN.
 4. Em **Gestão**, cadastre: horário de funcionamento, serviços (com preço e duração), profissionais e, para cada um, o PIN e as permissões.
 
-**Guarde o PIN.** Ele não pode ser recuperado (veja "Esqueci o PIN", na parte 5).
+**Guarde o PIN.** Ele não pode ser recuperado sozinho, mas o gestor pode gerar um **código de recuperação de 8 palavras** (veja "Esqueci o PIN", na parte 5).
 
 ---
 
@@ -67,18 +67,18 @@ Use **um aparelho só** para o estabelecimento (o do balcão ou o do dono). O ap
 - Se o fechamento de caixa estiver ligado, abra o caixa do dia com o **valor inicial** antes de receber.
 - Em **Financeiro › Caixa** você lança entradas e saídas e vê o dinheiro na gaveta.
 - **Fechar o caixa do dia:** toque em **Fechar o caixa do dia**. O app mostra o esperado em dinheiro, Pix, débito e crédito; conte o dinheiro da gaveta e digite. Se não bater, o app mostra a diferença e pede o **motivo**. Se ainda houver comanda aberta, ele avisa e você escolhe **Fechar mesmo assim** ou **Cancelar**.
-- **Depois de fechado, o dia fica travado:** sem lançamentos, pagamentos nem fechamento de comandas naquela data. Só um **gestor** reabre, com motivo (**Reabrir caixa**), e a reabertura fica registrada.
+- **Depois de fechado, o dia fica travado:** sem lançamentos, pagamentos nem fechamento de comandas naquela data. Só um **gestor** reabre, com motivo (**Reabrir caixa**), e a reabertura fica registrada. Se o dia for fechado mais de uma vez, o relatório do fechamento mostra o **histórico de fechamentos** (valor contado, diferença, motivo, quem e quando).
 - **Ver relatório** abre o resumo do fechamento; use **Imprimir ou salvar em PDF**.
 
 ### Cadastros
 - **Cliente:** nome (3 a 120 letras), **celular obrigatório** no formato (DDD) 9XXXX-XXXX e único, aniversário opcional (dd/mm ou dd/mm/aaaa), observações. Cliente antigo sem celular abre normalmente, mas precisa de um celular para salvar.
 - **Serviço:** nome, categoria obrigatória, duração de 5 em 5 minutos, preço maior que zero e **Quem executa**. Sem ninguém marcado, ninguém consegue agendar o serviço.
-- **Profissional:** comissão padrão, comissão por serviço, **Serviços que faz** (é o mesmo vínculo de "Quem executa"), folga semanal, almoço, celular e aniversário.
+- **Profissional:** comissão padrão (**obrigatória**: vazio não vale 0%; para 0% digite 0), comissão por serviço (campo vazio = usa a padrão), **Serviços que faz** (é o mesmo vínculo de "Quem executa"), folga semanal, almoço, celular e aniversário.
 - **Excluir:** só dá para excluir de vez quem **nunca foi usado**. Com histórico, o app explica e você **inativa**.
 
 ### Configurações
 Tudo o que é ajuste do app fica em **Configurações** (antes, Gestão): Estabelecimento, Cadastros, Backup, Importação, Instalar o app, Privacidade e segurança e Sobre.
-- **Importação:** baixe o modelo (Excel ou CSV), preencha e escolha o arquivo. Clientes também vêm de contatos do celular, vCard (.vcf), CSV do Google Contatos e JSON do ZION. O app mostra uma **prévia** (novos, já existentes, erros) e só grava quando você confirma.
+- **Importação:** baixe o modelo (Excel ou CSV), preencha e escolha o arquivo. Arquivos CSV do Excel (Windows-1252) ou em UTF-8 são lidos com os acentos. Clientes também vêm de contatos do celular, vCard (.vcf), CSV do Google Contatos e JSON do ZION. O app mostra uma **prévia** (novos, já existentes, erros) e só grava quando você confirma.
 - **Lembrete de backup:** em **Configurações › Backup**, escolha lembrar a cada 7, 15 ou 30 dias, ou desligar. O aviso aparece na Agenda.
 
 ### Equipe e relatórios
@@ -111,11 +111,12 @@ Sugestão: faça backup **toda semana** e sempre antes de trocar de aparelho.
 
 ## 5. Esqueci o PIN
 
-O PIN é a chave dos dados e **não pode ser recuperado**. Há três caminhos:
+O PIN é a chave dos dados e **não pode ser recuperado por si só**. Há quatro caminhos:
 
 1. **Outro gestor redefine o seu PIN**, em Configurações › Profissionais. É o caminho mais simples.
-2. **Restaurar um backup**, pela tela de entrada (**Esqueci o PIN**). Precisa do arquivo e da senha do backup.
-3. **Apagar tudo e começar do zero**, pela tela de entrada (**Esqueci o PIN**), digitando **APAGAR TUDO**. Não pode ser desfeito. Os dados só voltam se houver backup e senha.
+2. **Usar o código de recuperação de 8 palavras**, pela tela de entrada (**Esqueci o PIN** › código). Vale para o PIN de um gestor. O gestor gera o código em **Configurações › Privacidade e segurança › Recuperação do PIN**: ele aparece uma vez, deve ser anotado em papel (ou impresso no PDF) e guardado longe do celular. Usar o código o consome, e o app mostra um novo. Quem tiver o código abre todos os dados.
+3. **Restaurar um backup**, pela tela de entrada (**Esqueci o PIN**). Precisa do arquivo e da senha do backup.
+4. **Apagar tudo e começar do zero**, pela tela de entrada (**Esqueci o PIN**), digitando **APAGAR TUDO**. Não pode ser desfeito. Os dados só voltam se houver backup e senha.
 
 ---
 

@@ -1,4 +1,4 @@
-# Studio Agenda — PWA (v1.9.0)
+# Studio Agenda — PWA (v1.9.1)
 
 Sistema de agenda, comandas, caixa e comissões para salões e estúdios.
 HTML + CSS + JavaScript puro (módulos ES), sem framework e sem dependências externas.
@@ -101,17 +101,17 @@ As regras ficam no template Studio Claro 1.3 (parte `12-telas-e-orientacao`).
 | Clientes | Lista, ficha com visão geral, conta corrente, agendamentos e fechamentos |
 | Equipe | Saldo por profissional, conta corrente (comissões, gorjetas, recibos, adiantamentos), comissões pendentes |
 | Financeiro | Caixa do dia com valor inicial, entradas/saídas, categorias e dinheiro na gaveta; relatórios do mês e evolução de 6 meses |
-| Gestão | Estabelecimento, horário com vários intervalos, intervalo da agenda, fechamento de caixa, serviços, profissionais, PIN, permissões |
-| Segurança | Meu PIN e biometria, bloqueio automático, armazenamento persistente, backup cifrado com senha própria (formato v2; importa também o v1 antigo), restauração, auditoria, apagar dados, aviso antes do bloqueio por inatividade |
+| Configurações | Estabelecimento, horário com vários intervalos, intervalo da agenda, fechamento de caixa (com histórico de fechamentos do dia), serviços, profissionais (folga, almoço, comissão por serviço), PIN, permissões, importação de planilhas e contatos, lembrete de backup |
+| Segurança | Meu PIN e biometria, **recuperação do PIN por código de 8 palavras com PDF**, bloqueio automático, armazenamento persistente, backup cifrado com senha própria (formato v2; importa também o v1 antigo), restauração, auditoria, apagar dados, aviso antes do bloqueio por inatividade |
 
 ## Versões
 
-Versão atual: **1.9.0**. O histórico completo está em [`../CHANGELOG.md`](../CHANGELOG.md). A versão fica no código em `js/versao.js` (`VERSAO`) e em `sw.js` (`VERSION`), e os dois precisam ser iguais.
+Versão atual: **1.9.1**. O histórico completo está em [`../CHANGELOG.md`](../CHANGELOG.md). A versão fica no código em `js/versao.js` (`VERSAO`) e em `sw.js` (`VERSION`), e os dois precisam ser iguais.
 
-## Testado (v1.9.0)
+## Testado (v1.9.1)
 
-Suíte completa (`bash 05-testes/rodar.sh`) em 09/12/2026: **TUDO OK**.
+Suíte completa (`bash 05-testes/rodar.sh`) em 09/12/2026: **TUDO OK** (13 etapas).
 
-- **Unitários:** 194 testes, todos passando (base da 1.8.0: 113).
-- **E2E:** novo da 1.9.0 67/67; básico OK; backup OK; regressão U-01 a U-17 39/39; status 37/37; QA status 12/12; atualização 1.7.0 para 1.9.0 (migração do esquema 2 sobre dados reais) 10/10; conflito 8/8; CRUD 157 checks (154 PASS, 0 BUG, 3 REGRA/dúvida conhecidos).
-- Cobertura de código em % não é medida (sem ferramenta configurada).
+- **Unitários:** 241 testes, todos passando (1.9.0: 233; base da 1.8.0: 113).
+- **E2E:** novo da 1.9.1 15/15 (texto longo sem rolagem horizontal em 360 px, CSV em Windows-1252); da 1.9.0 67/67; recuperação do PIN por 8 palavras 18/18 (`e2e_recuperacao_cdp.py`); básico OK; backup OK; regressão U-01 a U-17 39/39; status 37/37; QA status 12/12; atualização 1.7.0 para 1.9.1 (migração do esquema 2 sobre dados reais) 10/10; conflito 8/8; CRUD 157 checks (154 PASS, 0 BUG, 3 REGRA/dúvida conhecidos).
+- Cobertura de código em % não é medida pela suíte; a ferramenta do Node (`node --test --experimental-test-coverage`) deu 97% de linhas nos módulos carregados pelos unitários na QA da 1.9.0.
