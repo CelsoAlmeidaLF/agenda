@@ -296,3 +296,25 @@ test('RT-28: backup de um esquema mais novo que o do app é recusado sem tocar n
   await assert.rejects(m.app.restaurarBackup(texto, 'uma senha longa de teste 123', PIN_ADMIN), /versão mais nova/);
   assert.equal(m.app.est().nome, antes);
 });
+
+// B-02 (1.9.1): vazio não é 0%. Comissão padrão vazia é recusada; comissão por serviço vazia = "usa a padrão" (RN-66, RN-68).
+test('B-02: comissão padrão vazia, só espaços ou ausente é recusada; 0 digitado é aceito', async () => {
+  const m = await prontoComoAdmin();
+  for (const v of ['', '   ', null, undefined]) await assert.rejects(m.app.salvarProfissional({ nome: 'Joana', comissao: v }), /Informe a comissão padrão/);
+  assert.equal(pctProblem(''), 'Informe a comissão.');
+  assert.match(pctProblem('  ', 'A comissão padrão'), /^Informe a comissão padrão\.$/);
+  assert.equal((await m.app.salvarProfissional({ nome: 'Joana', comissao: '0' })).comissao, 0);
+  // Editar apagando o campo também é recusado e não altera o cadastro.
+  const camila = m.byNome('Camila Rocha');
+  await assert.rejects(m.app.salvarProfissional({ ...camila, comissao: '' }), /Informe a comissão padrão/);
+  assert.equal(m.app.prof(camila.id).comissao, camila.comissao);
+});
+
+test('B-02: comissão por serviço vazia significa "usa a padrão" (não vira 0%); 0 digitado vale 0%', async () => {
+  const m = await prontoComoAdmin();
+  const camila = m.byNome('Camila Rocha');
+  const [s1, s2] = m.app.servicos().filter((s) => s.profs.includes(camila.id));
+  const salvo = await m.app.salvarProfissional({ ...camila, comissao: 40, comissaoServico: { [s1.id]: '', [s2.id]: '0' } });
+  assert.equal(salvo.comissaoServico[s1.id], undefined);
+  assert.equal(salvo.comissaoServico[s2.id], 0);
+});

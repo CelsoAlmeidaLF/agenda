@@ -62,14 +62,18 @@ export function clienteProblem({ nome, cel, email, obs, aniversario }, { exigeCe
 }
 
 // ---------- Comissão ----------
-// De 0 a 100, com até 2 casas decimais.
+// De 0 a 100, com até 2 casas decimais. Vazio NÃO é 0%: é recusado com "Informe ..." (B-02, RN-66).
+// Quem aceita vazio com outro sentido (comissão por serviço = "usa a padrão", RN-68) trata o vazio antes de chamar.
+export const pctVazio = (v) => v == null || (typeof v === 'string' && v.trim() === '');
 export function pctProblem(valor, rotulo = 'A comissão') {
+  if (pctVazio(valor)) return `Informe ${rotulo.charAt(0).toLowerCase()}${rotulo.slice(1)}.`;
   const n = typeof valor === 'string' ? Number(valor.replace(',', '.')) : valor;
   if (typeof n !== 'number' || !Number.isFinite(n) || n < 0 || n > 100) return `${rotulo} deve estar entre 0 e 100%.`;
   if (Math.abs(n * 100 - Math.round(n * 100)) > 1e-7) return `${rotulo} aceita no máximo 2 casas decimais.`;
   return null;
 }
-export const pctNumero = (v) => (typeof v === 'string' ? Number(v.replace(',', '.')) : Number(v));
+// Vazio vira NaN (nunca 0): assim um campo em branco não passa por 0%.
+export const pctNumero = (v) => (pctVazio(v) ? NaN : typeof v === 'string' ? Number(v.replace(',', '.')) : Number(v));
 
 // ---------- Folga e almoço do profissional (RN-69) ----------
 export function folgaProblem(folga) {
