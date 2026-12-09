@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { prontoComoAdmin, entrarComo, montar, PIN_ADMIN } from './apoio.mjs';
 import { LISTA_PALAVRAS_PT } from '../../04-pwa/js/domain/recuperacao/lista-palavras-pt.js';
 import { CodigoDeRecuperacao } from '../../04-pwa/js/domain/recuperacao/codigo-recuperacao.js';
-import { gerarPdfCodigoRecuperacao } from '../../04-pwa/js/adapters/out/pdf-recuperacao.js';
+import { gerarPdfCodigoRecuperacao, quebrarLinhas } from '../../04-pwa/js/adapters/out/pdf-recuperacao.js';
 import { gerarMatrizQr } from '../../04-pwa/js/adapters/out/qrcode-matriz.js';
 import { PERM_ADMIN } from '../../04-pwa/js/domain/permissoes.js';
 
@@ -197,4 +197,27 @@ test('arquitetura: a UI não vê o cofre e o caso de uso novo não repete nomes'
   for (const k of ['infoRecuperacao', 'iniciarCodigoRecuperacao', 'concluirCodigoRecuperacao', 'recuperarPinPorCodigo', 'removerCodigoRecuperacao', 'precisaCodigoRecuperacao']) assert.equal(typeof app[k], 'function');
   assert.ok(PERM_ADMIN.gestao_perm);
   assert.ok(readFileSync(new URL('../../04-pwa/js/adapters/out/pdf-recuperacao.js', import.meta.url), 'utf8').includes('gerarPdfCodigoRecuperacao'));
+});
+
+// B-08 (1.9.1): o PDF sai com acentos (WinAnsi) e os avisos cabem no cartão amarelo.
+test('B-08: PDF de recuperação traz os textos acentuados em WinAnsi e nenhuma linha de aviso passa do cartão', () => {
+  const p = CodigoDeRecuperacao.gerar(crypto.getRandomValues(new Uint8Array(16)));
+  const pdf = gerarPdfCodigoRecuperacao({ palavras: p, hashHex: 'cd'.repeat(32), estabelecimento: 'Studio Ânima', usuario: 'João' });
+  const txt = new TextDecoder('latin1').decode(pdf);
+  assert.ok(txt.includes('C\\363digo de Recupera\\347\\343o do PIN'), 'Código de Recuperação (octal WinAnsi)');
+  assert.ok(txt.includes('AVISOS IMPORTANTES DE SEGURAN\\307A'));
+  assert.ok(txt.includes('N\\343o envie este PDF'));
+  assert.ok(!txt.includes('Codigo de Recuperacao') && !txt.includes('SEGURANCA') && !txt.includes('Nao envie'));
+  // Cada linha de Tj do cartão de avisos: x=62, Helvetica 9,5 (<= 5 pt por caractere) deve terminar antes de 551 - 12.
+  const linhas = [...txt.matchAll(/BT 0\.24 0\.19 0 rg \/F1 9\.5 Tf 1 0 0 1 62 [\d.]+ Tm \((.*)\) Tj ET/g)].map((m) => m[1]);
+  assert.ok(linhas.length >= 6);
+  for (const l of linhas) assert.ok(62 + l.length * 5 <= 551 - 12, `linha larga demais: ${l}`);
+  // Palavras e hash continuam sendo lidos do PDF.
+  assert.equal(CodigoDeRecuperacao.extrairDePdfTexto(txt).entrada, p.join(' '));
+});
+
+test('B-08: quebrarLinhas só quebra entre palavras e respeita o máximo', () => {
+  assert.deepEqual(quebrarLinhas('aa bb cc dd', 5), ['aa bb', 'cc dd']);
+  assert.deepEqual(quebrarLinhas('palavralonga x', 4), ['palavralonga', 'x']);
+  assert.deepEqual(quebrarLinhas('', 10), []);
 });
