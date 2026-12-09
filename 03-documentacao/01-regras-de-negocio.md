@@ -1,6 +1,6 @@
 # Studio Agenda — Regras de Negócio
 
-> Versão 0.4 · 01/12/2026 (RN-06 reescrita: status editáveis em Configurações, com transições livres, flags de comportamento e status inicial configurável; RN-02, RN-07 e RN-24 ajustadas; seção 13) · Versão 0.3: 26/11/2026 · Versão 0.2: 22/10/2026 · Fonte: protótipo de telas (34 telas + 4 telas de produtos), MVP `agenda-studio.html` e PWA (hoje v1.8.0)
+> Versão 0.4 · 01/12/2026 (RN-06 reescrita: status editáveis em Configurações, com transições livres, flags de comportamento e status inicial configurável; RN-02, RN-07 e RN-24 ajustadas; seção 13) · Versão 0.3: 26/11/2026 · Versão 0.2: 22/10/2026 · Fonte: protótipo de telas (34 telas + 4 telas de produtos), MVP `agenda-studio.html` e PWA (hoje v1.9.1)
 > Itens marcados **[A CONFIRMAR]** são decisões propostas que dependem do dono do produto.
 
 ## Glossário
@@ -168,7 +168,7 @@
 
 ## 9. Assinatura do sistema (Plano e faturamento)
 
-> **Planejado, depende do ADR-002** (`.documents/AGENDAS/adr/ADR-002`, proposto). Cobrança, renovação e bloqueio por inadimplência precisam de servidor, e a versão atual (v1.8.0) é só local. As regras abaixo descrevem o desenho do protótipo e não estão implementadas.
+> **Planejado, depende do ADR-002** (`.documents/AGENDAS/adr/ADR-002`, proposto). Cobrança, renovação e bloqueio por inadimplência precisam de servidor, e a versão atual (v1.9.1) é só local. As regras abaixo descrevem o desenho do protótipo e não estão implementadas.
 
 - **RN-48** A assinatura tem um limite de **agendas ativas** (profissionais com agenda). Ativar um profissional além do limite exige mudar de plano.
 - **RN-49** A renovação é automática na periodicidade escolhida (mensal) e gera uma **nota de cobrança**.

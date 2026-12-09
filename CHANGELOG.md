@@ -13,12 +13,16 @@ Correção dos achados menores da QA da 1.9.0 (Thiago, MSG-0141). **Sem migraç�
 - **B-03 (importação, RN-72):** CSV em Windows-1252 (o "CSV" do Excel BR) perdia os acentos ("Jo?o"). A leitura tenta UTF-8 em modo estrito e, se houver byte inválido, lê como `windows-1252`; respeita o BOM UTF-8 e UTF-16.
 - **B-07 (caixa, RN-70):** o motivo da diferença do 1º fechamento se perdia ao reabrir e fechar de novo. Cada fechamento do dia fica num histórico (`fechamentos`: valor contado, diferença, motivo, autor, data e hora), mostrado no relatório do fechamento e com o motivo na auditoria (fechamento e reabertura). Caixa gravado pela 1.9.0 reconstrói o histórico das reaberturas.
 - **B-08 (PDF de recuperação):** o PDF saía sem acentos (exceto no nome) e a caixa amarela de avisos encostava na borda direita. Os textos passaram a ter acentos (a codificação WinAnsi já os suportava) e os avisos são quebrados em linhas dentro do cartão.
+- **B-09 (UI):** o título do grupo de categoria (`h3.gtitle`) sem espaços era cortado na borda direita em 360 px, em Produtos e Serviços. Passa a quebrar com `overflow-wrap:anywhere`.
+- **B-10 (caixa, RN-70):** caixa gravado pela 1.9.0 (sem `fechamentos`), reaberto e fechado de novo na 1.9.1, perdia o histórico. Ao fechar, o histórico é semeado com o que o relatório já reconstrói, trazendo o motivo do fechamento antigo quando a auditoria o guardou.
 
 ### Documentação (B-05)
 - `SEGURANCA.md` reflete a recuperação do PIN (RN-75, ADR-010), a importação e o dia fechado; `PRIVACIDADE-LGPD.md`, `arquitetura.md`, `03-requisitos-nao-funcionais.md`, `04-regras-tecnicas.md` e o `MANUAL.md` refletem a 1.9.x; README do `04-pwa` e `TESTES.md` com os números certos (241 unitários e o e2e de recuperação).
+- **B-11:** RF-64 segue a RN-75 e o ADR-010 (há recuperação do PIN pelo código de 8 palavras); a versão atual aparece como 1.9.1 em `01-regras-de-negocio.md`, `02-requisitos-funcionais.md`, `DECISOES-PENDENTES.md` e `04-regras-tecnicas.md`; `LEIAME.md` com os números de teste e os 11 e2e.
 
 ### Testes
 - 241 unitários (eram 233): B-02 (2), B-03 (2), B-07 (2), B-08 (2). Novo `05-testes/e2e_v191_cdp.py` (15 checks: B-01 em 360 px e B-03 no navegador), incluído no `rodar.sh`.
+- Depois do B-09, B-10 e B-11: 243 unitários (+2 do B-10) e `e2e_v191_cdp.py` com 17 checks (+2 do B-09, categoria longa em Serviços e Produtos).
 
 ### Fora desta versão
 - **B-04** (SW 1.7.0 já publicado grava arquivos de `/hom/` no cache da produção): só some quando a produção subir para a 1.9.x.

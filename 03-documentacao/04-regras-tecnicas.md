@@ -34,7 +34,7 @@
 ## 2. Modelo de dados
 
 - **RT-05 · Multiestabelecimento.** **Planejado, depende do ADR-002** (`.documents/AGENDAS/adr/ADR-002`; o app hoje é local, sem servidor). Hoje cada aparelho guarda um estabelecimento. Toda coleção fica sob `estabelecimentos/{estId}/...`. Nenhum documento existe fora de um estabelecimento.
-- **RT-06 · Entidades principais** (desenho-alvo de 22/10/2026; os nomes reais do código v1.8.0 estão na tabela "RT-06b" logo abaixo):
+- **RT-06 · Entidades principais** (desenho-alvo de 22/10/2026; os nomes reais do código v1.9.1 estão na tabela "RT-06b" logo abaixo):
 
   | Entidade | Campos-chave |
   |---|---|

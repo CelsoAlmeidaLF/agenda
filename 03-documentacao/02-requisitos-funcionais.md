@@ -2,7 +2,7 @@
 
 > Versão 0.5 · 01/12/2026 (RF-17 e RF-75 feitos na v1.8.0) · Versão 0.4 · 01/12/2026 (RF-17 revisto e RF-75 novo: status editáveis) · Versão 0.3 · 26/11/2026 (status revisados para a PWA v1.7.0; versão 0.2 de 22/10/2026) · Prioridade MoSCoW: **M** = obrigatório no MVP, **S** = deveria ter, **C** = poderia ter, **W** = fora desta versão.
 > A coluna **Tela** remete ao número da tela no protótipo; a coluna **RN** remete às regras de negócio.
-> **Status na PWA v1.8.0:** **Feito**, **Parcial**, **Pendente**, **Fora do escopo** e **Planejado, depende do ADR-002** (precisa de servidor; ver `.documents/AGENDAS/adr/ADR-002`).
+> **Status na PWA v1.9.1:** **Feito**, **Parcial**, **Pendente**, **Fora do escopo** e **Planejado, depende do ADR-002** (precisa de servidor; ver `.documents/AGENDAS/adr/ADR-002`).
 > Linhas que ainda mostram **MVP** ou **Protótipo** não foram reconferidas em 26/11/2026 (MVP = estava no `01-mvp/agenda-studio.html`; Protótipo = só no canvas). Revisão pendente com o e2e.
 
 ## 1. Agenda
@@ -123,7 +123,7 @@
 |---|---|---|---|
 | RF-62 | Entrada por profissional com PIN de 6 dígitos e, opcionalmente, biometria (digital ou rosto, WebAuthn PRF); bloqueio manual e automático por inatividade (com aviso 30 s antes). | M | Feito |
 | RF-63 | Menu lateral com o perfil, o estabelecimento e as áreas permitidas. | M | Feito |
-| RF-64 | "Esqueci o PIN": outro gestor redefine o PIN, ou restaurar um backup (exige a senha do backup), ou apagar tudo (exige digitar APAGAR TUDO). Não há recuperação do PIN por desenho (`SEGURANCA.md`). | S | Feito |
+| RF-64 | "Esqueci o PIN": outro gestor redefine o PIN, ou restaurar um backup (exige a senha do backup), ou apagar tudo (exige digitar APAGAR TUDO). Recuperação do PIN pelo **código de 8 palavras** gerado por um gestor (RN-75, ADR-010): quem tem o código redefine o PIN de um gestor e entra; sem código, não há recuperação do PIN por desenho (`SEGURANCA.md`). | S | Feito |
 | RF-72 | Trocar a chave dos dados (recifra tudo com chave nova; outros PINs são recriados pelo gestor). | S | Feito |
 | RF-73 | Auditoria das operações, visível em Segurança. | S | Feito |
 | RF-74 | Backup cifrado com senha própria (mínimo 12 caracteres) e restauração; aceita o formato antigo pedindo o PIN da época. | M | Feito |
