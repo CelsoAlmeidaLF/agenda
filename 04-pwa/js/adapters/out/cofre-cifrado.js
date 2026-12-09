@@ -4,7 +4,7 @@
 // É uma fábrica: a instância (com a DEK em memória) só existe dentro da raiz de composição (main.js) e
 // da aplicação montada por ela. Nenhum módulo exporta essa instância, então importar este arquivo pelo
 // console não dá acesso à sessão aberta.
-import { deriveKEK, deriveBioKEK, newDEK, wrapDEK, unwrapDEK, seal, open, rand, sealBackup, openBackup, PBKDF2_ITER, ITER_MIN, ITER_MAX, toB64, fromB64 } from './webcrypto.js';
+import { deriveKEK, deriveBioKEK, newDEK, wrapDEK, unwrapDEK, seal, open, rand, sealBackup, openBackup, sealRecuperacao, openRecuperacao, segredoDeCodigo, REC_ITER, PBKDF2_ITER, ITER_MIN, ITER_MAX, toB64, fromB64 } from './webcrypto.js';
 
 const MAX_FREE = 5;            // tentativas antes do bloqueio temporário
 const BASE_LOCK_MS = 30000;    // 30 s, dobra a cada erro seguinte
@@ -14,6 +14,7 @@ const MAX_LOCK_MS = 3600000;   // teto de 1 h
 // O campo "type" em claro serve só para o índice do banco e não é confiável.
 // Contexto do HKDF da biometria: a chave de um profissional não serve para outro.
 const bioInfoCtx = (profId) => `studio-agenda:biometria:${profId}`;
+const REC_META = 'recovery'; // meta.recovery: DEK embrulhada pelo código de recuperação (ADR-010)
 const typeOf = (recId) => String(recId).slice(0, String(recId).indexOf(':'));
 
 // O cache guarda objetos congelados: quem lê não altera o estado sem passar por commit().
@@ -183,6 +184,8 @@ export function createCofreCifrado({ db }) {
         dbOps.push({ store: 'keys', val: novo });
       }
       else if (o.delKey) dbOps.push({ store: 'keys', del: true, key: o.delKey });
+      else if (o.putMeta) dbOps.push({ store: 'meta', val: o.putMeta });
+      else if (o.delMeta) dbOps.push({ store: 'meta', del: true, key: o.delMeta });
       else if (o.keyLabel) {
         const k = await db.get('keys', o.keyLabel.id);
         if (k) dbOps.push({ store: 'keys', val: { ...k, nome: o.keyLabel.nome, sigla: o.keyLabel.sigla, cor: o.keyLabel.cor } });
@@ -211,10 +214,56 @@ export function createCofreCifrado({ db }) {
     for (const [type, m] of cache) for (const obj of m.values()) ops.push({ store: 'recs', val: await seal(dek, `${type}:${obj.id}`, type, obj) });
     ops.push({ store: 'keys', val: await writeKeyEntry(me, pin, dek) });
     const removidos = (await db.getAll('keys')).filter((k) => k.id !== USER_ID).length;
+    // O envelope do código de recuperação guarda a DEK ANTIGA: some junto (o código antigo não abre mais nada). Gerar outro é com o gestor.
+    ops.push({ store: 'meta', del: true, key: REC_META });
     await db.replace(['recs', 'keys'], ops);
     DEK = dek;
     integrityErrors = 0;
     return removidos;
+  }
+
+  // ---------- Código de recuperação (ADR-010) ----------
+  async function recInfo() {
+    const r = await db.get('meta', REC_META);
+    return r ? { criadoEm: r.em, porId: r.por, fails: r.fails || 0, until: r.until || 0 } : null;
+  }
+  const hashCodigo = (canonico) => segredoDeCodigo(canonico);
+  // Monta o registro (não grava): quem chama grava junto com a auditoria, em commit([{ putMeta }]).
+  async function selarRecuperacao(segredo) {
+    exigeSessao();
+    const e = await sealRecuperacao(segredo, DEK);
+    return { k: REC_META, v: 1, kdf: { alg: 'PBKDF2-SHA256', iter: e.iter, salt: e.salt }, iv: e.iv, ct: e.ct, em: new Date().toISOString(), por: USER_ID, fails: 0, until: 0 };
+  }
+  // Redefine o PIN de um gestor com o código, sem sessão. A DEK não muda (os PINs dos outros seguem valendo). O código usado deixa de valer:
+  // o envelope novo (do código novo) é gravado na MESMA transação do PIN novo. Tentativas erradas são contadas ANTES de derivar.
+  async function recuperarAcesso({ profId, segredo, novoPin, novoSegredo, validarAlvo }) {
+    if (tentando) throw new Error('Aguarde a verificação anterior.');
+    tentando = true;
+    try {
+      const r = await db.get('meta', REC_META);
+      if (!r || r.v !== 1) throw new Error('Este aparelho ainda não tem código de recuperação.');
+      const wait = lockRemaining(r);
+      if (wait > 0) throw new Error(`Muitas tentativas. Tente de novo em ${Math.ceil(wait / 1000)} s.`);
+      r.fails = (r.fails || 0) + 1;
+      if (r.fails >= MAX_FREE) r.until = Date.now() + Math.min(MAX_LOCK_MS, BASE_LOCK_MS * 2 ** (r.fails - MAX_FREE));
+      await db.put('meta', r);
+      let dek;
+      try { dek = await openRecuperacao(segredo, { iter: r.kdf.iter, salt: r.kdf.salt, iv: r.iv, ct: r.ct }); }
+      catch {
+        const left = MAX_FREE - r.fails;
+        throw new Error(left > 0 ? `Código incorreto. Restam ${left} tentativa${left > 1 ? 's' : ''} antes do bloqueio.` : `Código incorreto. Bloqueado por ${Math.ceil((r.until - Date.now()) / 1000)} s.`);
+      }
+      const { out, bad } = await decryptAll(dek, await db.getAll('recs'));
+      const prof = out.get('prof')?.get(profId);
+      const problema = !prof || prof.ativo === false ? 'Escolha um profissional ativo.' : validarAlvo?.(prof);
+      if (problema) { r.fails = 0; r.until = 0; await db.put('meta', r); throw new Error(problema); }
+      const entry = await writeKeyEntry(prof, novoPin, dek); // sem biometria: quem redefine o PIN religa a biometria depois
+      const novo = { k: REC_META, v: 1, kdf: null, em: new Date().toISOString(), por: profId, fails: 0, until: 0 };
+      const e = await sealRecuperacao(novoSegredo, dek);
+      Object.assign(novo, { kdf: { alg: 'PBKDF2-SHA256', iter: e.iter, salt: e.salt }, iv: e.iv, ct: e.ct });
+      await db.atomic([{ store: 'keys', val: entry }, { store: 'meta', val: novo }]);
+      return abrirSessao(profId, dek);
+    } finally { tentando = false; }
   }
 
   // ---------- Backup ----------
@@ -225,10 +274,19 @@ export function createCofreCifrado({ db }) {
   // Formato v1 (antigo): chaves por PIN em claro no arquivo. Só é aceito na importação (com o PIN).
   const enc = new TextEncoder(), dec = new TextDecoder();
 
+  const recParaJson = (m) => ({ k: m.k, v: m.v, kdf: { ...m.kdf, salt: toB64(m.kdf.salt) }, iv: toB64(m.iv), ct: toB64(m.ct), em: m.em, por: m.por });
+  function recDoJson(m) {
+    try {
+      const iter = Number(m.kdf?.iter);
+      if (m.v !== 1 || m.kdf?.alg !== 'PBKDF2-SHA256' || !(iter >= ITER_MIN && iter <= ITER_MAX)) return null;
+      return { k: REC_META, v: 1, kdf: { alg: 'PBKDF2-SHA256', iter, salt: fromB64(m.kdf.salt) }, iv: fromB64(m.iv), ct: fromB64(m.ct), em: String(m.em || ''), por: String(m.por || ''), fails: 0, until: 0 };
+    } catch { return null; }
+  }
+
   async function pacoteAtual() {
     const [recs, keys, meta] = await Promise.all([db.getAll('recs'), db.getAll('keys'), db.getAll('meta')]);
     return {
-      meta,
+      meta: meta.map((m) => (m.k === REC_META ? recParaJson(m) : m)),
       // A biometria fica fora do backup: a passkey é deste aparelho e não serve em outro.
       keys: keys.map(({ bio, ...k }) => ({ ...k, salt: toB64(k.salt), iv: toB64(k.iv), wrapped: toB64(k.wrapped) })),
       recs: recs.map((r) => ({ id: r.id, type: r.type, iv: toB64(r.iv), ct: toB64(r.ct) })),
@@ -259,6 +317,9 @@ export function createCofreCifrado({ db }) {
       keys = data.keys.map((k) => ({ id: String(k.id), nome: String(k.nome || ''), sigla: String(k.sigla || ''), cor: String(k.cor || ''), salt: fromB64(k.salt), iv: fromB64(k.iv), wrapped: fromB64(k.wrapped), iter: Number(k.iter) || PBKDF2_ITER, fails: 0, until: 0 }));
       recs = data.recs.map((r) => ({ id: String(r.id), type: typeOf(r.id), iv: fromB64(r.iv), ct: fromB64(r.ct) }));
       meta = (data.meta || []).filter((m) => m && m.k === 'vault').map((m) => ({ k: 'vault', v: Number(m.v) || 1, estNome: String(m.estNome || '') }));
+      const rec = (data.meta || []).find((m) => m && m.k === REC_META);
+      const recOk = rec ? recDoJson(rec) : null; // envelope ilegível: o backup restaura sem código (gera-se outro)
+      if (recOk) meta.push(recOk);
     } catch { throw new Error('O arquivo de backup está corrompido.'); }
     if (!meta.length) throw new Error('O arquivo de backup está incompleto.');
     return { keys, recs, meta };
@@ -331,6 +392,7 @@ export function createCofreCifrado({ db }) {
     all, get, commit,
     hasLogin, verifyPin, rotateDEK,
     bioInfo, loginBio, enableBio, disableBio,
+    recInfo, hashCodigo, selarRecuperacao, recuperarAcesso,
     exportBackup, importBackup, formatoBackup, wipe,
   });
 }

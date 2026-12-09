@@ -2986,3 +2986,34 @@ button.prow:hover, button.srow:hover {
     display: none !important;
   }
 }
+
+/* Código de recuperação do PIN (RN-75): 8 palavras numeradas. */
+.cod-lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.cod-lista li {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  font-size: 1.05rem;
+}
+
+.cod-lista li span {
+  color: var(--muted);
+  font-size: .8rem;
+  min-width: 1.6em;
+}
+
+.cod-lista li b {
+  overflow-wrap: anywhere;
+}

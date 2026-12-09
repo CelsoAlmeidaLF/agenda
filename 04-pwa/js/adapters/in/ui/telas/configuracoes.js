@@ -39,12 +39,6 @@ export function registerConfiguracoes(app) {
     return { title: 'Configurações', sub: S.est().nome, layout: 'largo', body };
   });
 
-  // Recuperação do PIN por 8 palavras: fica com o Pedro (segurança). Aqui só a reserva do lugar, sem prometer o que ainda não existe.
-  route('recuperacao', () => ({ title: 'Recuperação do PIN', back: 'configuracoes', body: h('div', { class: 'stack' },
-    h('div', { class: 'card pad stack-s' }, h('h3', { class: 'ch' }, icon('key', 22), 'Em breve'),
-      h('p', { class: 'small' }, 'A recuperação do PIN por palavras de segurança ainda não está disponível nesta versão.'),
-      h('p', { class: 'small muted' }, 'Hoje, se alguém esquecer o PIN, um gestor redefine em Configurações › Profissionais. Se o gestor esquecer o dele, só o backup criptografado restaura o acesso.'))) }));
-
   route('sobre', () => ({ title: 'Sobre', back: 'configuracoes', body: h('div', { class: 'stack' },
     h('div', { class: 'card pad stack-s' }, h('div', { class: 'kv' }, h('span', null, 'Aplicativo'), h('b', null, 'Studio Agenda')), h('div', { class: 'kv' }, h('span', null, 'Versão'), h('b', null, VERSAO)),
       h('div', { class: 'kv' }, h('span', null, 'Estabelecimento'), h('b', null, S.est().nome)), h('div', { class: 'kv' }, h('span', null, 'Em uso desde'), h('b', null, (S.est().usoDesde || '').slice(0, 10).split('-').reverse().join('/') || 'não registrado'))),

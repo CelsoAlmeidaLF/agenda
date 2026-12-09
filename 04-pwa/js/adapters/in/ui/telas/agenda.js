@@ -57,6 +57,14 @@ function lembreteBackup() {
   return nota;
 }
 
+// RN-75: gestor que ainda não gerou o código de recuperação é lembrado (quem já usava o app antes da 1.9.0). "Depois" vale só na sessão.
+function lembreteRecuperacao() {
+  if (!S.precisaCodigoRecuperacao() || sessionStorage.getItem('rec-adiado')) return null;
+  const nota = h('div', { class: 'note', id: 'lembrete-recuperacao', role: 'status' }, h('b', null, 'Crie o código de recuperação do PIN. '), 'Sem ele, se um gestor esquecer o PIN, só o backup traz o acesso de volta.',
+    h('div', { class: 'acts-row' }, h('button', { class: 'btn sm', type: 'button', id: 'rec-agora', onclick: () => go('recuperacao') }, 'Criar o código'), h('button', { class: 'btn sm', type: 'button', onclick: () => { sessionStorage.setItem('rec-adiado', '1'); nota.remove(); } }, 'Depois')));
+  return nota;
+}
+
 export function registerAgenda(app) {
   S = app;
   // Girar o celular muda a altura das linhas: redesenha a agenda aberta.
@@ -137,7 +145,7 @@ export function registerAgenda(app) {
 
     return {
       title: dayTitle(d), sub: e.nome, actions: headerActions('agenda', d), wide: true,
-      body: h('div', null, dateBar('agenda', d), lembreteBackup(), fechado ? h('p', { class: 'note' }, 'O estabelecimento está fechado neste dia (veja Configurações › Horário de funcionamento).') : null,
+      body: h('div', null, dateBar('agenda', d), lembreteBackup(), lembreteRecuperacao(), fechado ? h('p', { class: 'note' }, 'O estabelecimento está fechado neste dia (veja Configurações › Horário de funcionamento).') : null,
         !fechado && ps.length && !itens.length ? h('p', { class: 'note' }, 'Nenhum horário marcado neste dia. Toque em um horário da grade (ou em Novo horário, no topo da coluna) para agendar.') : null,
         ps.length ? h('div', { class: 'gwrap card' }, grid) : emptyState('equipe', 'Nenhum profissional na agenda', 'Cadastre a equipe em Configurações › Equipe.')),
       fab: can(me, 'agenda.editar', { profId: me.id }) || can(me, 'agenda.verTodos') ? { label: 'Agendar ou vender', onclick: () => go('novo', { d }) } : null,

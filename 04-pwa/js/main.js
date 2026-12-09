@@ -21,6 +21,7 @@ import { registerFinanceiro } from './adapters/in/ui/telas/financeiro.js';
 import { registerGestao } from './adapters/in/ui/telas/gestao.js';
 import { registerConfiguracoes } from './adapters/in/ui/telas/configuracoes.js';
 import { registerStatus } from './adapters/in/ui/telas/status.js';
+import { registerRecuperacao } from './adapters/in/ui/telas/recuperacao.js';
 import { registerProdutos } from './adapters/in/ui/telas/produtos.js';
 
 import { VERSAO } from './versao.js';
@@ -34,7 +35,7 @@ const app = createApp({ cofre: createCofreCifrado({ db }), relogio: relogioDoSis
 function bloquear() { app.bloquear(); location.reload(); }
 
 registerAuth(app, { onLogin: () => { startIdleLock(); const r = current(); go(PUBLIC.has(r.name) ? 'agenda' : r.name, PUBLIC.has(r.name) ? {} : r.params); } });
-registerAgenda(app); registerComanda(app); registerClientes(app); registerEquipe(app); registerFinanceiro(app); registerGestao(app); registerProdutos(app); registerStatus(app); registerConfiguracoes(app);
+registerAgenda(app); registerComanda(app); registerClientes(app); registerEquipe(app); registerFinanceiro(app); registerGestao(app); registerProdutos(app); registerStatus(app); registerConfiguracoes(app); registerRecuperacao(app);
 
 setNav(() => {
   if (!app.desbloqueado()) return null;

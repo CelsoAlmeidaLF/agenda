@@ -72,6 +72,6 @@ export async function replace(clearStores, ops) {
   const stores = [...new Set([...clearStores, ...ops.map((o) => o.store)])];
   const tx = db.transaction(stores, 'readwrite');
   for (const s of clearStores) tx.objectStore(s).clear();
-  for (const o of ops) tx.objectStore(o.store).put(o.val);
+  for (const o of ops) { if (o.del) tx.objectStore(o.store).delete(o.key); else tx.objectStore(o.store).put(o.val); }
   return done(tx);
 }

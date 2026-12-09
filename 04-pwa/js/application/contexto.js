@@ -25,5 +25,7 @@ export function criarContexto(portas) {
   // Fila única para operações de dinheiro: duas chamadas seguidas (duplo toque) não leem o mesmo estado antigo.
   let fila = Promise.resolve();
   const serializar = (fn) => (...a) => { const r = fila.then(() => fn(...a)); fila = r.catch(() => {}); return r; };
-  return { serializar, cofre, relogio, ids, biometria, importacao, me, est, hoje, agoraISO, uid, nomeProf, need, audit, lanc, can: (a, c) => can(me(), a, c) };
+  const aleatorio = portas.aleatorio || ((n) => globalThis.crypto.getRandomValues(new Uint8Array(n)));
+  const aoBloquear = []; // quem guarda algo só em memória (código pendente) se registra aqui
+  return { aoBloquear, aleatorio, serializar, cofre, relogio, ids, biometria, importacao, me, est, hoje, agoraISO, uid, nomeProf, need, audit, lanc, can: (a, c) => can(me(), a, c) };
 }

@@ -101,3 +101,30 @@ export function fromB64(b) {
   return u8;
 }
 
+
+// ---------- Código de recuperação (8 palavras) ----------
+// segredo = SHA-256 (hex) da forma canônica das 8 palavras (88 bits de entropia). O segredo, e não o PIN, vira por PBKDF2-SHA256
+// (1.000.000 de iterações, sal aleatório) a chave que embrulha a DEK. A verificação é a própria autenticação do AES-GCM:
+// nada do código nem um verificador em separado fica gravado. Os parâmetros do KDF entram como dado autenticado (AAD).
+export const REC_ITER = 1000000;
+const aadRec = (iter, salt) => enc.encode(`studio-agenda-recuperacao|1|PBKDF2-SHA256|${iter}|${toB64(salt)}`);
+export async function segredoDeCodigo(canonico) {
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(String(canonico))));
+  return [...h].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+async function chaveRec(segredo, salt, iter, usages) {
+  const base = await crypto.subtle.importKey('raw', enc.encode(String(segredo).toLowerCase()), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: iter, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, usages);
+}
+export async function sealRecuperacao(segredo, dek) {
+  const salt = rand(16), iv = rand(12), iter = REC_ITER;
+  const raw = new Uint8Array(await crypto.subtle.exportKey('raw', dek));
+  try {
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: aadRec(iter, salt) }, await chaveRec(segredo, salt, iter, ['encrypt']), raw));
+    return { iter, salt, iv, ct };
+  } finally { raw.fill(0); }
+}
+export async function openRecuperacao(segredo, { iter, salt, iv, ct }) {
+  const raw = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv, additionalData: aadRec(iter, salt) }, await chaveRec(segredo, salt, iter, ['decrypt']), ct));
+  try { return await crypto.subtle.importKey('raw', raw, { name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']); } finally { raw.fill(0); }
+}

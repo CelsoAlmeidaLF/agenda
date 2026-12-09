@@ -3,6 +3,7 @@ import { campoSenha, pinInput } from '../campo-senha.js';
 import { h, icon } from '../base.js';
 import { pinProblem } from '../../../../domain/pin.js';
 import { route, go, toast, field, input, avatar, sheet, closeSheet } from '../kit.js';
+import { abrirRecuperarPorCodigo } from './recuperacao.js';
 
 let S; // aplicação (casos de uso), injetada pela raiz de composição
 
@@ -52,7 +53,7 @@ export function registerAuth(app, { onLogin }) {
       wrap.append(h('div', { class: 'auth-card' },
         h('div', { class: 'brand' }, h('span', { class: 'logo' }, icon('agenda', 30)), h('div', null, h('b', null, info?.estNome || 'Studio Agenda'), h('small', null, 'Quem vai entrar?'))),
         h('div', { class: 'who' }, users.map((u) => h('button', { class: 'who-b', onclick: () => go('login', { id: u.id }) }, avatar(u, 64), h('span', null, u.nome)))),
-        recovery()));
+        recovery(onLogin)));
       return { bare: true, body: wrap };
     }
     let pin = '';
@@ -86,7 +87,7 @@ export function registerAuth(app, { onLogin }) {
     wrap.append(h('div', { class: 'auth-card pin' },
       users.length > 1 ? h('button', { class: 'link with-ic', onclick: () => go('login') }, icon('left', 18), 'Trocar profissional') : null,
       avatar(sel, 72), h('b', { class: 'big' }, sel.nome), h('small', { class: 'muted' }, bioOn ? 'Digite o seu PIN ou toque na digital' : 'Digite o seu PIN de 6 números'),
-      dots, live, msg, pad, recovery()));
+      dots, live, msg, pad, recovery(onLogin)));
     paint();
     // Abre o pedido de biometria sozinho uma vez (como nos apps de banco); se cancelar, o PIN continua ali.
     if (bioOn && !(sel.until > Date.now())) setTimeout(() => { if (document.body.contains(pad)) tryBio(true); }, 350);
@@ -94,7 +95,7 @@ export function registerAuth(app, { onLogin }) {
   });
 }
 
-function recovery() {
+function recovery(onLogin) {
   return h('button', { class: 'link muted small', onclick: () => {
     const conf = input({ placeholder: 'Digite APAGAR TUDO', maxlength: 20, 'aria-label': 'Confirmação para apagar' });
     const file = h('input', { type: 'file', accept: '.json,application/json', class: 'inp' });
@@ -104,16 +105,18 @@ function recovery() {
       senha.label.textContent = fmt === 1 ? 'PIN do backup (formato antigo, 6 números)' : 'Senha do backup';
     });
     sheet('Esqueci o PIN', h('div', { class: 'stack' },
-      h('p', null, 'Por segurança, o PIN não pode ser recuperado: ele é a chave que abre os dados criptografados.'),
-      h('p', null, h('b', null, '1. '), 'Peça a um gestor que entre e redefina o seu PIN em Configurações › Equipe.'),
-      h('p', null, h('b', null, '2. '), 'Ou restaure um backup. É preciso a senha do backup (definida ao exportar); backups antigos pedem o PIN de um profissional da época. Sem a senha, o arquivo não abre.'),
+      h('p', null, 'Por segurança, o PIN não pode ser mostrado: ele é a chave que abre os dados criptografados.'),
+      h('p', null, h('b', null, '1. '), 'Gestor com o código de recuperação (8 palavras): redefina o seu PIN sem apagar nada.'),
+      h('button', { class: 'btn', type: 'button', id: 'esqueci-codigo', onclick: () => abrirRecuperarPorCodigo({ onLogin }) }, icon('key', 18), 'Recuperar com o código de 8 palavras'),
+      h('p', null, h('b', null, '2. '), 'Os demais profissionais: peça a um gestor que entre e redefina o seu PIN em Configurações › Profissionais.'),
+      h('p', null, h('b', null, '3. '), 'Ou restaure um backup. É preciso a senha do backup (definida ao exportar); backups antigos pedem o PIN de um profissional da época. Sem a senha, o arquivo não abre.'),
       file, senha,
       h('button', { class: 'btn', onclick: async () => {
         if (!file.files[0]) return toast('Escolha o arquivo de backup.');
         try { await S.restaurarBackup(await file.files[0].text(), senha.value); toast('Backup restaurado. Entre com o PIN.', true); closeSheet(); location.hash = '#/login'; location.reload(); } catch (e) { toast(e.message); }
       } }, 'Restaurar backup'),
       h('hr'),
-      h('p', null, h('b', null, '3. '), 'Ou apague tudo deste aparelho e comece do zero. Isso não pode ser desfeito e os dados só voltam se você tiver um backup e a senha dele. Para confirmar, digite APAGAR TUDO.'),
+      h('p', null, h('b', null, '4. '), 'Ou apague tudo deste aparelho e comece do zero. Isso não pode ser desfeito e os dados só voltam se você tiver um backup e a senha dele. Para confirmar, digite APAGAR TUDO.'),
       conf,
       h('button', { class: 'btn danger', onclick: async () => {
         try { await S.apagarTudo(conf.value); location.hash = '#/setup'; location.reload(); } catch (e) { toast(e.message); }

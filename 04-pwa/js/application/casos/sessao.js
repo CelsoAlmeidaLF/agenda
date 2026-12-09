@@ -61,7 +61,7 @@ export function casosSessao(ctx) {
     infoCofre: () => R.vaultInfo(),
     listarAcessos: () => R.listLogins(),
     desbloqueado: () => R.isUnlocked(),
-    bloquear: () => R.lock(),
+    bloquear: () => { ctx.aoBloquear.forEach((f) => f()); R.lock(); },
 
     // Devolve o id do gestor criado, para a tela de entrada já abrir nele.
     async configurar({ estNome, adminNome, pin, comExemplos }) {
@@ -169,9 +169,11 @@ export function casosSessao(ctx) {
       need('seguranca');
       need('gestao.equipe', {}, 'Só quem gere a equipe pode trocar a chave, porque os PINs da equipe precisam ser recriados.');
       const bioAntiga = await R.bioInfo(R.userId());
+      const tinhaCodigo = !!ctx.est().recuperacaoEm;
       const removidos = await R.rotateDEK(pin);
       if (bioAntiga) B.esquecer(bioAntiga.credentialId); // a chave antiga sumiu; a biometria precisa ser ativada de novo
-      await R.commit([audit('Trocou a chave dos dados', '', `${removidos} acesso(s) por PIN removido(s)`)]);
+      // O código de recuperação guardava a chave antiga: foi removido junto. Um novo é gerado pelo gestor em Configurações.
+      await R.commit([{ put: 'est', obj: { ...ctx.est(), recuperacaoEm: null } }, audit('Trocou a chave dos dados', '', `${removidos} acesso(s) por PIN removido(s)${tinhaCodigo ? '; o código de recuperação deixou de valer' : ''}`)]);
       return removidos;
     },
   };
