@@ -11,6 +11,7 @@ import { casosFinanceiro } from './casos/financeiro.js';
 import { casosProdutos } from './casos/produtos.js';
 import { casosStatus } from './casos/status.js';
 import { casosExclusao } from './casos/exclusao.js';
+import { casosImportacao } from './casos/importacao.js';
 
 export function createApp(portas) {
   const ctx = criarContexto(portas);
@@ -24,5 +25,6 @@ export function createApp(portas) {
     ...casosProdutos(ctx, d),
     ...casosStatus(ctx, d),
     ...casosExclusao(ctx, d),
+    ...casosImportacao(ctx, d),
   });
 }
