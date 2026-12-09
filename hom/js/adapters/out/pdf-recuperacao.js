@@ -21,6 +21,18 @@ function pdfStr(texto) {
   return out + ')';
 }
 
+const MAX_CHARS_AVISO = 84;
+/** Quebra `texto` em linhas de até `max` caracteres, só entre palavras. Exportada para teste. */
+export function quebrarLinhas(texto, max) {
+  const linhas = [];
+  let atual = '';
+  for (const palavra of String(texto).split(/\s+/).filter(Boolean)) {
+    if (atual && (atual + ' ' + palavra).length > max) { linhas.push(atual); atual = palavra; } else atual = atual ? `${atual} ${palavra}` : palavra;
+  }
+  if (atual) linhas.push(atual);
+  return linhas;
+}
+
 function fmtDataHora(d) {
   const dt = d instanceof Date ? d : new Date(d || Date.now());
   if (Number.isNaN(dt.getTime())) return '';
@@ -68,8 +80,8 @@ export function gerarPdfCodigoRecuperacao({ estabelecimento = 'Studio Agenda', u
   // Fundo branco da página + barra de cabeçalho ZION (#C2255C)
   retangulo(0, 0, PDF_W, PDF_H, '1 1 1');
   retangulo(0, PDF_H - 96, PDF_W, 96, '0.761 0.145 0.361');
-  texto('F2', 20, 44, PDF_H - 44, 'Studio Agenda - Codigo de Recuperacao do PIN', '1 1 1');
-  texto('F1', 11, 44, PDF_H - 66, 'Documento confidencial de recuperacao local (Zero-Knowledge). Guarde impresso fora do celular.', '0.98 0.88 0.92');
+  texto('F2', 20, 44, PDF_H - 44, 'Studio Agenda - Código de Recuperação do PIN', '1 1 1');
+  texto('F1', 10.5, 44, PDF_H - 66, 'Documento confidencial de recuperação local (Zero-Knowledge). Guarde impresso fora do celular.', '0.98 0.88 0.92');
   const metaLinha = [
     `Estabelecimento: ${est}`,
     usr ? `Gestor: ${usr}` : '',
@@ -81,8 +93,8 @@ export function gerarPdfCodigoRecuperacao({ estabelecimento = 'Studio Agenda', u
   // Cartão 1: As 8 palavras numeradas
   const card1Y = PDF_H - 368;
   retangulo(44, card1Y, PDF_W - 88, 244, '0.976 0.98 0.984', '0.82 0.84 0.87', 1.2);
-  texto('F2', 13, 62, card1Y + 216, '1. CHAVE DE RECUPERACAO (8 PALAVRAS NA ORDEM)', '0.08 0.09 0.11');
-  texto('F1', 10, 62, card1Y + 198, 'Digite estas 8 palavras na ordem exata caso esqueca o PIN do aplicativo:', '0.35 0.38 0.42');
+  texto('F2', 13, 62, card1Y + 216, '1. CHAVE DE RECUPERAÇÃO (8 PALAVRAS NA ORDEM)', '0.08 0.09 0.11');
+  texto('F1', 10, 62, card1Y + 198, 'Digite estas 8 palavras na ordem exata caso esqueça o PIN do aplicativo:', '0.35 0.38 0.42');
 
   for (let i = 0; i < 8; i++) {
     const col = i < 4 ? 0 : 1;
@@ -97,13 +109,13 @@ export function gerarPdfCodigoRecuperacao({ estabelecimento = 'Studio Agenda', u
   // Cartão 2: Hash SHA-256 da chave + QR Code vetorial escaneável
   const card2Y = PDF_H - 556;
   retangulo(44, card2Y, PDF_W - 88, 168, '0.96 0.97 0.99', '0.68 0.74 0.84', 1.2);
-  texto('F2', 13, 62, card2Y + 142, '2. HASH SHA-256 E QR CODE DE RECUPERACAO', '0.08 0.09 0.11');
+  texto('F2', 13, 62, card2Y + 142, '2. HASH SHA-256 E QR CODE DE RECUPERAÇÃO', '0.08 0.09 0.11');
   texto('F1', 9.5, 62, card2Y + 122, `Identificador curto (Fingerprint): ${fp}`, '0.22 0.28 0.38');
   retangulo(62, card2Y + 46, 336, 64, '1 1 1', '0.78 0.82 0.88', 1);
   texto('F4', 9.5, 72, card2Y + 84, hLinha1, '0.08 0.09 0.11');
   texto('F4', 9.5, 72, card2Y + 62, hLinha2, '0.08 0.09 0.11');
-  texto('F1', 8.3, 62, card2Y + 26, 'Voce pode recuperar o acesso pelas 8 palavras, pelo Hash SHA-256, pelo QR Code', '0.35 0.38 0.42');
-  texto('F1', 8.3, 62, card2Y + 13, 'ao lado ou importando diretamente este arquivo PDF na tela de recuperacao.', '0.35 0.38 0.42');
+  texto('F1', 8.3, 62, card2Y + 26, 'Você pode recuperar o acesso pelas 8 palavras, pelo Hash SHA-256, pelo QR Code', '0.35 0.38 0.42');
+  texto('F1', 8.3, 62, card2Y + 13, 'ao lado ou importando diretamente este arquivo PDF na tela de recuperação.', '0.35 0.38 0.42');
 
   // QR Code vetorial à direita dentro do Cartão 2
   const qrMat = gerarMatrizQr(CodigoDeRecuperacao.payloadQr(palavras));
@@ -129,19 +141,22 @@ export function gerarPdfCodigoRecuperacao({ estabelecimento = 'Studio Agenda', u
   ops.push(qrOps.join(' '));
 
   // Cartão 3: Avisos de segurança
-  const card3Y = PDF_H - 742;
-  retangulo(44, card3Y, PDF_W - 88, 166, '1 0.984 0.918', '0.788 0.635 0.153', 1.2);
-  texto('F2', 12, 62, card3Y + 138, '3. AVISOS IMPORTANTES DE SEGURANCA', '0.24 0.19 0');
+  const card3Y = 56; // vai até logo acima do rodapé; cabe os avisos já quebrados em linhas
+  retangulo(44, card3Y, PDF_W - 88, 210, '1 0.984 0.918', '0.788 0.635 0.153', 1.2);
+  texto('F2', 12, 62, card3Y + 184, '3. AVISOS IMPORTANTES DE SEGURANÇA', '0.24 0.19 0');
   const avisos = [
     '- Trate este documento como uma chave: quem tiver estas 8 palavras abre TODOS os dados e redefine o PIN do gestor.',
-    '- Imprima este PDF, guarde em local seguro longe do celular e apague o arquivo digital do aparelho.',
-    '- Nao envie este PDF por WhatsApp, e-mail ou nuvem sem protecao.',
-    '- Ninguem, nem a Systekna, consegue mostrar este codigo novamente. Gerar outro invalida este.',
-    '- Ao usar este codigo para redefinir o PIN, ele deixa de valer e um novo codigo sera gerado.',
-    '- O codigo de recuperacao nao substitui o backup dos dados nem a senha de backups cifrados.'
+    '- Imprima este PDF, guarde em local seguro, longe do celular e apague o arquivo digital do aparelho.',
+    '- Não envie este PDF por WhatsApp, e-mail ou nuvem sem proteção.',
+    '- Ninguém, nem a Systekna, consegue mostrar este código novamente. Gerar outro invalida este.',
+    '- Ao usar este código para redefinir o PIN, ele deixa de valer e um novo código será gerado.',
+    '- O código de recuperação não substitui o backup dos dados nem a senha de backups cifrados.'
   ];
-  avisos.forEach((linha, idx) => {
-    texto('F1', 9.5, 62, card3Y + 114 - idx * 17, linha, '0.24 0.19 0');
+  // Quebra cada aviso para caber dentro do cartão (Helvetica 9,5 pt ~ 5 pt por caractere; 471 pt úteis, com folga) e alinha
+  // as continuações sob o texto, não sob o hífen. Sem isso a linha mais longa encostava na borda direita (B-08).
+  const linhasAviso = avisos.flatMap((aviso) => quebrarLinhas(aviso, MAX_CHARS_AVISO).map((l, i) => (i === 0 ? l : `   ${l}`)));
+  linhasAviso.forEach((linha, idx) => {
+    texto('F1', 9.5, 62, card3Y + 164 - idx * 12.5, linha, '0.24 0.19 0');
   });
 
   // Rodapé

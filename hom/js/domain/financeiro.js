@@ -27,3 +27,9 @@ export const QTD_MAX_PRODUTO = 99;
 export const TIPOS_LANC_CAIXA = ['entrada', 'saida'];
 export const TIPOS_LANC_CLIENTE = ['credito', 'debito'];
 export const TIPOS_LANC_PROF = { recibo: 'Recibo', adiantamento: 'Adiantamento', credito: 'Outros (crédito)', debito: 'Outros (débito)' };
+
+// Histórico de fechamentos do dia (B-07, RN-70). Caixa da 1.9.0 não tem `fechamentos`: reconstrói das reaberturas
+// (sem o motivo, que não foi guardado) e do fechamento atual.
+export const historicoFechamentos = (cx) => cx.fechamentos
+  || [...(cx.reaberturas || []).map((x) => ({ por: x.fechadoPor, em: x.fechadoEm, contado: x.contado, diferenca: x.diferenca, motivo: '' })),
+    ...(cx.fechado ? [{ por: cx.fechado.por, em: cx.fechado.em, contado: cx.fechado.contado, diferenca: cx.fechado.diferenca, motivo: cx.fechado.motivo || '' }] : [])];

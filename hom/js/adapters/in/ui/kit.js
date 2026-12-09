@@ -66,7 +66,7 @@ function paint(scr) {
 // O foco entra no primeiro controle do modal, Tab/Shift+Tab giram dentro dele, Esc fecha e o foco volta a quem abriu.
 const FOCAVEIS = 'a[href],button:not([disabled]),input:not([disabled]):not([type=hidden]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 let abriu = null; // elemento que abriu o modal (o foco volta para ele ao fechar)
-const fundo = (inerte) => document.getElementById('app')?.toggleAttribute('inert', inerte);
+const fundo = (inerte) => document.getElementById('app')?.toggleAttribute('inert', inerte || !!document.querySelector('.tela-cheia'));
 function abrirModal(root, primeiro) {
   if (!document.querySelector('.drawer, .sheet-root')) abriu = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : abriu;
   document.body.append(root);

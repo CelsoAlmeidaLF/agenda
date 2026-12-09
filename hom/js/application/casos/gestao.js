@@ -4,7 +4,7 @@ import { SLOTS } from '../../domain/agenda.js';
 import { CORES, AREAS, SERVICO_PRINCIPAL, UFS } from '../../domain/equipe.js';
 import { pinProblem } from '../../domain/pin.js';
 import { isHora } from '../../domain/validacao.js';
-import { servicoProblem, profissionalProblem, pctProblem, pctNumero, celularDigitos, aniversarioNormalizado } from '../../domain/cadastros.js';
+import { servicoProblem, profissionalProblem, pctProblem, pctNumero, pctVazio, celularDigitos, aniversarioNormalizado } from '../../domain/cadastros.js';
 import { clip, initials, onlyDigits } from '../../shared/texto.js';
 import { money } from '../../shared/money.js';
 import { Denied } from '../erros.js';
@@ -109,10 +109,11 @@ export function casosGestao(ctx, d) {
       if (atual) exigeNaoSuperar(atual, 'Só quem gere permissões pode editar um profissional com mais acesso do que você.');
       const nome = String(p.nome ?? '').trim();
       const pick = (k, padrao) => (p[k] !== undefined ? p[k] : (atual?.[k] ?? padrao));
+      // Comissão padrão vazia é recusada (B-02): valida o valor cru, antes de virar número.
       const comissao = pctNumero(p.comissao);
       const folga = [...new Set(pick('folga', []))].sort((a, b) => a - b);
       const almoco = pick('almoco', null);
-      const problema = profissionalProblem({ nome, comissao, celular: pick('celular', ''), aniversario: pick('aniversario', ''), folga, almoco });
+      const problema = profissionalProblem({ nome, comissao: p.comissao, celular: pick('celular', ''), aniversario: pick('aniversario', ''), folga, almoco });
       if (problema) throw new Error(problema);
       const id = p.id || uid();
       const obj = { ...(atual || { perm: { ...PERM_PROFISSIONAL } }), id, nome, sigla: clip(p.sigla, 3).toUpperCase() || initials(nome), cor: CORES.includes(p.cor) ? p.cor : CORES[0], area: AREAS.includes(p.area) ? p.area : 'Outros', comissao, ativo: p.ativo !== false, atende: p.atende !== false,
@@ -136,7 +137,7 @@ export function casosGestao(ctx, d) {
       }
       const regras = {};
       for (const [sid, v] of Object.entries(p.comissaoServico !== undefined ? (p.comissaoServico || {}) : (atual?.comissaoServico || {}))) {
-        if (v === '' || v == null || !vinculados.has(sid)) continue; // regra de serviço que ele não faz (mais) é descartada
+        if (pctVazio(v) || !vinculados.has(sid)) continue; // vazio = "usa a comissão padrão" (RN-68), nunca 0%; regra de serviço que ele não faz (mais) é descartada
         const pr = pctProblem(v, `A comissão de ${R.get('srv', sid)?.nome || 'serviço'}`);
         if (pr) throw new Error(pr);
         regras[sid] = pctNumero(v);

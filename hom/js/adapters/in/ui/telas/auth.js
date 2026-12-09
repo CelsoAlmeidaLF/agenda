@@ -2,7 +2,9 @@
 import { campoSenha, pinInput } from '../campo-senha.js';
 import { h, icon } from '../base.js';
 import { pinProblem } from '../../../../domain/pin.js';
-import { route, go, toast, field, input, avatar, sheet, closeSheet } from '../kit.js';
+import { route, go, toast, field, input, avatar } from '../kit.js';
+import { abrirTelaCheia } from '../tela-cheia.js';
+import { cartao, opcao, aviso } from '../cartao-tela.js';
 import { abrirRecuperarPorCodigo } from './recuperacao.js';
 
 let S; // aplicação (casos de uso), injetada pela raiz de composição
@@ -81,7 +83,7 @@ export function registerAuth(app, { onLogin }) {
     const pad = h('div', { class: 'keypad' }, ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'].map((d) => d === ''
       ? (bioOn ? h('button', { type: 'button', class: 'bio', 'aria-label': 'Entrar com biometria', onclick: () => tryBio(false) }, icon('fingerprint', 30)) : h('span'))
       : h('button', { type: 'button', 'aria-label': d === 'del' ? 'Apagar dígito' : d, onclick: () => press(d) }, d === 'del' ? icon('back', 24) : d)));
-    const onKey = (e) => { if (!document.body.contains(pad)) return document.removeEventListener('keydown', onKey); if (/^\d$/.test(e.key)) press(e.key); else if (e.key === 'Backspace') press('del'); };
+    const onKey = (e) => { if (!document.body.contains(pad)) return document.removeEventListener('keydown', onKey); if (document.getElementById('app')?.inert) return; /* tela cheia ou folha aberta por cima: o teclado é dela */ if (/^\d$/.test(e.key)) press(e.key); else if (e.key === 'Backspace') press('del'); };
     document.addEventListener('keydown', onKey);
     if (sel.until > Date.now()) msg.textContent = `Acesso bloqueado por segurança. Tente de novo em ${Math.ceil((sel.until - Date.now()) / 1000)} s.`;
     wrap.append(h('div', { class: 'auth-card pin' },
@@ -95,31 +97,59 @@ export function registerAuth(app, { onLogin }) {
   });
 }
 
+// "Esqueci o PIN": tela cheia (sem rota, sem segredo em hash/histórico), no padrão da tela do PIN. Ver tela-cheia.js.
 function recovery(onLogin) {
-  return h('button', { class: 'link muted small', onclick: () => {
-    const conf = input({ placeholder: 'Digite APAGAR TUDO', maxlength: 20, 'aria-label': 'Confirmação para apagar' });
-    const file = h('input', { type: 'file', accept: '.json,application/json', class: 'inp' });
+  return h('button', { class: 'link muted small', id: 'esqueci-pin', onclick: (e) => abrirEsqueci({ onLogin, abriu: e.currentTarget }) }, 'Esqueci o PIN');
+}
+
+function abrirEsqueci({ onLogin, abriu }) {
+  const ctl = abrirTelaCheia({ abriu });
+  const sair = () => ctl.fechar();
+  const inicio = () => ctl.mostrar(passoEsqueci());
+
+  function passoEsqueci() {
+    const file = h('input', { type: 'file', accept: '.json,application/json', class: 'inp', 'aria-label': 'Arquivo de backup' });
     const senha = campoSenha('Senha do backup', { autocomplete: 'off', maxlength: 200 });
     file.addEventListener('change', async () => {
       const f = file.files[0]; const fmt = f ? S.tipoBackup(await f.text()) : 0;
       senha.label.textContent = fmt === 1 ? 'PIN do backup (formato antigo, 6 números)' : 'Senha do backup';
     });
-    sheet('Esqueci o PIN', h('div', { class: 'stack' },
-      h('p', null, 'Por segurança, o PIN não pode ser mostrado: ele é a chave que abre os dados criptografados.'),
-      h('p', null, h('b', null, '1. '), 'Gestor com o código de recuperação (8 palavras): redefina o seu PIN sem apagar nada.'),
-      h('button', { class: 'btn', type: 'button', id: 'esqueci-codigo', onclick: () => abrirRecuperarPorCodigo({ onLogin }) }, icon('key', 18), 'Recuperar com o código de 8 palavras'),
-      h('p', null, h('b', null, '2. '), 'Os demais profissionais: peça a um gestor que entre e redefina o seu PIN em Configurações › Profissionais.'),
-      h('p', null, h('b', null, '3. '), 'Ou restaure um backup. É preciso a senha do backup (definida ao exportar); backups antigos pedem o PIN de um profissional da época. Sem a senha, o arquivo não abre.'),
-      file, senha,
-      h('button', { class: 'btn', onclick: async () => {
-        if (!file.files[0]) return toast('Escolha o arquivo de backup.');
-        try { await S.restaurarBackup(await file.files[0].text(), senha.value); toast('Backup restaurado. Entre com o PIN.', true); closeSheet(); location.hash = '#/login'; location.reload(); } catch (e) { toast(e.message); }
-      } }, 'Restaurar backup'),
-      h('hr'),
-      h('p', null, h('b', null, '4. '), 'Ou apague tudo deste aparelho e comece do zero. Isso não pode ser desfeito e os dados só voltam se você tiver um backup e a senha dele. Para confirmar, digite APAGAR TUDO.'),
-      conf,
-      h('button', { class: 'btn danger', onclick: async () => {
-        try { await S.apagarTudo(conf.value); location.hash = '#/setup'; location.reload(); } catch (e) { toast(e.message); }
-      } }, 'Apagar todos os dados deste aparelho')));
-  } }, 'Esqueci o PIN');
+    const erroBackup = h('p', { class: 'err', role: 'alert', id: 'esqueci-erro' });
+    const restaurar = h('button', { class: 'btn block', type: 'button', onclick: async () => {
+      erroBackup.textContent = '';
+      if (!file.files[0]) { erroBackup.textContent = 'Escolha o arquivo de backup.'; return; }
+      restaurar.disabled = true;
+      try {
+        await S.restaurarBackup(await file.files[0].text(), senha.value);
+        ctl.fechar({ historico: 'manter' }); toast('Backup restaurado. Entre com o PIN.', true); location.hash = '#/login'; location.reload();
+      } catch (e) { erroBackup.textContent = e.message; restaurar.disabled = false; }
+    } }, icon('archive', 18), 'Restaurar backup');
+    const corpo = cartao({ titulo: 'Esqueci o PIN', sub: 'Escolha como voltar a usar o app', icone: 'key', voltar: sair, voltarTexto: 'Voltar para o PIN' },
+      h('p', { class: 'small' }, 'Por segurança, o PIN não pode ser mostrado: ele é a chave que abre os dados criptografados.'),
+      opcao({ icone: 'shield', titulo: 'Código de recuperação' },
+        h('p', { class: 'small' }, 'Gestor com o código de 8 palavras: redefina o seu PIN sem apagar nada.'),
+        h('button', { class: 'btn pri block', type: 'button', id: 'esqueci-codigo', onclick: () => abrirRecuperarPorCodigo({ ctl, onLogin, voltar: inicio }) }, icon('key', 18), 'Recuperar com o código de 8 palavras')),
+      opcao({ icone: 'equipe', titulo: 'Pedir a um gestor' },
+        h('p', { class: 'small' }, 'Os demais profissionais: peça a um gestor que entre e redefina o seu PIN em Configurações › Profissionais.')),
+      opcao({ icone: 'archive', titulo: 'Restaurar um backup' },
+        h('p', { class: 'small' }, 'É preciso a senha do backup (definida ao exportar); backups antigos pedem o PIN de um profissional da época. Sem a senha, o arquivo não abre.'),
+        field('Arquivo de backup', file), senha, erroBackup, restaurar),
+      opcao({ icone: 'alert', titulo: 'Apagar tudo deste aparelho', perigo: true },
+        h('p', { class: 'small' }, 'Começa do zero. Isso não pode ser desfeito: os dados só voltam se você tiver um backup e a senha dele.'),
+        h('button', { class: 'btn danger block', type: 'button', id: 'esqueci-apagar', onclick: () => ctl.mostrar(passoApagar()) }, icon('trash', 18), 'Apagar tudo…')));
+    return { titulo: 'Esqueci o PIN', corpo, voltar: sair };
+  }
+
+  function passoApagar() {
+    const conf = input({ placeholder: 'Digite APAGAR TUDO', maxlength: 20, 'aria-label': 'Confirmação para apagar', autocapitalize: 'characters' });
+    const err = h('p', { class: 'err', role: 'alert' });
+    const corpo = cartao({ titulo: 'Apagar tudo?', sub: 'Esta ação não pode ser desfeita', icone: 'alert', perigo: true, voltar: inicio, voltarTexto: 'Voltar' },
+      aviso(h('b', null, 'Todos os dados deste aparelho serão apagados: '), 'agenda, clientes, caixa, profissionais e PINs. Só voltam se você tiver um backup e a senha dele.'),
+      field('Para confirmar, digite APAGAR TUDO', conf), err,
+      h('button', { class: 'btn danger block', type: 'button', onclick: async () => {
+        try { await S.apagarTudo(conf.value); ctl.fechar({ historico: 'manter' }); location.hash = '#/setup'; location.reload(); } catch (e) { err.textContent = e.message; }
+      } }, icon('trash', 18), 'Apagar todos os dados deste aparelho'));
+    return { titulo: 'Apagar tudo?', corpo, voltar: inicio };
+  }
+  inicio();
 }

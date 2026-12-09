@@ -81,6 +81,8 @@ export function registerFinanceiro(app) {
         kv('Entradas', money(r.resumo.entradas)), kv('Saídas', money(r.resumo.saidas))),
       f ? h('div', { class: 'card pad stack-s' }, h('h3', { class: 'ch' }, 'Conferência do dinheiro'), kv('Esperado em dinheiro', money(f.esperado.dinheiro)), kv('Contado', money(f.contado)), kv('Diferença', sinal(f.diferenca), f.diferenca < 0 ? 'neg' : ''),
         f.motivo ? kv('Motivo da diferença', f.motivo) : null, f.comandasAbertas ? kv('Comandas abertas no fechamento', String(f.comandasAbertas)) : null) : null,
+      r.fechamentos.length > 1 ? h('div', { class: 'card pad stack-s', id: 'historico-fechamentos' }, h('h3', { class: 'ch' }, 'Histórico de fechamentos do dia'),
+        r.fechamentos.map((x, i) => h('p', { class: 'small' }, `${i + 1}º · ${dataBR(x.em)} ${horaBR(x.em)} · ${x.porNome}: contado ${money(x.contado)}, diferença ${sinal(x.diferenca)}${x.motivo ? `, motivo: ${x.motivo}` : ''}`))) : null,
       r.reaberturas.length ? h('div', { class: 'card pad stack-s' }, h('h3', { class: 'ch' }, 'Reaberturas'), r.reaberturas.map((x) => h('p', { class: 'small' }, `${dataBR(x.em)} ${horaBR(x.em)} · ${x.porNome}: ${x.motivo}`))) : null,
       h('div', { class: 'card pad stack-s' }, h('h3', { class: 'ch' }, `Lançamentos (${r.lancamentos.length})`), r.lancamentos.length ? r.lancamentos.map((l) => h('div', { class: 'kv' }, h('span', null, `${horaBR(l.em)} · ${l.desc || l.cat || ''} · ${FORMAS[l.forma] || ''}`), h('b', { class: l.valor < 0 ? 'neg' : '' }, sinal(l.valor)))) : h('p', { class: 'muted' }, 'Sem lançamentos.')),
       h('p', { class: 'small muted' }, `Gerado em ${dataBR(r.geradoEm)} às ${horaBR(r.geradoEm)}.`));
