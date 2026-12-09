@@ -1,6 +1,8 @@
-# Studio Agenda — Segurança (v1.8.0; revisão de 26/11/2026 sobre a v1.7.0)
+# Studio Agenda — Segurança (v1.9.1; revisão de 26/11/2026 sobre a v1.7.0; atualizada em 09/12/2026 com a 1.9.x)
 
 > v1.8.0: a lista de status fica cifrada no registro `est`, como o resto da configuração, e vai no backup. Editá-la exige a permissão `gestao.status`, que segue `gestao_est` (Configurações do estabelecimento), e gera auditoria. Sem mudança de criptografia, sessão ou PIN.
+
+> **1.9.x (09/12/2026):** entrou a **recuperação do PIN por código de 8 palavras** (§2.2), a importação de planilhas (§4) e a trava do dia fechado no caixa (§5). A revisão de segurança da 1.9.0 (Pedro) não achou falha crítica nem alta; os achados e os abertos (A-01 a A-07) estão no `CHANGELOG.md`. A 1.9.1 só corrige achados menores de QA (comissão vazia, CSV em Windows-1252, histórico de fechamentos, PDF de recuperação e quebra de texto longo), sem mudar criptografia, sessão ou PIN.
 
 ## 1. Criptografia dos dados (em repouso)
 
@@ -24,7 +26,7 @@
 - **Troca de PIN:** exige o PIN atual, e essa conferência conta tentativas como a entrada. Um gestor pode redefinir o PIN de outro profissional ou remover o acesso dele (ver §3).
 - **Inativar um profissional apaga o acesso por PIN dele.** Para voltar, o gestor cria um PIN novo.
 - **Troca da chave dos dados** (Segurança › Trocar a chave dos dados): depois de desligar alguém, recifra todos os registros com uma chave nova. Só quem fez a troca continua com acesso; os outros PINs são recriados pelo gestor. Cópias antigas do banco e backups antigos não abrem os dados novos.
-- **Esqueci o PIN:** não há recuperação (o PIN é a chave). Os caminhos são três: outro gestor redefine; restaurar um backup (exige a **senha do backup**; backups antigos exigem o PIN da época); ou apagar tudo e começar do zero (é preciso digitar **APAGAR TUDO**). Com a sessão aberta, apagar e restaurar exigem também a permissão de segurança e o PIN de quem está logado.
+- **Esqueci o PIN:** o PIN não é recuperável por si só (ele é a chave), mas há caminhos. **(1)** Outro gestor redefine o PIN. **(2)** O **código de recuperação de 8 palavras** (RN-75, ADR-010): quem tem as palavras (ou o hash SHA-256, o QR ou o PDF) redefine o PIN de **um gestor** e entra; usar o código o consome e mostra um novo. **(3)** Restaurar um backup (exige a **senha do backup**; backups antigos exigem o PIN da época). **(4)** Apagar tudo e começar do zero (é preciso digitar **APAGAR TUDO**). Com a sessão aberta, apagar e restaurar exigem também a permissão de segurança e o PIN de quem está logado.
 
 ## 2.1 Biometria (digital ou rosto)
 
@@ -43,6 +45,21 @@
 - **Testado:**
   - unitários com um autenticador falso: ativar, entrar, segredo errado, cancelamento, troca de PIN, PIN do gestor, desativação, backup e troca da chave;
   - e2e no Chrome com o autenticador virtual do CDP e PRF: ativar com PIN errado e com o certo, bloquear e entrar sem PIN.
+
+## 2.2 Recuperação do PIN por código de 8 palavras (RN-75, ADR-010)
+
+| Item | Como é feito |
+|---|---|
+| Código | 8 palavras da lista BIP-39 em português (88 bits), mostradas **uma vez**; só valem depois de conferir 3 palavras sorteadas. |
+| Envelope | A DEK também fica embrulhada por uma chave derivada do código: SHA-256 das palavras, PBKDF2-SHA256 de **1.000.000 de iterações**, sal de 16 bytes e AES-256-GCM com os parâmetros como AAD. **Nem o código nem um verificador são gravados**: quem confere é o próprio GCM. Fica em `meta.recovery` e vai dentro do backup cifrado. |
+| Quem gera | Só gestor (gere permissões), com o próprio PIN. Gerar de novo invalida o anterior; o gestor pode remover o código. |
+| Quem usa | Quem tem o código redefine o PIN de **um gestor** (não de profissional comum) e entra. Usar **consome** o código e gera outro. Os PINs e biometrias dos outros não mudam; a biometria do gestor recuperado é desligada. |
+| Tentativas | 5 livres, depois espera de 30 s dobrando até 1 h, contadas **antes** de derivar; nem o código certo entra durante a espera. Palavra fora da lista é erro de digitação e não conta. |
+| Trocar a chave dos dados | Remove o código (ele guardava a chave antiga). |
+| PDF | Gerado no navegador, com as palavras, o hash SHA-256, o QR e avisos. Quem tem as palavras abre **todos** os dados: guardar impresso, longe do celular. A tela não tem botão de copiar. |
+| Auditoria | Gerar, remover e usar ficam registrados, sem o código. |
+
+Risco residual: o código de 88 bits com 1 milhão de iterações é bem mais forte que o PIN de 6 números, mas quem o achar tem acesso total. Trate o papel como uma chave.
 
 ## 3. Autorização (permissões)
 
@@ -63,13 +80,16 @@
 - **`referrer: no-referrer`.** Links de WhatsApp abrem com `rel="noopener noreferrer"`.
 - **Contexto seguro obrigatório:** fora de HTTPS ou localhost o app não abre.
 - **Service worker:** guarda em cache apenas os arquivos do app. Os dados nunca passam por ele.
+- **Importação de planilhas (RN-72):** xlsx, zip, csv e vCard são lidos por código próprio, no navegador, com limites (10 MB por arquivo, 50 mil linhas, 40 MB no total do zip, teto de 256 colunas), recusa de XML com `DOCTYPE`/`ENTITY`, neutralização de fórmulas (`=`, `+`, `-`, `@`) e remoção de caracteres de controle e de inversão de texto. A codificação do CSV é detectada (UTF-8 estrito, senão Windows-1252). Nada grava antes da confirmação na prévia.
 - **Uma aba por vez:** a trava do navegador (`navigator.locks`) impede duas abas abertas ao mesmo tempo, que poderiam gravar uma por cima da outra (ex.: números de fechamento repetidos).
 
 ## 5. Integridade financeira
 
 - Dinheiro é guardado em **centavos inteiros**; não há ponto flutuante em valores.
 - **Fechamento atômico:** fechamento, pagamentos, caixa, comissões, gorjeta, numeração e auditoria são gravados em uma única transação do IndexedDB. Ou grava tudo, ou nada.
-- Nada é apagado no financeiro: anular um fechamento gera lançamentos de **estorno**.
+- Nada é apagado no financeiro: anular um fechamento gera lançamentos de **estorno**; o estorno parcial também (RN-71).
+- **Dia fechado trava (RN-70):** com o caixa do dia fechado não entram lançamento, pagamento, fechamento de comanda, anulação nem estorno. Só um gestor reabre, com motivo, e tudo fica na auditoria. Desde a 1.9.1 cada fechamento do dia (valor contado, diferença, motivo, autor, data e hora) fica num histórico, e o motivo da diferença também vai para a auditoria.
+- Operações de dinheiro passam por uma fila única, para que um duplo toque não leia o mesmo saldo duas vezes (S-190-05).
 - **Auditoria** de todas as ações relevantes, com autor e data/hora: login de configuração, agendamentos, status, fechamentos, anulações, lançamentos, preços, permissões, PINs e backup.
 
 ## 6. Backup

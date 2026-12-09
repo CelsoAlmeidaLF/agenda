@@ -1,11 +1,11 @@
 ---
 tipo: arquitetura
-data: 2026-12-01
+data: 2026-12-09
 autor: Paulo (Tech Lead)
-status: vigente (retrato da v1.8.0)
+status: vigente (retrato da v1.9.1)
 ---
 
-# Arquitetura — Agenda genérica (Studio Agenda) v1.8.0
+# Arquitetura — Agenda genérica (Studio Agenda) v1.9.1
 
 Retrato do código como ele é, em `04-pwa/`. O desenho-alvo de 22/10 continua em `04-regras-tecnicas.md` (RT-01); o que ainda não existe está marcado como planejado lá.
 
@@ -23,7 +23,7 @@ flowchart TB
   end
 
   subgraph IN["adapters/in/ui (adaptador de entrada)"]
-    TELAS["telas/: auth, agenda, comanda, clientes,<br/>equipe, financeiro, gestao, produtos, status"]
+    TELAS["telas/: auth, agenda, comanda, clientes,<br/>equipe, financeiro, gestao, produtos, status,<br/>configuracoes, recuperacao"]
     KIT["kit.js (roteador, componentes) · dom.js (DOM seguro h(), ícones SVG)<br/>campo-senha.js · base.js"]
   end
 
@@ -31,12 +31,12 @@ flowchart TB
 
   subgraph APP["application"]
     CREATE["app.js: createApp(portas) → objeto congelado"]
-    CASOS["casos/: consultas, sessao, gestao, agenda,<br/>financeiro, produtos, dados, status"]
+    CASOS["casos/: consultas, sessao, gestao, agenda,<br/>financeiro, produtos, dados, status,<br/>exclusao, importacao, recuperacao"]
     PORTS["ports.js: Cofre, Biometria (opcional), Relogio, GeradorId"]
   end
 
   subgraph DOM["domain (puro)"]
-    REGRAS["agenda, status, financeiro, permissoes, equipe,<br/>pin, senha-backup, validacao"]
+    REGRAS["agenda, status, financeiro, estorno, cadastros,<br/>permissoes, equipe, pin, senha-backup, validacao,<br/>importacao, contatos-externos, esquema,<br/>recuperacao/ (código de 8 palavras)"]
   end
 
   SHARED["shared: money (centavos), datas, texto"]
@@ -46,6 +46,8 @@ flowchart TB
     WC["webcrypto.js<br/>PBKDF2, AES-GCM, HKDF"]
     IDB["indexeddb.js"]
     BIO["biometria-webauthn.js (PRF)"]
+    PLAN["planilhas/ (xlsx, zip, csv próprios)<br/>contatos-celular.js"]
+    PDF["pdf-recuperacao.js · qrcode-matriz.js<br/>leitor-recuperacao.js"]
     REL["relogio.js (relógio e ids)"]
   end
 
@@ -61,6 +63,8 @@ flowchart TB
   CASOS --> SHARED
   MAIN --> COFRE
   MAIN --> BIO
+  MAIN --> PLAN
+  MAIN --> PDF
   MAIN --> REL
   COFRE --> WC
   COFRE --> IDB
@@ -91,9 +95,9 @@ Exemplo: fechar uma comanda.
 ## Dados e chaves
 
 - **Registros:** um store com `tipo:uuid` como id e o conteúdo cifrado. Tipos e campos estão em `04-regras-tecnicas.md`, RT-06b.
-- **Chaves:** a DEK é aleatória por estabelecimento. Cada profissional guarda uma cópia dela embrulhada pela KEK do próprio PIN (PBKDF2-SHA256, 600 mil iterações) e, opcionalmente, pela chave da biometria (WebAuthn PRF + HKDF).
-- **Backup v2:** envelope cifrado com uma senha própria (PBKDF2-SHA256, 1 milhão de iterações) com tudo dentro, inclusive as chaves por PIN.
-- Detalhes e ameaças: `SEGURANCA.md`. Decisões: `adr/ADR-001` e `adr/ADR-006`.
+- **Chaves:** a DEK é aleatória por estabelecimento. Cada profissional guarda uma cópia dela embrulhada pela KEK do próprio PIN (PBKDF2-SHA256, 600 mil iterações) e, opcionalmente, pela chave da biometria (WebAuthn PRF + HKDF). Desde a 1.9.0 há também o **envelope de recuperação** (`meta.recovery`): a DEK embrulhada por uma chave derivada do código de 8 palavras (SHA-256 das palavras, PBKDF2-SHA256 de 1 milhão de iterações, AES-256-GCM), sem guardar o código nem verificador (RN-75, ADR-010).
+- **Backup v2:** envelope cifrado com uma senha própria (PBKDF2-SHA256, 1 milhão de iterações) com tudo dentro, inclusive as chaves por PIN e o envelope de recuperação.
+- Detalhes e ameaças: `SEGURANCA.md`. Decisões: `adr/ADR-001`, `adr/ADR-006`, `adr/ADR-009` (esquema versionado e trava do caixa) e `adr/ADR-010` (recuperação do PIN).
 
 ## Fronteiras com o mundo de fora
 
@@ -103,7 +107,9 @@ Exemplo: fechar uma comanda.
 | Service worker | Guarda só o shell (lista `SHELL` em `sw.js`). Nunca toca nos dados. Só apaga caches com o próprio prefixo, porque a origem é dividida com outros apps |
 | Outras abas | Instância única por `navigator.locks`; a segunda aba fica travada |
 | Enquadramento | `antiframe.js`, porque o GitHub Pages não aceita `frame-ancestors` |
+| Importação e PDF | Leitura de xlsx, zip, csv e vCard e geração do PDF de recuperação são código próprio, no navegador, sem dependência nova (RN-72, RN-75) |
+| Homologação | `tools/publicar-hom.mjs` gera a cópia de `/hom/` com banco, trava, cache e título próprios |
 
 ## O que não existe (planejado)
 
-Servidor, sincronização entre aparelhos, assinatura e cobrança, notificações automáticas e migrações de esquema versionadas (T-13). Todos dependem do ADR-002 ou de trabalho futuro. Ver `DECISOES-PENDENTES.md`.
+Servidor, sincronização entre aparelhos, assinatura e cobrança, notificações automáticas. Todos dependem do ADR-002 ou de trabalho futuro. As migrações de esquema versionadas (T-13) existem desde a 1.9.0 (`domain/esquema.js`, RT-28, ADR-009). Ver `DECISOES-PENDENTES.md`.

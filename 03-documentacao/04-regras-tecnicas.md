@@ -1,7 +1,7 @@
 # Studio Agenda — Regras Técnicas
 
-> Versão 0.2 · 26/11/2026 (retrato da PWA v1.7.0; versão 0.1 de 22/10/2026) · Atualizado em 01/12/2026 para a v1.8.0 (RT-02 e RT-06b) · Processo previsto: **1)** PoC em HTML + PWA → **2)** escolha da tecnologia final (Capacitor, Kotlin ou MAUI) → **3)** homologação → **4)** produção → **5)** Play Store.
-> Situação em 26/11/2026: a PWA está publicada no GitHub Pages (v1.7.0). Em 01/12/2026 a v1.8.0 (status editáveis) está pronta no branch `feat/status-editaveis`. As etapas 2 a 5 não têm data nem decisão. Regras que supõem servidor estão marcadas **Planejado, depende do ADR-002**.
+> Versão 0.2 · 26/11/2026 (retrato da PWA v1.7.0; versão 0.1 de 22/10/2026) · Atualizado em 01/12/2026 para a v1.8.0 (RT-02 e RT-06b) e em 09/12/2026 para a v1.9.1 (RT-06b, RT-12, RT-27, RT-28, RT-29 e RT-31) · Processo previsto: **1)** PoC em HTML + PWA → **2)** escolha da tecnologia final (Capacitor, Kotlin ou MAUI) → **3)** homologação → **4)** produção → **5)** Play Store.
+> Situação em 26/11/2026: a PWA está publicada no GitHub Pages (v1.7.0). Em 09/12/2026 a v1.9.1 (paridade com o ZION, recuperação do PIN e correções de QA) está pronta no branch `fix/v1.9.1`, para homologação em `/agenda/hom/`. As etapas 2 a 5 não têm data nem decisão. Regras que supõem servidor estão marcadas **Planejado, depende do ADR-002**.
 
 ## 1. Arquitetura
 
@@ -25,7 +25,7 @@
       out/notify/      WhatsAppLinkNotifier, SmsNotifier (futuro)
   ```
 
-  > **No código atual (v1.8.0)** a separação está em `04-pwa/js/`: `shared/` (dinheiro, datas, texto), `domain/` (agenda, status, financeiro, permissões, equipe, pin, senha-backup, validação), `application/` (`ports.js`, `app.js`, `contexto.js`, `casos/`), `adapters/out/` (webcrypto, indexeddb, cofre-cifrado, biometria-webauthn, relógio) e `adapters/in/ui/` (telas). Não existe `src/` nem `FirestoreRepo`; `LocalStorageRepo` foi só do MVP. A raiz de composição é `main.js`, que injeta os adaptadores em `createApp()`. As regras de dependência entre camadas são conferidas por script.
+  > **No código atual (v1.9.1)** a separação está em `04-pwa/js/`: `shared/` (dinheiro, datas, texto), `domain/` (agenda, status, financeiro, estorno, cadastros, permissões, equipe, pin, senha-backup, validação, importação, contatos-externos, esquema, `recuperacao/`), `application/` (`ports.js`, `app.js`, `contexto.js`, `casos/`), `adapters/out/` (webcrypto, indexeddb, cofre-cifrado, biometria-webauthn, relógio, `planilhas/`, contatos-celular, pdf-recuperacao, qrcode-matriz, leitor-recuperacao) e `adapters/in/ui/` (telas). Não existe `src/` nem `FirestoreRepo`; `LocalStorageRepo` foi só do MVP. A raiz de composição é `main.js`, que injeta os adaptadores em `createApp()`. As regras de dependência entre camadas são conferidas por script.
 
 - **RT-02 · Casos de uso explícitos.** Cada ação de negócio é um caso de uso com entrada e saída tipadas, por exemplo `AgendarItem`, `AlterarStatusItem`, `FecharComanda`, `RegistrarPagamento`, `AnularFechamento`, `LancarCaixa`, `PagarRecibo` e `AtualizarPermissoes`. A UI só chama casos de uso; nunca grava no repositório diretamente.
 - **RT-03 · Permissão como política de domínio.** `PermissaoPolicy.pode(profissional, acao, recurso)` é chamada dentro de cada caso de uso, e, quando houver servidor, repetida nas regras do banco (RNF-16; parte de banco: planejado, depende do ADR-002).
@@ -50,7 +50,7 @@
   | Bloqueio | id, profissionalId, inicio, fim, motivo |
   | Auditoria | id, acao, entidade, antes, depois, autor, em |
 
-- **RT-06b · Registros reais (v1.8.0).** Cada registro é guardado cifrado no IndexedDB com id `tipo:uuid`. Os tipos e os campos são os gravados pelos casos de uso em `04-pwa/js/application/casos/`:
+- **RT-06b · Registros reais (v1.9.1).** Cada registro é guardado cifrado no IndexedDB com id `tipo:uuid`. Os tipos e os campos são os gravados pelos casos de uso em `04-pwa/js/application/casos/`:
 
   | Tipo | Entidade | Campos no código | Diferenças em relação ao RT-06 |
   |---|---|---|---|
@@ -63,7 +63,7 @@
   | `item` | Item da comanda | comandaId, tipo (`produto`; ausente = serviço), prodId, qtd, unit (só produto), cliId, avulso, data, hora, duracao, profId, srvId, nome, preco, nota, status, notificado, criadoPor, criadoEm | `inicio` vira `hora`; `notaInterna` vira `nota`; `duracao` e `nome` congelados no agendamento (T-11) |
   | `fech` | Fechamento | numero, comandaId, cliId, avulso, data, linhas[], gorjeta{profId, valor}, bruto, desconto, total, pagamentos[{forma, valor}], pendente, autor, em, anulado{por, em} | gorjeta única com profissional, não lista; `dataFechamento` vira `data` |
   | `lanc` | Lançamento | conta, tipo, valor, forma, origem, autor, em (e campos de contexto) | `valorCentavos` vira `valor` |
-  | `cx` | Caixa do dia (id = data) | data, inicial, abertoPor, em | não estava no RT-06 |
+  | `cx` | Caixa do dia (id = data) | data, inicial, abertoPor, em, `fechado` (por, em, contado, esperado, diferença, motivo, comandasAbertas), `fechamentos[]` (histórico de todos os fechamentos do dia: por, em, contado, diferença, motivo; desde a 1.9.1), `reaberturas[]` (por, em, motivo, dados do fechamento reaberto) | não estava no RT-06 |
   | `bloq` | Bloqueio | profId, data, inicio, fim, motivo | `profissionalId` vira `profId`; dia em `data` |
   | `audit` | Auditoria | em, autor, acao, alvo, detalhe | sem `antes`/`depois`: o detalhe é texto curto |
   | `keys` (store à parte) | Chave por profissional | chave dos dados embrulhada pelo PIN e, se houver, pela biometria | ver `SEGURANCA.md` §1 |
@@ -77,7 +77,7 @@
 
 ## 3. Persistência e sincronização
 
-- **RT-12 · Atual (v1.8.0):** IndexedDB cifrado (`adapters/out/indexeddb.js` + `cofre-cifrado.js`, AES-256-GCM por registro, ver `SEGURANCA.md`). O `localStorage` ficou só no MVP (`01-mvp/`).
+- **RT-12 · Atual (v1.9.1):** IndexedDB cifrado (`adapters/out/indexeddb.js` + `cofre-cifrado.js`, AES-256-GCM por registro, ver `SEGURANCA.md`). O `localStorage` ficou só no MVP (`01-mvp/`).
 - **RT-13 · Produção:** **Planejado, depende do ADR-002** (`.documents/AGENDAS/adr/ADR-002`; o app hoje é local, sem servidor). Firestore com cache offline (mesmo padrão do app Despesas da Casa), ou API própria. A escolha fica isolada no adapter `out/persistence`.
 - **RT-14 · Escrita atômica:** `FecharComanda` + `RegistrarPagamento` + lançamentos de caixa/comissão em uma única transação ou batch (RNF-24).
 - **RT-15 · Concorrência otimista:** **Planejado, depende do ADR-002** (`.documents/AGENDAS/adr/ADR-002`; o app hoje é local, sem servidor). Hoje uma segunda aba no mesmo aparelho é travada (`navigator.locks`). cada documento editável tem `versao`; uma atualização com versão desatualizada é recusada (RNF-13).
@@ -101,9 +101,10 @@
 ## 6. Qualidade e entrega
 
 - **RT-26 · Testes:** unitários no `domain` e no `application` (sem DOM); testes de contrato para cada adapter de repositório; E2E dos fluxos CA-01 a CA-05 (ver Requisitos Funcionais). Rastreabilidade dos critérios de aceite em [`TESTES.md`](TESTES.md#rastreabilidade-dos-critérios-de-aceite): hoje CA-01, CA-05 (parcial), CA-06 e CA-07 têm teste automatizado; CA-02, CA-03 e CA-04 ainda não.
-- **RT-27 · Ambientes:** Hoje: desenvolvimento (localhost/SHTTPS) e produção no GitHub Pages. Homologação em projeto Firebase: **Planejado, depende do ADR-002** (`.documents/AGENDAS/adr/ADR-002`; o app hoje é local, sem servidor). Texto original: desenvolvimento (localhost/SHTTPS), homologação (projeto Firebase separado) e produção.
-- **RT-29 · Recuperação do PIN:** ver ADR-010 e RN-75; `meta.recovery`, `casos/recuperacao.js`, `domain/recuperacao/`.
-- **RT-28 · Versionamento:** SemVer no app, hoje em **1.9.0** (`04-pwa/js/versao.js`, lido pelo `main.js`, e `04-pwa/sw.js`, histórico no `CHANGELOG.md`). **Esquema de dados versionado desde a 1.9.0:** `est.esquema` (ausente = 1; atual = 2, `domain/esquema.js`). A migração roda em `casos/sessao.js` depois de `entrar` e `entrarComBiometria`, é idempotente e grava numa transação. O esquema 2 corrige categoria vazia ("Geral"), dá aos serviços sem "Quem executa" os profissionais ativos que atendem, e cria `usoDesde` e `backupLembrete`. Backup de esquema mais novo é recusado ao restaurar. Resolve o achado T-13.
+- **RT-27 · Ambientes:** Hoje: desenvolvimento (localhost/SHTTPS), **homologação em `/agenda/hom/`** (mesma origem da produção, gerada por `node tools/publicar-hom.mjs <pasta>`, com banco, trava, cache e título próprios) e produção no GitHub Pages. Homologação em projeto Firebase: **Planejado, depende do ADR-002** (`.documents/AGENDAS/adr/ADR-002`; o app hoje é local, sem servidor). Texto original: desenvolvimento (localhost/SHTTPS), homologação (projeto Firebase separado) e produção.
+- **RT-29 · Recuperação do PIN:** ver ADR-010 e RN-75; `meta.recovery`, `casos/recuperacao.js`, `domain/recuperacao/`. O PDF do código sai de `adapters/out/pdf-recuperacao.js` (PDF 1.4 próprio, fontes padrão com WinAnsiEncoding, para os acentos; avisos quebrados em linhas dentro do cartão). *(O número RT-29 aparece duas vezes por herança de edições; a observabilidade segue logo abaixo.)*
+- **RT-31 · Texto de importação:** CSV, vCard e JSON lidos por `decodificarTexto` (`adapters/out/planilhas/planilhas.js`): BOM UTF-16 manda; senão UTF-8 em modo estrito (`fatal: true`, o BOM UTF-8 é descartado) e, se houver byte inválido, `windows-1252` (o CSV do Excel BR).
+- **RT-28 · Versionamento:** SemVer no app, hoje em **1.9.1** (`04-pwa/js/versao.js`, lido pelo `main.js`, e `04-pwa/sw.js`, histórico no `CHANGELOG.md`). **Esquema de dados versionado desde a 1.9.0:** `est.esquema` (ausente = 1; atual = 2, `domain/esquema.js`). A migração roda em `casos/sessao.js` depois de `entrar` e `entrarComBiometria`, é idempotente e grava numa transação. O esquema 2 corrige categoria vazia ("Geral"), dá aos serviços sem "Quem executa" os profissionais ativos que atendem, e cria `usoDesde` e `backupLembrete`. Backup de esquema mais novo é recusado ao restaurar. Resolve o achado T-13.
 - **RT-29 · Observabilidade:** **Planejado, depende do ADR-002** (`.documents/AGENDAS/adr/ADR-002`; o app hoje é local, sem servidor). Hoje não há telemetria nem envio de log. registrar erros não tratados e falhas de sincronização com o ID do estabelecimento, sem dados pessoais no log.
 - **RT-30 · Escolha da tecnologia final (etapa 2):**
 
