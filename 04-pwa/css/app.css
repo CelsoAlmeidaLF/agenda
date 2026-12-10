@@ -3073,7 +3073,8 @@ button.prow:hover, button.srow:hover {
 .gtitle, .clirow, .clirow > *, .cn, .prow, .srow, .pn, .pn > *, .srow > span, .srow b, .stn,
 .kv > *, .chip, .chip span, .pricebox, .pricebox > *, .big,
 .ch, .card h3, .card p, .card .small, .card .note, .mov, .mov > *, .ev, .ev *,
-.item-h, .item-h > *, .item-r, .item-r > *, .note-i i, .cli-head, .cli-head > *, .link-plain, .link-plain > *, .payname, .opt, .opt > * {
+.item-h, .item-h > *, .item-r, .item-r > *, .note-i i, .cli-head, .cli-head > *, .link-plain, .link-plain > *, .payname, .opt, .opt > *,
+.lbl, small.lbl {  /* QA-01 (1.10.0): categoria de serviço longa sem espaço na aba Serviços da ficha do profissional */
   overflow-wrap: anywhere;
   min-width: 0;
 }

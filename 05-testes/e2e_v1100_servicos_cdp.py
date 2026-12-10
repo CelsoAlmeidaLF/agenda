@@ -183,6 +183,18 @@ async def principal():
     chk('VIN-03', 'aba Serviços da ficha sem rolagem horizontal em 360 px', info['sw'] <= info['w'], info)
     await p.js("(document.querySelector('.tabs button[aria-current=page]'))?.focus()")
 
+    # QA-01: categoria de 60+ caracteres sem espaço não estoura a aba Serviços da ficha do profissional (small.lbl)
+    longa = 'Categoria' + 'Y' * 60
+    await abrir_servico(p, 'Spa dos pés E2E')
+    await preencher_ficha(p, cat=longa)
+    await salvar(p)
+    await p.ir('#/equipe'); await p.esperar("document.querySelector('.prow')")
+    await p.clicar('.prow', 'Camila'); await p.esperar("location.hash.startsWith('#/profissional')")
+    await p.clicar('.tabs button', 'Serviços'); await p.esperar("document.querySelector('#servicos-do-prof')")
+    lbl = await p.js("(() => { const l = [...document.querySelectorAll('#servicos-do-prof small.lbl')].find(e => e.textContent.includes('YYYY')); return l ? { sw: l.scrollWidth, cw: l.clientWidth } : null; })()")
+    info = await sem_rolagem(p)
+    chk('QA-01', 'categoria de 69 caracteres sem espaço quebra dentro do small.lbl e a página não rola na horizontal em 360 px', lbl is not None and lbl['sw'] <= lbl['cw'] + 1 and info['sw'] <= info['w'], (lbl, info))
+
     # ---------- Vínculo: profissional -> serviço (a Bianca passa a fazer o Spa)
     await p.ir('#/equipe')
     await p.esperar("document.querySelector('.prow')")
