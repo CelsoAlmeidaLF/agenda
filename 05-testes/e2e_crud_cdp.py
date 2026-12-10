@@ -92,10 +92,8 @@ async def setup(p, base):
     await p.esperar("document.querySelector('form.auth-card')")
     await p.preencher('form.auth-card input.inp', 'Studio QA CRUD', 0)
     await p.preencher('form.auth-card input.inp', 'Patrícia Souza', 1)
-    await p.preencher('form.auth-card input.inp', PIN, 2)
-    await p.preencher('form.auth-card input.inp', PIN, 3)
     await p.js("(() => { const c = document.querySelector('#ex'); if (c && !c.checked) c.click(); })()")
-    await p.clicar('button[type=submit]')
+    await e2e_cdp.criar_pin(p, PIN)
     await p.esperar("document.querySelector('.keypad')", 60)
     await p.teclar(PIN)
     await p.esperar("document.querySelector('.shell')", 60)
@@ -302,8 +300,29 @@ async def prof_form(p, nome=None, sigla=None, com=None, pin=None):
     for i, v in ((0, nome), (1, sigla), (2, com)):
         if v is not None:
             await p.preencher('.sheet-root input.inp', str(v), i)
-    if pin is not None:
-        await p.preencher('.sheet-root input[autocomplete="new-password"]', str(pin), 0)
+    if pin:
+        r = await prof_pin(p, str(pin))
+        assert r['aceito'], f'PIN recusado no teclado da tela: {r}'
+
+
+async def prof_pin(p, pin):
+    """PIN de acesso do profissional pela tela cheia (v1.10.0): escolher e repetir no teclado da tela. Devolve {aceito, msg}.
+    PIN recusado (fraco) deixa a mensagem no teclado: a tela é cancelada e a folha segue sem PIN novo."""
+    await p.clicar('#prof-pin')
+    await e2e_cdp.digitar_na_tela(p, pin)
+    for _ in range(40):
+        st = await p.js("(() => { const e = document.querySelector('.tela-cheia'); if (!e) return 'fechou'; const r = (document.getElementById('pad-rotulo') || {}).textContent || ''; const m = (document.getElementById('pad-erro') || {}).textContent || ''; return r.includes('Repita') ? 'repetir' : (m ? 'erro:' + m : 'espera'); })()")
+        if st == 'repetir' or st.startswith('erro:'):
+            break
+        await asyncio.sleep(0.1)
+    if st == 'repetir':
+        await p.teclar(pin)
+        await p.esperar("!document.querySelector('.tela-cheia')", 20)
+        return {'aceito': True, 'msg': ''}
+    if await p.js("!!document.querySelector('.tela-cheia')"):  # recusado ou incompleto: cancela a tela
+        await p.js("document.querySelector('.tela-cheia .voltar').click()")
+        await p.esperar("!document.querySelector('.tela-cheia')", 10)
+    return {'aceito': False, 'msg': st}
 
 
 async def prof_criar(p, nome, sigla='', com=40, pin=''):
@@ -364,17 +383,21 @@ async def secao_profissionais(p):
 
     # PIN
     n1 = len(await textos(p, '.prow'))
-    fechou, t = await prof_criar(p, 'QA PinFraco', '', 40, '123456')
-    await toast_ler(p, 0.1)
-    await ir(p, '#/profissionais'); await p.esperar("document.querySelector('.prow')")
-    n2 = len(await textos(p, '.prow'))
-    chk('PRO-09', 'PIN fraco (123456) é recusado e NÃO cria o profissional pela metade', (not fechou) and n2 == n1, f'fechou={fechou} toast={t!r} linhas {n1}->{n2}')
+    await prof_abrir_novo(p)
+    await prof_form(p, 'QA PinFraco', '', 40)
+    r = await prof_pin(p, '123456')
+    chk('PRO-09', 'PIN fraco (123456) é recusado no teclado da tela, sem criar o PIN nem o profissional', (not r['aceito']) and 'sequências' in r['msg'] and await p.js("!!document.querySelector('.sheet-root')"), r)
     await fechar_sheet(p)
-    n1 = n2
-    fechou, t = await prof_criar(p, 'QA Pin Curto', '', 40, '12345')
     await ir(p, '#/profissionais'); await p.esperar("document.querySelector('.prow')")
     n2 = len(await textos(p, '.prow'))
-    chk('PRO-10', 'PIN de 5 dígitos é recusado e não cria o profissional', (not fechou) and n2 == n1, f'fechou={fechou} toast={t!r} linhas {n1}->{n2}')
+    chk('PRO-09b', 'depois de recusar o PIN fraco, nada foi criado', n2 == n1, f'linhas {n1}->{n2}')
+    await prof_abrir_novo(p)
+    await prof_form(p, 'QA Pin Curto', '', 40)
+    await p.clicar('#prof-pin'); await e2e_cdp.digitar_na_tela(p, '12345')
+    await asyncio.sleep(0.5)
+    ainda = await p.js("(() => ({ tela: !!document.querySelector('.tela-cheia'), rotulo: document.getElementById('pad-rotulo').textContent, on: document.querySelectorAll('.tela-cheia .dots i.on').length }))()")
+    chk('PRO-10', 'PIN de 5 dígitos não conclui: a tela espera o sexto número', ainda['tela'] and ainda['on'] == 5 and 'Escolha' in ainda['rotulo'], ainda)
+    await p.js("document.querySelector('.tela-cheia .voltar').click()"); await p.esperar("!document.querySelector('.tela-cheia')", 10)
     await fechar_sheet(p)
     fechou, t = await prof_criar(p, 'QA Com Pin', '', 40, '735291')
     ln = await prof_linha(p, 'QA Com Pin')

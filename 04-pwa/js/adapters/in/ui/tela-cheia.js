@@ -14,7 +14,11 @@ let ignorarPop = 0;
 
 export const telaCheiaAberta = () => !!ativa;
 
-const inertFundo = (v) => document.getElementById('app')?.toggleAttribute('inert', v || !!document.querySelector('.sheet-root, .drawer'));
+// A tela cheia pode abrir de dentro de uma folha (ex.: criar o PIN de um profissional): a folha e o menu também ficam inertes enquanto ela existe.
+const inertFundo = (v) => {
+  document.getElementById('app')?.toggleAttribute('inert', v || !!document.querySelector('.sheet-root, .drawer'));
+  document.querySelectorAll('.sheet-root, .drawer').forEach((n) => n.toggleAttribute('inert', v));
+};
 
 // Zera o que a pessoa digitou ou colou (memória do DOM) antes de remover ou trocar de etapa.
 function zerar(raiz) {

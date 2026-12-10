@@ -1,9 +1,9 @@
 // Configuração inicial, entrada com PIN e recuperação.
-import { campoSenha, pinInput } from '../campo-senha.js';
+import { campoSenha } from '../campo-senha.js';
 import { h, icon } from '../base.js';
-import { pinProblem } from '../../../../domain/pin.js';
 import { route, go, toast, field, input, avatar } from '../kit.js';
 import { abrirTelaCheia } from '../tela-cheia.js';
+import { definirPinNovo } from '../pin-tela.js';
 import { cartao, opcao, aviso } from '../cartao-tela.js';
 import { abrirRecuperarPorCodigo } from './recuperacao.js';
 
@@ -15,34 +15,32 @@ export function registerAuth(app, { onLogin }) {
   route('setup', () => {
     const est = input({ maxlength: 80, placeholder: 'Ex.: Studio Bella Forma', required: true });
     const nome = input({ maxlength: 60, placeholder: 'Seu nome', required: true });
-    const pin1 = pinInput({ autocomplete: 'new-password', required: true });
-    const pin2 = pinInput({ autocomplete: 'new-password', required: true });
     const ex = h('input', { type: 'checkbox', id: 'ex', checked: true });
     const err = h('p', { class: 'err', role: 'alert' });
-    const btn = h('button', { class: 'btn pri block', type: 'submit' }, 'Criar e proteger com PIN');
+    const btn = h('button', { class: 'btn pri block', type: 'submit', id: 'setup-continuar' }, 'Continuar e criar o PIN');
     const form = h('form', { class: 'auth-card', onsubmit: async (e) => {
       e.preventDefault(); err.textContent = '';
-      const p = pin1.value;
-      const prob = pinProblem(p);
       if (!est.value.trim() || !nome.value.trim()) { err.textContent = 'Preencha o nome do estabelecimento e o seu nome.'; return; }
-      if (prob) { err.textContent = prob; return; }
-      if (p !== pin2.value) { err.textContent = 'Os dois PINs não são iguais.'; return; }
-      btn.disabled = true; btn.textContent = 'Gerando chaves de segurança…';
-      try {
-        const adminId = await S.configurar({ estNome: est.value, adminNome: nome.value, pin: p, comExemplos: ex.checked });
-        try { await navigator.storage?.persist?.(); } catch {}
-        toast('Pronto! Entre com o seu PIN.', true);
-        go('login', { id: adminId });
-      } catch (e2) { err.textContent = e2.message; btn.disabled = false; btn.textContent = 'Criar e proteger com PIN'; }
+      let adminId = null;
+      // O PIN é escolhido na tela cheia, com o teclado da tela (escolher e repetir), nunca num campo de texto.
+      const ok = await definirPinNovo({ abriu: btn, historico: 'manter', titulo: 'Crie o seu PIN', sub: 'Seis números, sem sequências. Só você abre os dados com ele.', icone: 'lock', voltarTexto: 'Voltar',
+        textoOcupado: 'Gerando chaves de segurança…',
+        aoDefinir: async (pin) => {
+          try { adminId = await S.configurar({ estNome: est.value, adminNome: nome.value, pin, comExemplos: ex.checked }); }
+          catch (e2) { return e2.message; }
+        } });
+      if (!ok) return;
+      try { await navigator.storage?.persist?.(); } catch {}
+      toast('Pronto! Entre com o seu PIN.', true);
+      go('login', { id: adminId });
     } },
       h('div', { class: 'brand' }, h('span', { class: 'logo' }, icon('agenda', 30)), h('div', null, h('b', null, 'Studio Agenda'), h('small', null, 'Configuração inicial'))),
-      h('p', { class: 'muted' }, 'Os dados ficam só neste aparelho, criptografados. Cada profissional entra com o próprio PIN de 6 números.'),
+      h('p', { class: 'muted' }, 'Os dados ficam só neste aparelho, criptografados. Cada profissional entra com o próprio PIN de 6 números, digitado no teclado da tela.'),
       field('Nome do estabelecimento', est),
       field('Seu nome (gestor)', nome),
-      h('div', { class: 'row2' }, field('Crie um PIN', pin1), field('Repita o PIN', pin2)),
       h('label', { class: 'chk', for: 'ex' }, ex, h('span', null, 'Incluir equipe, serviços e clientes de exemplo')),
       err, btn,
-      h('p', { class: 'muted small' }, 'Guarde o PIN: ele não pode ser recuperado. Se esquecer, outro gestor pode redefinir, ou você restaura um backup.'));
+      h('p', { class: 'muted small' }, 'No próximo passo você cria o PIN. Guarde-o: ele não pode ser recuperado. Se esquecer, outro gestor pode redefinir, ou você restaura um backup.'));
     return { bare: true, body: h('div', { class: 'auth' }, form) };
   });
 

@@ -217,6 +217,21 @@ async def conectar(info, largura=390, altura=844, mobile=None):
     return p
 
 
+async def digitar_na_tela(p, pin, rotulo_esperado=None):
+    """Digita o PIN no teclado da tela (v1.10.0: nenhum fluxo de PIN usa campo de texto). Espera a tela cheia aparecer."""
+    await p.esperar("document.querySelector('.tela-cheia .keypad')", 30)
+    await p.teclar(pin)
+
+
+async def criar_pin(p, pin, clicar='button[type=submit]'):
+    """Primeiro acesso (v1.10.0): depois dos nomes, o botão abre a tela cheia; o PIN é escolhido e repetido no teclado da tela."""
+    await p.clicar(clicar)
+    await digitar_na_tela(p, pin)
+    await p.esperar("(document.getElementById('pad-rotulo') || {textContent: ''}).textContent.includes('Repita')", 30)
+    await p.teclar(pin)
+    await p.esperar("!document.querySelector('.tela-cheia') && document.querySelector('.keypad')", 90)
+
+
 async def confirmar_passado(p):
     # R5 (v1.6.1): horário que já passou pede confirmação; o teste agenda às 10:00/13:00 de hoje, que podem já ter passado.
     await p.esperar("location.hash.startsWith('#/comanda') || [...document.querySelectorAll('.sheet-root .btn.pri')].find(b => b.textContent.includes('Registrar mesmo assim'))")
@@ -253,14 +268,17 @@ async def principal():
     # Configuração inicial (PIN fraco recusado na tela e no caso de uso)
     await p.preencher('form.auth-card input.inp', 'Studio Bella Forma', 0)
     await p.preencher('form.auth-card input.inp', 'Patrícia Souza', 1)
-    await p.preencher('form.auth-card input.inp', '123456', 2)
-    await p.preencher('form.auth-card input.inp', '123456', 3)
     await p.clicar('button[type=submit]')
-    await p.esperar("document.querySelector('.err').textContent.includes('sequências')")
-    await p.preencher('form.auth-card input.inp', PIN, 2)
-    await p.preencher('form.auth-card input.inp', PIN, 3)
-    await p.clicar('button[type=submit]')
-    await p.esperar("document.querySelector('.keypad')", 40)
+    await digitar_na_tela(p, '123456')
+    await p.esperar("document.querySelector('.tela-cheia #pad-erro').textContent.includes('sequências')")  # PIN fraco recusado no teclado da tela
+    await p.teclar(PIN)
+    await p.esperar("document.getElementById('pad-rotulo').textContent.includes('Repita')")
+    await p.teclar('111111')
+    await p.esperar("document.querySelector('.tela-cheia #pad-erro').textContent.includes('não são iguais')")  # repetição diferente recomeça
+    await p.teclar(PIN)
+    await p.esperar("document.getElementById('pad-rotulo').textContent.includes('Repita')")
+    await p.teclar(PIN)
+    await p.esperar("!document.querySelector('.tela-cheia') && document.querySelector('.keypad')", 90)
 
     # PIN errado e certo pelo teclado
     await p.teclar('111111')
@@ -398,7 +416,7 @@ async def principal():
     # Segurança: tela com troca de chave e restauração pedindo PIN
     await p.js("location.hash = '#/seguranca'")
     await p.esperar("document.body.innerText.includes('Trocar a chave dos dados')")
-    assert await p.js("document.querySelectorAll('input[type=password]').length") >= 2
+    assert await p.js("document.querySelectorAll('input[type=password], input[inputmode=numeric]').length") == 0, 'Segurança não pede PIN em campo de texto'
     await p.foto('06-seguranca.png')
 
     # Biometria (WebAuthn com PRF) com o autenticador virtual do Chrome
@@ -407,11 +425,13 @@ async def principal():
         'hasResidentKey': True, 'hasUserVerification': True, 'isUserVerified': True, 'automaticPresenceSimulation': True, 'hasPrf': True}))['authenticatorId']
     await p.js("location.hash = '#/meupin'")
     await p.esperar("document.body.innerText.includes('Ativar a biometria')")
-    await p.preencher('input[aria-label="Seu PIN para ativar a biometria"]', '111111')
-    await p.clicar('button', 'Ativar a biometria')
-    await p.esperar("document.querySelector('.toast') && document.querySelector('.toast').textContent.includes('PIN incorreto')", 30)
-    await p.preencher('input[aria-label="Seu PIN para ativar a biometria"]', PIN)
-    await p.clicar('button', 'Ativar a biometria')
+    await p.clicar('#bio-ativar')
+    await digitar_na_tela(p, '111111')
+    await p.esperar("document.querySelector('.tela-cheia #pad-erro').textContent.includes('PIN incorreto')", 30)
+    await p.teclar(PIN)
+    await p.esperar("document.querySelector('#bio-continuar')", 30)
+    await p.foto('10a-biometria-passo2.png')
+    await p.tocar('#bio-continuar')
     await p.esperar("document.body.innerText.includes('Ativada neste aparelho')", 40)
     await p.foto('10-biometria-ativa.png')
     # Bloqueia e entra de novo pela biometria (o pedido abre sozinho na tela do PIN)

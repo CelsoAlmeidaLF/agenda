@@ -82,6 +82,7 @@ function fecharModal(root, voltar) {
   abriu = null;
 }
 document.addEventListener('keydown', (e) => {
+  if (document.querySelector('.tela-cheia')) return; // a tela cheia (PIN) por cima trata as próprias teclas
   const topo = [...document.querySelectorAll('.sheet-root, .drawer')].pop();
   if (!topo) return;
   if (e.key === 'Escape') { e.preventDefault(); if (topo.classList.contains('drawer')) closeDrawer(); else closeSheet(); return; }
@@ -160,14 +161,14 @@ export async function run(fn, okMsg) {
   catch (e) { toast(e.message || 'Não foi possível concluir.'); throw e; }
 }
 
-// Botão de confirmação em dois toques (sem confirm()).
+// Botão de confirmação em dois toques (sem confirm()). `onConfirm` recebe o botão (o foco volta a ele depois de uma tela cheia).
 export function dangerBtn(label, onConfirm, cls = 'btn danger') {
   const b = h('button', { class: cls, type: 'button' }, label);
   let armed = false, t;
   b.addEventListener('click', async () => {
     if (!armed) { armed = true; b.textContent = 'Toque de novo para confirmar'; t = setTimeout(() => { armed = false; b.textContent = label; }, 4000); return; }
     clearTimeout(t); b.disabled = true;
-    try { await onConfirm(); } finally { b.disabled = false; armed = false; b.textContent = label; }
+    try { await onConfirm(b); } finally { b.disabled = false; armed = false; b.textContent = label; }
   });
   return b;
 }

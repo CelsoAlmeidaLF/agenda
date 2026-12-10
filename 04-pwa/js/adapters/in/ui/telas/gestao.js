@@ -1,9 +1,9 @@
 // Configurações: ajustes do estabelecimento, horário, caixa, serviços, equipe, permissões e segurança.
-import { campoSenha, pinInput } from '../campo-senha.js';
+import { confirmarComPin, definirPinNovo } from '../pin-tela.js';
+import { trocarMeuPinTela, ativarBiometriaTela } from './pin-fluxos.js';
 import { h, icon, money, parseMoney, centsToInput, fmtDateTime, onlyDigits, fmtPhone, DIAS } from '../base.js';
 import { can, PERM_CATALOG } from '../../../../domain/permissoes.js';
 import { CORES, AREAS, SERVICO_PRINCIPAL, UFS } from '../../../../domain/equipe.js';
-import { pinProblem } from '../../../../domain/pin.js';
 import { route, go, sheet, closeSheet, toast, erroCampo, run, field, input, celularInput, select, avatar, emptyState, navRow, rerender, dangerBtn, pill } from '../kit.js';
 
 let S; // aplicação (casos de uso), injetada pela raiz de composição
@@ -106,21 +106,11 @@ export function registerGestao(app) {
       footer: h('button', { class: 'bar pri', onclick: () => run(() => S.salvarPermissoes(p.id, perm), 'Permissões salvas').then(() => go('profissionais')).catch(() => {}) }, h('span', null, 'Salvar permissões')) };
   });
 
-  route('meupin', async () => {
-    const a = pinInput({ autocomplete: 'current-password' });
-    const b = pinInput({ autocomplete: 'new-password' });
-    const c = pinInput({ autocomplete: 'new-password' });
-    return { title: 'Meu PIN e biometria', back: 'configuracoes', body: h('div', { class: 'stack' },
-      h('div', { class: 'card pad stack' }, h('p', { class: 'muted' }, 'O PIN é a chave que abre os dados criptografados neste aparelho. Use 6 números, sem sequências.'), field('PIN atual', a), field('Novo PIN', b), field('Repita o novo PIN', c)),
-      await cartaoBiometria()),
-      footer: h('button', { class: 'bar pri', onclick: async () => {
-        const prob = pinProblem(b.value);
-        if (prob) return erroCampo(b, prob);
-        if (b.value !== c.value) return erroCampo(c, 'Os dois PINs novos não são iguais.');
-        const ok = await run(() => S.trocarMeuPin(a.value, b.value), 'PIN alterado').then(() => true, () => false);
-        if (ok) a.value = b.value = c.value = '';
-      } }, h('span', null, 'Trocar PIN')) };
-  });
+  route('meupin', async () => ({ title: 'Meu PIN e biometria', back: 'configuracoes', body: h('div', { class: 'stack' },
+    h('div', { class: 'card pad stack-s' }, h('h3', { class: 'ch' }, icon('lock', 22), 'PIN'),
+      h('p', { class: 'muted' }, 'O PIN é a chave que abre os dados criptografados neste aparelho. Use 6 números, sem sequências. Você digita no teclado da tela, igual na entrada.'),
+      h('button', { class: 'btn pri with-ic', type: 'button', id: 'meupin-trocar', onclick: (ev) => trocarMeuPinTela(S, { abriu: ev.currentTarget }) }, icon('lock', 18), 'Trocar o PIN')),
+    await cartaoBiometria()) }));
 
   route('seguranca', async () => {
     if (!can(S.me(), 'seguranca')) return deny('Segurança');
@@ -128,8 +118,6 @@ export function registerGestao(app) {
     const lock = select([[1, '1 minuto'], [3, '3 minutos'], [5, '5 minutos'], [10, '10 minutos'], [15, '15 minutos']], e.lockMin || 5);
     const persisted = await navigator.storage?.persisted?.().catch(() => false);
     const est = await navigator.storage?.estimate?.().catch(() => null);
-    const apPin = campoSenha('Seu PIN (confirma o apagamento)', { autocomplete: 'current-password', inputmode: 'numeric', maxlength: 6 });
-    const pinK = pinInput({ autocomplete: 'current-password', 'aria-label': 'Seu PIN' });
     const conf = input({ placeholder: 'Digite APAGAR TUDO', maxlength: 20, 'aria-label': 'Confirmação' });
     return { title: 'Segurança', back: 'configuracoes', body: h('div', { class: 'stack' },
       h('div', { class: 'card pad stack-s' }, h('h3', { class: 'ch' }, icon('shield', 22), 'Proteção dos dados'),
@@ -143,14 +131,21 @@ export function registerGestao(app) {
       can(S.me(), 'seguranca') ? h('div', { class: 'card' }, navRow('Backup e restauração', () => go('backup'))) : null,
       can(S.me(), 'gestao.equipe') ? h('div', { class: 'card pad stack-s' }, h('h3', { class: 'ch' }, icon('key', 22), 'Trocar a chave dos dados'),
         h('p', { class: 'small muted' }, 'Use depois de desligar alguém da equipe. Todos os dados são cifrados de novo com uma chave nova: cópias antigas do banco deixam de abrir os dados atuais e backups antigos restauram só o estado da época deles. Só você continua com acesso; crie de novo o PIN de cada profissional em Gestão › Equipe. Faça um backup novo em seguida.'),
-        field('Seu PIN', pinK),
-        dangerBtn('Trocar a chave e remover os outros PINs', async () => {
-          try { const n = await S.trocarChaveDosDados(pinK.value); pinK.value = ''; toast(`Chave trocada. ${n} acesso(s) por PIN removido(s).`, true); rerender(); } catch (err) { toast(err.message); }
+        h('p', { class: 'small muted' }, 'O PIN é pedido numa tela cheia, com o teclado da tela.'),
+        dangerBtn('Trocar a chave e remover os outros PINs', (b) => {
+          let n = 0;
+          confirmarComPin({ abriu: b, titulo: 'Trocar a chave dos dados', sub: 'Confirme com o seu PIN. Os PINs da equipe serão removidos.', icone: 'key',
+            aoConfirmar: async (pin) => { n = await S.trocarChaveDosDados(pin); } })
+            .then((ok) => { if (ok) { toast(`Chave trocada. ${n} acesso(s) por PIN removido(s).`, true); rerender(); } });
         })) : null,
       h('div', { class: 'card pad stack-s' }, h('h3', { class: 'ch' }, 'Apagar dados'),
         h('p', { class: 'small muted' }, 'Remove todos os dados e chaves deste aparelho. Não pode ser desfeito. Faça um backup antes.'),
-        conf, apPin,
-        dangerBtn('Apagar tudo deste aparelho', async () => { try { await S.apagarTudo(conf.value, apPin.value); location.hash = '#/setup'; location.reload(); } catch (err) { toast(err.message); } }))) };
+        conf,
+        dangerBtn('Apagar tudo deste aparelho', (b) => {
+          if (conf.value.trim().toUpperCase() !== 'APAGAR TUDO') return toast('Digite APAGAR TUDO para confirmar.');
+          confirmarComPin({ abriu: b, titulo: 'Apagar tudo deste aparelho', sub: 'Confirme com o seu PIN. Isso não pode ser desfeito.', icone: 'alert', historico: 'manter',
+            aoConfirmar: async (pin) => { await S.apagarTudo(conf.value, pin); location.hash = '#/setup'; location.reload(); } });
+        }))) };
   });
 
   route('auditoria', () => {
@@ -161,7 +156,7 @@ export function registerGestao(app) {
   });
 }
 
-// Biometria: liga com o PIN e passa a abrir o app pela digital ou pelo rosto deste aparelho.
+// Biometria: liga com o PIN (teclado da tela) e passa a abrir o app pela digital ou pelo rosto deste aparelho.
 async function cartaoBiometria() {
   const [disp, ativa] = await Promise.all([S.biometriaDisponivel(), S.minhaBiometria()]);
   const tit = h('h3', { class: 'ch' }, icon('fingerprint', 22), 'Biometria');
@@ -170,15 +165,9 @@ async function cartaoBiometria() {
   if (ativa) return h('div', { class: 'card pad stack-s' }, tit, h('p', { class: 'small muted' }, txt),
     h('div', { class: 'kv' }, h('span', null, 'Situação'), h('b', { class: 'pos' }, 'Ativada neste aparelho')),
     dangerBtn('Desativar a biometria', () => run(() => S.desativarBiometria(), 'Biometria desativada').then(rerender).catch(() => {})));
-  const p = pinInput({ autocomplete: 'current-password', 'aria-label': 'Seu PIN para ativar a biometria' });
   return h('div', { class: 'card pad stack-s' }, tit, h('p', { class: 'small muted' }, txt),
-    field('Seu PIN', p, 'O PIN confirma que é você antes de cadastrar a biometria.'),
-    h('button', { class: 'btn pri with-ic', onclick: async (ev) => {
-      const b = ev.currentTarget;
-      b.disabled = true;
-      try { await S.ativarBiometria(p.value); toast('Biometria ativada. Na próxima entrada, é só tocar na digital.', true); rerender(); }
-      catch (e) { toast(e.message); b.disabled = false; }
-    } }, icon('fingerprint', 20), 'Ativar a biometria'));
+    h('p', { class: 'small', id: 'bio-aviso' }, 'Você confirma com o PIN no teclado da tela e depois o aparelho pede a digital ou o rosto. Nenhum outro aplicativo é aberto.'),
+    h('button', { class: 'btn pri with-ic', type: 'button', id: 'bio-ativar', onclick: (ev) => ativarBiometriaTela(S, { abriu: ev.currentTarget, aoConcluir: rerender }) }, icon('fingerprint', 20), 'Ativar a biometria'));
 }
 
 const deny = (t) => ({ title: t, back: 'configuracoes', body: emptyState('lock', 'Sem acesso', 'Peça ao gestor para liberar esta permissão.') });
@@ -251,7 +240,14 @@ function editarProf(p, temLogin) {
   const atende = h('input', { type: 'checkbox', id: 'pat', checked: p?.atende !== false });
   const ativo = h('input', { type: 'checkbox', id: 'pav', checked: p?.ativo !== false });
   const proprio = p && p.id === me.id;
-  const pin1 = proprio ? null : pinInput({ autocomplete: 'new-password', placeholder: temLogin ? 'Deixe vazio para manter' : '6 números' });
+  // PIN de acesso: escolhido numa tela cheia com o teclado da tela (nunca o do celular). Fica só na memória e só é gravado ao tocar em Salvar.
+  let pinNovo = null;
+  const pinEstado = h('small', { id: 'prof-pin-estado', role: 'status' }, temLogin ? 'O PIN atual continua valendo.' : 'Sem PIN, este profissional não entra no app.');
+  const pinBtn = proprio ? null : h('button', { class: 'btn block with-ic', type: 'button', id: 'prof-pin', onclick: async (ev) => {
+    const botao = ev.currentTarget;
+    const ok = await definirPinNovo({ abriu: botao, titulo: temLogin ? 'Redefina o PIN de acesso' : 'Crie o PIN de acesso', sub: n.value.trim() ? `Para ${n.value.trim()}` : '', aoDefinir: (pin) => { pinNovo = pin; } });
+    if (ok) { pinEstado.textContent = 'PIN novo escolhido. Ele só vale depois de tocar em Salvar.'; botao.replaceChildren(icon('lock', 18), 'Escolher outro PIN'); }
+  } }, icon('lock', 18), temLogin ? 'Redefinir o PIN de acesso' : 'Criar o PIN de acesso');
 
   // Folga semanal e almoço fixo (RN-69).
   const folga = new Set(p?.folga || []);
@@ -283,7 +279,6 @@ function editarProf(p, temLogin) {
   const chips = podeItens ? chipsServicos(todos.filter((x) => x.ativo !== false || travados.has(x.id)), selSrv, { travados, aoMudar: desenhaRegras }) : null;
 
   const salvar = async () => {
-    if (pin1?.value) { const prob = pinProblem(pin1.value); if (prob) return erroCampo(pin1, prob); }
     const nenhum = podeItens && selSrv.size === 0 && travados.size === 0 && atende.checked && ativo.checked;
     if (nenhum && !confirmouSemServico) { aviso.hidden = false; confirmouSemServico = true; return; }
     const prop = body.querySelector('input[name=almoco]:checked')?.value === 'proprio';
@@ -291,7 +286,7 @@ function editarProf(p, temLogin) {
       const obj = await S.salvarProfissional({ id: p?.id, nome: n.value, sigla: sg.value, area: ar.value, comissao: cm.value, cor, ativo: ativo.checked, atende: atende.checked,
         celular: cel.value, aniversario: niv.value, folga: [...folga], almoco: prop ? { ini: aIni.value, fim: aFim.value } : null,
         servIds: podeItens ? [...selSrv] : undefined, comissaoServico: Object.fromEntries(Object.entries(regras).filter(([k]) => selSrv.has(k) || travados.has(k))) });
-      if (pin1?.value) await S.definirPin(obj.id, pin1.value);
+      if (pinNovo) { const pin = pinNovo; pinNovo = null; await S.definirPin(obj.id, pin); }
       closeSheet(); toast('Profissional salvo', true); rerender();
     } catch (e) { toast(e.message); }
   };
@@ -304,7 +299,7 @@ function editarProf(p, temLogin) {
     regrasBox, aviso,
     h('label', { class: 'chk', for: 'pat' }, atende, h('span', null, 'Atende clientes (aparece na agenda)')),
     h('label', { class: 'chk', for: 'pav' }, ativo, h('span', null, 'Profissional ativo')),
-    pin1 ? field(temLogin ? 'Redefinir PIN de acesso' : 'Criar PIN de acesso', pin1, 'Passe o PIN pessoalmente ao profissional. Ele pode trocar depois em Configurações › Meu PIN.') : h('p', { class: 'muted small' }, 'O seu PIN é trocado em Configurações › Meu PIN.'),
+    pinBtn ? h('div', { class: 'field' }, h('label', null, 'PIN de acesso'), pinBtn, pinEstado, h('small', null, 'Passe o PIN pessoalmente ao profissional. Ele pode trocar depois em Configurações › Meu PIN.')) : h('p', { class: 'muted small' }, 'O seu PIN é trocado em Configurações › Meu PIN.'),
     p && can(me, 'gestao.perm') ? h('button', { class: 'btn block', onclick: () => { closeSheet(); go('permissoes', { id: p.id }); } }, icon('shield', 18), 'Permissões') : null,
     p && temLogin && p.id !== me.id ? dangerBtn('Remover acesso por PIN', () => run(() => S.removerAcesso(p.id), 'Acesso removido').then(() => { closeSheet(); rerender(); }).catch(() => {})) : null,
     p && p.id !== me.id ? blocoExclusao('prof', p.id, 'profissional', () => S.excluirProfissional(p.id), () => { ativo.checked = false; }) : null);

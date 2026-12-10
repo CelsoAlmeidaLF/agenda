@@ -1,12 +1,12 @@
 // Recuperação do PIN por código de 8 palavras (RN-75, ADR-010): tela em Configurações e o fluxo da tela "Esqueci o PIN".
 // O código só existe na memória da tela: sem botão de copiar, fora de URL, de log e de armazenamento do navegador.
 // Tudo o que mostra ou pede segredo roda em TELA CHEIA (tela-cheia.js): sem rota, app de fundo inert, apagada ao voltar, expirar, trocar de rota ou bloquear.
-import { campoSenha, pinInput } from '../campo-senha.js';
 import { h, icon } from '../base.js';
 import { route, go, toast, field, input, run, avatar, dangerBtn } from '../kit.js';
 import { abrirTelaCheia } from '../tela-cheia.js';
 import { cartao, opcao, aviso } from '../cartao-tela.js';
 import { pinPad, pinNovoPad } from '../pin-pad.js';
+import { confirmarComPin } from '../pin-tela.js';
 import { can } from '../../../../domain/permissoes.js';
 import { gerarPdfCodigoRecuperacao } from '../../../out/pdf-recuperacao.js';
 import { LeitorRecuperacaoNavegador } from '../../../out/leitor-recuperacao.js';
@@ -52,11 +52,12 @@ export function registerRecuperacao(app) {
       h('button', { class: 'btn pri', type: 'button', id: 'rec-gerar', onclick: (e) => gerarCodigo(info, e.currentTarget) }, icon('key', 18), info.configurada ? 'Gerar um novo código' : 'Gerar o código')));
 
     if (info.configurada) {
-      const pinR = pinInput({ autocomplete: 'current-password', 'aria-label': 'Seu PIN para remover o código' });
       corpo.append(h('div', { class: 'card pad stack-s' }, h('h3', { class: 'ch' }, 'Remover o código'),
-        h('p', { class: 'small muted' }, 'Sem o código, esquecer o PIN do gestor volta a depender do backup.'),
-        field('Seu PIN', pinR),
-        dangerBtn('Remover o código de recuperação', () => run(() => S.removerCodigoRecuperacao(pinR.value), 'Código removido').then(() => go('recuperacao')).catch(() => {}))));
+        h('p', { class: 'small muted' }, 'Sem o código, esquecer o PIN do gestor volta a depender do backup. O PIN é pedido numa tela cheia, com o teclado da tela.'),
+        dangerBtn('Remover o código de recuperação', (b) => {
+          confirmarComPin({ abriu: b, titulo: 'Remover o código', sub: 'Confirme com o seu PIN.', icone: 'key', aoConfirmar: (pin) => S.removerCodigoRecuperacao(pin) })
+            .then((ok) => { if (ok) { toast('Código removido', true); go('recuperacao'); } });
+        })));
     }
     return { title: 'Recuperação do PIN', back: 'configuracoes', body: corpo };
   });
