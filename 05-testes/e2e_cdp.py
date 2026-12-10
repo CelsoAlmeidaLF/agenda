@@ -234,7 +234,8 @@ async def criar_pin(p, pin, clicar='button[type=submit]'):
 
 async def confirmar_passado(p):
     # R5 (v1.6.1): horário que já passou pede confirmação; o teste agenda às 10:00/13:00 de hoje, que podem já ter passado.
-    await p.esperar("location.hash.startsWith('#/comanda') || [...document.querySelectorAll('.sheet-root .btn.pri')].find(b => b.textContent.includes('Registrar mesmo assim'))")
+    # Antes do horário (manhã cedo) não há confirmação de "já passou": o agendamento vai direto, ou o conflito aparece no aviso. Não depender da hora do dia.
+    await p.esperar("location.hash.startsWith('#/comanda') || [...document.querySelectorAll('.sheet-root .btn.pri')].find(b => b.textContent.includes('Registrar mesmo assim')) || document.querySelector('.toast, .err.campo, [role=alert]')")
     if await p.js("!![...document.querySelectorAll('.sheet-root .btn.pri')].find(b => b.textContent.includes('Registrar mesmo assim'))"):
         await p.clicar('.sheet-root .btn.pri', 'Registrar mesmo assim')
 

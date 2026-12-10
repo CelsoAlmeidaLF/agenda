@@ -62,8 +62,8 @@ export function ativarBiometriaTela(S, { abriu, aoConcluir } = {}) {
       const erro = h('p', { class: 'err', role: 'alert', id: 'bio-erro' });
       const ir = h('button', { class: 'btn pri block with-ic', type: 'button', id: 'bio-continuar', onclick: () => tentar('aparelho', erro, [ir]) }, icon('fingerprint', 20), 'Continuar');
       const corpo = cartao({ titulo: 'Ative a biometria', sub: 'Só a digital ou o rosto deste aparelho', icone: 'fingerprint', passo: 'Passo 2 de 2', voltar: aoPassoPin },
-        h('p', { id: 'bio-explica' }, 'Ao tocar em Continuar, o aparelho vai pedir a sua digital, o seu rosto ou o bloqueio de tela. Nenhum outro aplicativo é aberto.'),
-        h('p', { class: 'small muted' }, 'A biometria fica só neste aparelho e o PIN continua valendo.'),
+        h('p', { id: 'bio-explica' }, 'Ao tocar em Continuar, o aparelho vai pedir a sua digital, o seu rosto ou o bloqueio de tela. O app não abre outro aplicativo.'),
+        h('p', { class: 'small muted' }, 'A biometria fica só neste aparelho e o PIN continua valendo. Se o Android mostrar uma janela para salvar uma chave de acesso, toque em Cancelar e siga só com o PIN.'),
         erro, ir);
       return { titulo: 'Ative a biometria', voltar: aoPassoPin, corpo };
     };

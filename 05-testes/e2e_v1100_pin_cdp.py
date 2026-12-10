@@ -305,7 +305,7 @@ async def principal():
     await p.ir('#/meupin')
     await p.esperar("document.querySelector('#bio-ativar')")
     n = await p.js(JS_CAMPOS_PIN)
-    chk('P7-00', 'biometria: o cartão não tem campo de PIN e diz que nenhum outro aplicativo é aberto', n == 0 and await p.js("document.getElementById('bio-aviso').textContent.includes('Nenhum outro aplicativo')"), n)
+    chk('P7-00', 'biometria: o cartão não tem campo de PIN e diz que o app não abre outro aplicativo', n == 0 and await p.js("document.getElementById('bio-aviso').textContent.includes('não abre outro aplicativo')"), n)
     await p.js(GANCHO_WEBAUTHN)
     await p.foto('14-biometria-cartao.png')
     await p.clicar('#bio-ativar')
@@ -316,8 +316,9 @@ async def principal():
     await p.esperar("document.querySelector('#bio-continuar')", 30)
     r = await p.js("""(() => { const t = document.querySelector('.tela-cheia'); return { inputs: t.querySelectorAll('input,textarea,select').length, texto: document.getElementById('bio-explica').textContent,
       h1: t.querySelector('h1').textContent, sw: document.documentElement.scrollWidth, w: innerWidth, a11y: t.getAttribute('role') === 'dialog' }; })()""")
-    chk('P7-02', 'biometria passo 2: em tela cheia, sem input, texto simples do que vai aparecer, sem rolagem', r['inputs'] == 0 and 'Nenhum outro aplicativo' in r['texto'] and 'digital' in r['texto'] and r['sw'] <= r['w'] and r['a11y'], r)
+    chk('P7-02', 'biometria passo 2: em tela cheia, sem input, texto simples do que vai aparecer, sem rolagem', r['inputs'] == 0 and 'não abre outro aplicativo' in r['texto'] and 'digital' in r['texto'] and r['sw'] <= r['w'] and r['a11y'], r)
     await foto(p, '16-biometria-passo2.png')
+    await p.js("document.querySelectorAll('.toast').forEach(e => e.remove()); document.querySelector('#bio-continuar').scrollIntoView({block: 'center'})")  # o aviso anterior não pode cobrir o botão
     await p.tocar('#bio-continuar')
     await p.esperar("!document.querySelector('.tela-cheia') && document.body.innerText.includes('Ativada neste aparelho')", 60)
     wa = await p.js('window.__wa')
@@ -355,6 +356,7 @@ async def principal():
     await p.esperar("document.querySelector('.tela-cheia .keypad')", 30)
     await p.teclar(PIN2)
     await p.esperar("document.querySelector('#bio-continuar')", 30)
+    await p.js("document.querySelectorAll('.toast').forEach(e => e.remove()); document.querySelector('#bio-continuar').scrollIntoView({block: 'center'})")  # o aviso anterior não pode cobrir o botão
     await p.tocar('#bio-continuar')
     await p.esperar("document.querySelector('#bio-passkey')", 40)
     criados = await p.js("window.__wa.filter(x => x.tipo === 'create').length")

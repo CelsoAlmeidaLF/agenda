@@ -166,7 +166,7 @@ async function cartaoBiometria() {
     h('div', { class: 'kv' }, h('span', null, 'Situação'), h('b', { class: 'pos' }, 'Ativada neste aparelho')),
     dangerBtn('Desativar a biometria', () => run(() => S.desativarBiometria(), 'Biometria desativada').then(rerender).catch(() => {})));
   return h('div', { class: 'card pad stack-s' }, tit, h('p', { class: 'small muted' }, txt),
-    h('p', { class: 'small', id: 'bio-aviso' }, 'Você confirma com o PIN no teclado da tela e depois o aparelho pede a digital ou o rosto. Nenhum outro aplicativo é aberto.'),
+    h('p', { class: 'small', id: 'bio-aviso' }, 'Você confirma com o PIN no teclado da tela e depois o aparelho pede a digital ou o rosto. O app não abre outro aplicativo.'),
     h('button', { class: 'btn pri with-ic', type: 'button', id: 'bio-ativar', onclick: (ev) => ativarBiometriaTela(S, { abriu: ev.currentTarget, aoConcluir: rerender }) }, icon('fingerprint', 20), 'Ativar a biometria'));
 }
 
