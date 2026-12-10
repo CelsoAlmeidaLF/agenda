@@ -19,10 +19,10 @@ Como rodar, o que cada suíte cobre e como ler o resultado. Os testes ficam em `
 ## Comandos
 
 ```bash
-05-testes/rodar.sh               # tudo: unit + autoteste da infra + 11 e2e; sai com 0 só se tudo passar
+05-testes/rodar.sh               # tudo: unit + autoteste da infra + 12 e2e (14 etapas); sai com 0 só se tudo passar
 05-testes/rodar.sh --so-unit     # só unitários
 05-testes/rodar.sh --so-e2e      # só infra + e2e
-node --test 05-testes/unit/      # unitários direto (241 testes em 09/12/2026)
+node --test 05-testes/unit/      # unitários direto (256 testes em 10/12/2026, 21 arquivos)
 python3 05-testes/e2e_cdp.py     # um e2e isolado (vale para os outros arquivos e2e_*.py)
 ```
 
@@ -55,8 +55,9 @@ Cada e2e sobe o próprio servidor estático e um Chrome headless com a CSP ativa
 | `e2e_regressao_cdp.py` | achados U-01 a U-17 e S-11 de 26/11 (foco, contraste, toque, aviso de bloqueio, antienquadramento) | PASS/FAIL por achado; código 1 se algum falhar |
 | `e2e_status_cdp.py` | tela Status dos agendamentos (RN-06, v1.8.0): lugar no menu, lista, ordem por botões, status inicial, edição, contraste, transições, desativar, excluir, foco, 360 e 320px | PASS/FAIL por check; código 1 se algum falhar |
 | `unit/cadastros-servico-prof.test.mjs` (22), `unit/cadastro-cliente.test.mjs` (9) | RN-64, RN-66, RN-67, RN-68, RN-69 e RN-47: validações de serviço, profissional e cliente, migração do esquema 2, comissão por serviço, folga e almoço | idem |
+| `unit/servicos-v1100.test.mjs` (11) | 1.10.0: busca, agrupamento e rótulos da lista de Serviços; criar, editar, excluir e inativar; vínculo nos dois sentidos (`vincularServicosDoProfissional`, "marcar todos", "nenhum", inativo preservado, comissão do serviço retirado, permissão); agendar com o vínculo | idem |
 | `unit/exclusao.test.mjs` (10) | RN-65: exclusão só sem histórico, profissional não exclui a si mesmo, auditoria, vínculos desfeitos | idem |
-| `unit/caixa-fechamento.test.mjs` (14) | RN-70: esperado por forma, diferença com motivo, dia travado em lançamento, pagamento e fechamento, reabertura de gestor, comanda aberta, relatório, histórico de fechamentos do dia (B-07) | idem |
+| `unit/caixa-fechamento.test.mjs` (18) | RN-70: esperado por forma, diferença com motivo, dia travado em lançamento, pagamento e fechamento, reabertura de gestor, comanda aberta, relatório, histórico de fechamentos do dia (B-07), motivo do fechamento que a reabertura leva ao histórico (B-10 e B-14) | idem |
 | `unit/estorno-parcial.test.mjs` (16) | RN-71: estorno por item e por valor, comissão integral, proporcional e nenhuma, forma de devolução, dia fechado, anulação total, relatório do mês | idem |
 | `unit/importacao.test.mjs` (6), `unit/planilhas-adaptador.test.mjs` (7), `unit/lembrete-backup.test.mjs` (3) | RN-72 e RN-73: planejar e importar clientes, serviços e profissionais, leitura de csv, vCard, JSON e Google, limites e defesas, lembrete de backup | idem |
 | `e2e_v190_cdp.py` | v1.9.0 em 360 px: Configurações, cliente com máscara e exclusão, folga e almoço na grade, fechamento do caixa, relatório, reabertura, estorno parcial, importação, lembrete de backup e rolagem horizontal | PASS/FAIL por check; código 1 se algum falhar |
@@ -66,6 +67,7 @@ Cada e2e sobe o próprio servidor estático e um Chrome headless com a CSP ativa
 | `e2e_recuperacao_cdp.py` | RN-75 em 360 px e desktop (48 checks): lembrete ao gestor, gerar e conferir o código em tela cheia (inert, sem rota, Esc e Voltar do aparelho, back/forward), "Esqueci o PIN" em etapas (saídas, câmera encerrada, gestor, PIN novo no teclado, "Anote o código novo" sem saída), código usado e substituído, PIN antigo cai, olho nos campos de senha, xlsx forjado | PASS/FAIL por check; código 1 se algum falhar |
 | `e2e_qa_status_cdp.py`, `e2e_qa_upgrade_cdp.py`, `e2e_qa_conflito_cdp.py` | QA da 1.8.0: XSS no nome do status, 360 px, service worker offline; atualização da 1.7.0 sobre dados reais; conflito ao ligar "Ocupa horário" | idem |
 | `e2e_v191_cdp.py` | v1.9.1 em 360 px: texto longo sem espaço (nome de 120 caracteres, observação, categoria) em clientes, ficha, serviços, profissionais e comanda sem rolagem horizontal (B-01); CSV em Windows-1252 importado com os acentos (B-03) | PASS/FAIL por check; código 1 se algum falhar |
+| `e2e_v1100_servicos_cdp.py` | v1.10.0 em 360 px (55 checks): Serviços no menu (entre Clientes e Equipe, SVG, sem emoji), lista por categoria com busca, "Novo serviço" visível, criar com erros no campo (nome, categoria, duração, preço, nome repetido), "Marcar todos" e "Nenhum", editar e persistir, vínculo nos dois sentidos (aba Serviços da ficha do profissional x "Quem executa"), agendar com o vínculo, inativar com histórico, excluir sem histórico em 2 toques com auditoria, atalho de Configurações, modo leitura sem a permissão dos itens, sem rolagem horizontal | PASS/FAIL por check; código 1 se algum falhar |
 | `e2e_crud_cdp.py` | CRUD de serviços, profissionais, clientes e agendamentos (criar, remarcar, cancelar, conflitos, vínculos, persistência) | ver abaixo |
 | `legado/` | scripts Playwright da v1.0.0 | não rodam mais; só histórico |
 

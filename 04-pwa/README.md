@@ -67,8 +67,8 @@ Na v1.3.0, o visual recebeu o acabamento do Studio Claro 1.1: cantos e sombras s
 Rodar a partir da pasta `agenda` (raiz do repositório):
 
 ```bash
-node --test 05-testes/unit/          # unitários: domínio, aplicação, cofre, backup v2, dinheiro, biometria e produtos (Node 20+, sem navegador); 55 em 26/11/2026
-05-testes/rodar.sh                   # tudo: unit + autoteste da infra + e2e básico, backup v2, regressão e CRUD (Chrome headless via CDP)
+node --test 05-testes/unit/          # unitários: domínio, aplicação, cofre, backup v2, dinheiro, caixa, cadastros, serviços e vínculos, recuperação do PIN, importação e mais (Node 20+, sem navegador); 256 em 10/12/2026
+05-testes/rodar.sh                   # tudo: unit + autoteste da infra + 12 e2e (básico, backup v2, regressão, status, QA, v1.9.0, recuperação, v1.9.1, v1.10.0 e CRUD), via Chrome headless por CDP
 05-testes/rodar.sh --so-unit         # só unitários   (--so-e2e: só ponta a ponta)
 ```
 
@@ -109,10 +109,10 @@ As regras ficam no template Studio Claro 1.3 (parte `12-telas-e-orientacao`).
 
 Versão atual: **1.9.1**. O histórico completo está em [`../CHANGELOG.md`](../CHANGELOG.md). A versão fica no código em `js/versao.js` (`VERSAO`) e em `sw.js` (`VERSION`), e os dois precisam ser iguais.
 
-## Testado (v1.9.1)
+## Testado (v1.10.0, desta rodada)
 
-Suíte completa (`bash 05-testes/rodar.sh`) em 09/12/2026: **TUDO OK** (13 etapas).
+Suíte completa (`bash 05-testes/rodar.sh`) em 10/12/2026: **TUDO OK** (14 etapas).
 
-- **Unitários:** 241 testes, todos passando (1.9.0: 233; base da 1.8.0: 113).
-- **E2E:** novo da 1.9.1 15/15 (texto longo sem rolagem horizontal em 360 px, CSV em Windows-1252); da 1.9.0 67/67; recuperação do PIN por 8 palavras 18/18 (`e2e_recuperacao_cdp.py`); básico OK; backup OK; regressão U-01 a U-17 39/39; status 37/37; QA status 12/12; atualização 1.7.0 para 1.9.1 (migração do esquema 2 sobre dados reais) 10/10; conflito 8/8; CRUD 157 checks (154 PASS, 0 BUG, 3 REGRA/dúvida conhecidos).
+- **Unitários:** 256 testes em 21 arquivos, todos passando (1.9.1: 243; 1.9.0: 233; base da 1.8.0: 113).
+- **E2E:** novo da 1.10.0 (Serviços) 55/55; v1.9.1 17/17; v1.9.0 67/67; recuperação do PIN por 8 palavras 48/48 (`e2e_recuperacao_cdp.py`); básico OK; backup OK; regressão U-01 a U-17 39/39; status 37/37; QA status 12/12; atualização 1.7.0 para a versão atual (migração do esquema 2 sobre dados reais) 10/10; conflito 8/8; CRUD 157 checks (154 PASS, 0 BUG, 3 REGRA/dúvida conhecidos).
 - Cobertura de código em % não é medida pela suíte; a ferramenta do Node (`node --test --experimental-test-coverage`) deu 97% de linhas nos módulos carregados pelos unitários na QA da 1.9.0.
