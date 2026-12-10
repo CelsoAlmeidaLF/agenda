@@ -146,14 +146,16 @@ export async function abrirRecuperarPorCodigo({ ctl, onLogin, voltar: aoInicio }
     const video = h('video', { class: 'rec-video', playsinline: true, 'aria-label': 'Câmera lendo o QR Code' });
     video.muted = true; // propriedade (o atributo não basta em elemento criado por script): sem isso o play() é barrado pelo navegador
     const caixa = h('div', { class: 'rec-cam', id: 'rec-cam', hidden: true }, video);
-    let parar = null;
-    const encerrar = () => { try { parar?.(); } catch { /* ignora */ } parar = null; caixa.hidden = true; };
+    let parar = null, cancela = null; // cancela: token da tentativa em andamento (B-12: getUserMedia pendente na saída)
+    const encerrar = () => { cancela?.abort(); cancela = null; try { parar?.(); } catch { /* ignora */ } parar = null; caixa.hidden = true; };
     const camera = leitor.suportaCameraQr()
       ? h('button', { class: 'btn block', type: 'button', id: 'rec-camera', onclick: async () => {
         encerrar(); msg.textContent = ''; caixa.hidden = false;
+        const minha = cancela = new AbortController();
         try {
-          parar = await leitor.iniciarCameraQr(video, (valor) => { parar = null; caixa.hidden = true; entrada.value = valor; continuar(); });
-        } catch (e) { caixa.hidden = true; msg.textContent = e.message || 'Não foi possível acessar a câmera.'; }
+          const fim = await leitor.iniciarCameraQr(video, (valor) => { parar = null; caixa.hidden = true; entrada.value = valor; continuar(); }, { sinal: minha.signal });
+          if (cancela === minha) parar = fim; else fim(); // saiu (ou tocou de novo) durante a espera: encerra esta
+        } catch (e) { if (cancela === minha) { caixa.hidden = true; msg.textContent = e.message || 'Não foi possível acessar a câmera.'; } }
       } }, icon('camera', 18), 'Escanear o QR Code na câmera')
       : null;
     const fechaCam = h('button', { class: 'btn block', type: 'button', onclick: encerrar }, 'Fechar a câmera');
