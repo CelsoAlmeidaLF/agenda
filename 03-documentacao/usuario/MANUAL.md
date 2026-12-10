@@ -72,9 +72,19 @@ Use **um aparelho só** para o estabelecimento (o do balcão ou o do dono). O ap
 
 ### Cadastros
 - **Cliente:** nome (3 a 120 letras), **celular obrigatório** no formato (DDD) 9XXXX-XXXX e único, aniversário opcional (dd/mm ou dd/mm/aaaa), observações. Cliente antigo sem celular abre normalmente, mas precisa de um celular para salvar.
-- **Serviço:** nome, categoria obrigatória, duração de 5 em 5 minutos, preço maior que zero e **Quem executa**. Sem ninguém marcado, ninguém consegue agendar o serviço.
+- **Serviço:** nome, categoria obrigatória, duração de 5 em 5 minutos, preço maior que zero e **Quem executa**. Sem ninguém marcado, ninguém consegue agendar o serviço. (Veja a seção **Serviços**, logo abaixo.)
 - **Profissional:** comissão padrão (**obrigatória**: vazio não vale 0%; para 0% digite 0), comissão por serviço (campo vazio = usa a padrão), **Serviços que faz** (é o mesmo vínculo de "Quem executa"), folga semanal, almoço, celular e aniversário.
 - **Excluir:** só dá para excluir de vez quem **nunca foi usado**. Com histórico, o app explica e você **inativa**.
+
+### Serviços
+O menu lateral tem a opção **Serviços** (entre Clientes e Equipe). Ela também está em Configurações › Cadastros.
+- **Lista:** os serviços aparecem **agrupados por categoria**, cada um com preço, duração e quantos profissionais o executam ("Ninguém executa" avisa que ele não aparece para agendar). Use a **busca** para achar por nome ou categoria (sem diferenciar maiúsculas nem acentos).
+- **Cadastrar:** toque em **Novo serviço** (botão rosa no rodapé). Informe nome, categoria (escolha uma que já existe ou digite uma nova), duração (5 a 720 minutos, de 5 em 5) e preço (maior que zero). O nome não pode repetir entre os serviços ativos.
+- **Editar:** toque no serviço, altere e toque em **Salvar**.
+- **Quem executa:** marque os profissionais que fazem o serviço. **Marcar todos** e **Nenhum** agilizam. Sem ninguém marcado, ninguém agenda o serviço.
+- **Pelo lado do profissional:** em **Equipe**, abra a ficha do profissional e toque na aba **Serviços**. Marque o que ele faz e toque em **Salvar serviços**. É o **mesmo vínculo**: o que você marca aqui aparece em "Quem executa" do serviço, e vice-versa. Em Configurações › Profissionais, "Serviços que faz" também grava o mesmo vínculo.
+- **Excluir:** na ficha do serviço, **Excluir serviço** (dois toques para confirmar) só aparece se ele **nunca foi usado**; a exclusão fica na auditoria. Se já tem agendamento, comanda ou fechamento, o app explica e oferece **Inativar serviço**: ele some da agenda e o histórico fica guardado. Dá para **Reativar** depois.
+- **Sem permissão:** quem não tem "Configurações dos itens" vê a lista e a ficha **só para consulta** (sem Novo serviço nem Salvar).
 
 ### Configurações
 Tudo o que é ajuste do app fica em **Configurações** (antes, Gestão): Estabelecimento, Cadastros, Backup, Importação, Instalar o app, Privacidade e segurança e Sobre.

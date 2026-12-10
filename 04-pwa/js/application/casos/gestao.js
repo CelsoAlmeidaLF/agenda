@@ -31,6 +31,17 @@ export function casosGestao(ctx, d) {
     return d.profs().filter((p) => ehGestorDePermissoes(p.id === exceptId ? novaPerm : p.perm)).length;
   }
 
+  // Vínculo profissional x serviço (RN-47, RN-66): a única fonte é `srv.profs`. Devolve os serviços que o profissional passa a
+  // executar e as gravações que faltam. Serviço desativado em que ele já está continua vinculado: a ficha não o remove em silêncio.
+  function planoVinculo(profId, servIds, servicos) {
+    const temAgora = new Set(servicos.filter((x) => (x.profs || []).includes(profId)).map((x) => x.id));
+    const desejados = new Set((servIds || []).filter((sid) => servicos.some((x) => x.id === sid)));
+    const vinculados = new Set(servicos.filter((x) => desejados.has(x.id) || (x.ativo === false && temAgora.has(x.id))).map((x) => x.id));
+    const ops = servicos.filter((x) => vinculados.has(x.id) !== temAgora.has(x.id))
+      .map((x) => ({ put: 'srv', obj: { ...x, profs: vinculados.has(x.id) ? [...(x.profs || []), profId] : (x.profs || []).filter((i) => i !== profId) } }));
+    return { vinculados, ops, adicionados: ops.filter((o) => o.obj.profs.includes(profId)).length, removidos: ops.filter((o) => !o.obj.profs.includes(profId)).length };
+  }
+
   return {
     // ---------- Estabelecimento (só campos conhecidos: nada de sobrescrever numeração ou segurança) ----------
     async salvarEstabelecimento(dados) {
@@ -99,6 +110,22 @@ export function casosGestao(ctx, d) {
       return obj;
     },
 
+    // Lado do profissional do mesmo vínculo (RN-66): grava só `srv.profs`, sem mexer no resto da ficha. Vale para qualquer
+    // profissional ativo ou não; serviço desativado já vinculado é preservado.
+    async vincularServicosDoProfissional(profId, servIds) {
+      need('gestao.itens', {}, 'Você não tem permissão para alterar os serviços que o profissional executa (Configurações dos itens).');
+      const prof = R.get('prof', profId);
+      if (!prof) throw new Error('Profissional não encontrado.');
+      if (!Array.isArray(servIds)) throw new Error('Lista de serviços inválida.');
+      const r = planoVinculo(profId, servIds, R.all('srv'));
+      if (!r.ops.length) return { adicionados: 0, removidos: 0 };
+      // A regra de comissão de um serviço que ele deixou de fazer não fica solta (RN-68).
+      const regras = Object.fromEntries(Object.entries(prof.comissaoServico || {}).filter(([sid]) => r.vinculados.has(sid)));
+      const limpou = Object.keys(regras).length !== Object.keys(prof.comissaoServico || {}).length;
+      await R.commit([...r.ops, ...(limpou ? [{ put: 'prof', obj: { ...prof, comissaoServico: regras } }] : []), audit('Alterou serviços do profissional', prof.nome, `+${r.adicionados} / -${r.removidos}`)]);
+      return { adicionados: r.adicionados, removidos: r.removidos };
+    },
+
     // ---------- Equipe ----------
     // Campos novos (RN-66, RN-68, RN-69) só mudam quando vêm no pedido; ausentes mantêm o que o cadastro já tem.
     // `servIds` (serviços que o profissional faz) é gravado junto, na mesma transação, nos serviços (RN-47).
@@ -126,14 +153,9 @@ export function casosGestao(ctx, d) {
       const temAgora = new Set(servicos.filter((x) => (x.profs || []).includes(id)).map((x) => x.id));
       let vinculados = temAgora;
       if (p.servIds !== undefined) {
-        const desejados = new Set((p.servIds || []).filter((sid) => R.get('srv', sid)));
-        // Serviço desativado em que ele já está continua vinculado: a ficha não o remove em silêncio.
-        vinculados = new Set(servicos.filter((x) => desejados.has(x.id) || (x.ativo === false && temAgora.has(x.id))).map((x) => x.id));
-        const mudou = servicos.filter((x) => vinculados.has(x.id) !== temAgora.has(x.id));
-        if (mudou.length) {
-          need('gestao.itens', {}, 'Você não tem permissão para alterar os serviços que o profissional executa (Configurações dos itens).');
-          for (const x of mudou) ops.push({ put: 'srv', obj: { ...x, profs: vinculados.has(x.id) ? [...(x.profs || []), id] : (x.profs || []).filter((i) => i !== id) } });
-        }
+        const r = planoVinculo(id, p.servIds, servicos);
+        vinculados = r.vinculados;
+        if (r.ops.length) { need('gestao.itens', {}, 'Você não tem permissão para alterar os serviços que o profissional executa (Configurações dos itens).'); ops.push(...r.ops); }
       }
       const regras = {};
       for (const [sid, v] of Object.entries(p.comissaoServico !== undefined ? (p.comissaoServico || {}) : (atual?.comissaoServico || {}))) {

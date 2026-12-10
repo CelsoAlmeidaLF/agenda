@@ -1,9 +1,10 @@
 // Configurações: ajustes do estabelecimento, horário, caixa, serviços, equipe, permissões e segurança.
 import { campoSenha, pinInput } from '../campo-senha.js';
-import { h, icon, money, parseMoney, centsToInput, fmtDateTime, onlyDigits, fmtPhone, DIAS } from '../base.js';
+import { h, icon, fmtDateTime, onlyDigits, fmtPhone, DIAS } from '../base.js';
 import { can, PERM_CATALOG } from '../../../../domain/permissoes.js';
 import { CORES, AREAS, SERVICO_PRINCIPAL, UFS } from '../../../../domain/equipe.js';
 import { pinProblem } from '../../../../domain/pin.js';
+import { chipsServicos } from '../chips-selecao.js';
 import { route, go, sheet, closeSheet, toast, erroCampo, run, field, input, celularInput, select, avatar, emptyState, navRow, rerender, dangerBtn, pill } from '../kit.js';
 
 let S; // aplicação (casos de uso), injetada pela raiz de composição
@@ -65,16 +66,6 @@ export function registerGestao(app) {
       h('div', { class: 'card' }, opt('nao', 'Não', 'O estabelecimento não usa fechamento de caixa.'), opt('sim', 'Sim', 'É preciso informar todo dia o valor inicial do caixa.')));
     return { title: 'Agenda e caixa', back: 'configuracoes', body,
       footer: h('button', { class: 'bar pri', onclick: () => run(() => S.salvarPreferencias({ slot: Number(slot.value), usaCaixa: body.querySelector('input[name=cx]:checked')?.value === 'sim' }), 'Preferências salvas').catch(() => {}) }, h('span', null, 'Salvar')) };
-  });
-
-  route('servicos', () => {
-    if (!can(S.me(), 'gestao.itens')) return deny('Serviços');
-    const all = S.servicos(true);
-    const cats = new Map();
-    for (const s of all) { if (!cats.has(s.categoria)) cats.set(s.categoria, []); cats.get(s.categoria).push(s); }
-    return { title: 'Serviços', back: 'configuracoes',
-      body: all.length ? h('div', { class: 'stack' }, [...cats].map(([c, ss]) => h('div', null, h('h3', { class: 'gtitle' }, c), h('div', { class: 'card' }, ss.map((s) => h('button', { class: 'srow' + (s.ativo === false ? ' off' : ''), onclick: () => editarServico(s) }, h('span', null, h('b', null, s.nome), h('small', null, `${money(s.preco)} | ${s.duracao >= 60 ? Math.floor(s.duracao / 60) + 'h' + (s.duracao % 60 ? ' ' + (s.duracao % 60) + 'm' : '') : s.duracao + ' min'}${s.ativo === false ? ' · inativo' : ''}`)), icon('right', 16, 'chev'))))))) : emptyState('scissors', 'Nenhum serviço', 'Toque em + para cadastrar.'),
-      fab: { label: 'Novo serviço', onclick: () => editarServico(null) } };
   });
 
   route('profissionais', async () => {
@@ -183,52 +174,6 @@ async function cartaoBiometria() {
 
 const deny = (t) => ({ title: t, back: 'configuracoes', body: emptyState('lock', 'Sem acesso', 'Peça ao gestor para liberar esta permissão.') });
 
-// Chips de serviços agrupados por categoria, com filtro por nome e "Marcar todos" / "Limpar" quando a lista é longa (RN-47).
-// `sel` é o conjunto de ids marcados (alterado no lugar). `travados`: ids que ficam marcados e sem edição (serviço desativado já vinculado).
-function chipsServicos(lista, sel, { travados = new Set(), aoMudar = () => {} } = {}) {
-  const filtro = input({ placeholder: 'Filtrar serviços', 'aria-label': 'Filtrar serviços', class: 'inp search' });
-  const box = h('div', { class: 'stack-s' });
-  const cats = new Map();
-  for (const x of lista) { if (!cats.has(x.categoria)) cats.set(x.categoria, []); cats.get(x.categoria).push(x); }
-  const draw = () => {
-    const t = filtro.value.trim().toLowerCase();
-    box.replaceChildren(...[...cats].map(([cat, xs]) => {
-      const vis = xs.filter((x) => !t || x.nome.toLowerCase().includes(t));
-      if (!vis.length) return null;
-      return h('div', { class: 'stack-s' }, h('small', { class: 'lbl' }, cat), h('div', { class: 'chips' }, vis.map((x) => h('label', { class: 'chip' },
-        h('input', { type: 'checkbox', checked: sel.has(x.id) || travados.has(x.id), disabled: travados.has(x.id), onchange: (e) => { e.target.checked ? sel.add(x.id) : sel.delete(x.id); aoMudar(); } }),
-        h('span', null, x.ativo === false ? `${x.nome} (inativo)` : x.nome)))));
-    }).filter(Boolean));
-  };
-  filtro.addEventListener('input', draw);
-  draw();
-  const ativos = lista.filter((x) => x.ativo !== false);
-  const acoes = lista.length > 6 ? h('div', { class: 'acts-row' },
-    h('button', { class: 'btn sm', type: 'button', onclick: () => { ativos.forEach((x) => sel.add(x.id)); draw(); aoMudar(); } }, 'Marcar todos'),
-    h('button', { class: 'btn sm', type: 'button', onclick: () => { ativos.forEach((x) => sel.delete(x.id)); draw(); aoMudar(); } }, 'Limpar')) : null;
-  return h('div', { class: 'stack-s' }, lista.length > 6 ? filtro : null, acoes, box);
-}
-
-function editarServico(s) {
-  const n = input({ value: s?.nome || '', maxlength: 120 });
-  const cat = input({ value: s?.categoria || '', maxlength: 80, list: 'cats', placeholder: 'Ex.: Cílios', required: true });
-  const dl = h('datalist', { id: 'cats' }, [...new Set(S.servicos(true).map((x) => x.categoria))].map((c) => h('option', { value: c })));
-  const dur = input({ type: 'number', min: 5, max: 720, step: 5, value: s?.duracao || 30 });
-  const pr = input({ inputmode: 'decimal', value: s ? centsToInput(s.preco) : '' });
-  const profs = S.profs().filter((p) => p.atende !== false);
-  const sel = new Set(s?.profs || []);
-  const pbox = h('div', { class: 'chips' }, profs.map((p) => h('label', { class: 'chip' }, h('input', { type: 'checkbox', checked: sel.has(p.id), onchange: (e) => (e.target.checked ? sel.add(p.id) : sel.delete(p.id)) }), h('span', null, p.nome))));
-  const at = h('input', { type: 'checkbox', checked: s?.ativo !== false, id: 'sat' });
-  const aviso = h('p', { class: 'note', hidden: true }, 'Nenhum profissional marcado: ninguém poderá agendar este serviço até você escolher quem o executa.');
-  const mostrarAviso = () => { aviso.hidden = sel.size > 0; };
-  pbox.addEventListener('change', mostrarAviso); mostrarAviso();
-  sheet(s ? 'Editar serviço' : 'Novo serviço', h('div', { class: 'stack' }, field('Nome', n), field('Categoria', cat), dl, h('div', { class: 'row2' }, field('Duração (min)', dur, 'De 5 a 720, de 5 em 5.'), field('Preço (R$)', pr, 'Maior que zero.')),
-    h('div', { class: 'field' }, h('label', null, 'Quem executa'), pbox, h('small', null, 'Só quem estiver marcado aparece para agendar este serviço. Nenhum marcado = ninguém agenda.')), aviso,
-    h('label', { class: 'chk', for: 'sat' }, at, h('span', null, 'Serviço ativo')),
-    s ? blocoExclusao('srv', s.id, 'serviço', () => S.excluirServico(s.id), () => { at.checked = false; }) : null),
-    h('button', { class: 'btn pri', onclick: () => run(() => S.salvarServico({ id: s?.id, nome: n.value, categoria: cat.value, duracao: Number(dur.value), preco: pr.value.trim() ? parseMoney(pr.value) : null, profs: [...sel], ativo: at.checked }), 'Serviço salvo').then(() => { closeSheet(); rerender(); }).catch(() => {}) }, 'Salvar'));
-}
-
 // Exclusão de verdade só sem histórico (RN-65). Com histórico, explica e oferece inativar (aqui: desmarcar "ativo" e salvar).
 export function blocoExclusao(tipo, id, rotulo, excluir, inativar) {
   const uso = S.usoDe(tipo, id);
@@ -300,7 +245,7 @@ function editarProf(p, temLogin) {
     h('div', { class: 'field' }, h('label', null, 'Cor na agenda'), sw),
     h('div', { class: 'field' }, h('label', null, 'Folga semanal'), folgaBox, h('small', null, 'Nos dias marcados ele não recebe agendamentos e a agenda mostra "Folga".')),
     h('fieldset', { class: 'pg' }, h('legend', null, 'Almoço'), modo('estudio', 'Segue o horário do estúdio (padrão: a pausa do horário de funcionamento)'), modo('proprio', 'Horário próprio, todo dia'), h('div', { class: 'row2' }, field('Início', aIni), field('Fim', aFim))),
-    podeItens ? h('div', { class: 'field' }, h('label', null, 'Serviços que faz'), chips, h('small', null, 'É o mesmo vínculo de "Quem executa" no cadastro do serviço: marcar aqui marca lá.')) : null,
+    podeItens ? h('div', { class: 'field' }, h('label', null, 'Serviços que faz'), chips, h('small', null, 'É o mesmo vínculo de "Quem executa" no cadastro do serviço: marcar aqui marca lá. Também fica na aba Serviços da ficha na Equipe.')) : null,
     regrasBox, aviso,
     h('label', { class: 'chk', for: 'pat' }, atende, h('span', null, 'Atende clientes (aparece na agenda)')),
     h('label', { class: 'chk', for: 'pav' }, ativo, h('span', null, 'Profissional ativo')),

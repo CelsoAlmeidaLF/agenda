@@ -136,8 +136,8 @@ async def principal():
 
     # ---------- Serviço: sem executor, excluir (RN-65, RN-67)
     await p.ir('#/servicos')
-    await p.esperar("document.querySelector('.fab')")
-    await p.clicar('.fab')
+    await p.esperar("document.querySelector('#novo-servico')")
+    await p.clicar('#novo-servico')
     await p.esperar("document.querySelector('.sheet-root input.inp')")
     await p.preencher('.sheet-root input.inp', 'Serviço E2E', 0)
     await p.preencher('.sheet-root input.inp', 'Teste', 1)

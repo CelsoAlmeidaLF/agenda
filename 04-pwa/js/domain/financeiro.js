@@ -29,7 +29,7 @@ export const TIPOS_LANC_CLIENTE = ['credito', 'debito'];
 export const TIPOS_LANC_PROF = { recibo: 'Recibo', adiantamento: 'Adiantamento', credito: 'Outros (crédito)', debito: 'Outros (débito)' };
 
 // Histórico de fechamentos do dia (B-07, RN-70). Caixa da 1.9.0 não tem `fechamentos`: reconstrói das reaberturas
-// (sem o motivo, que não foi guardado) e do fechamento atual.
+// (o motivo vem de `fechadoMotivo`, guardado desde a 1.10.0; antes disso não era guardado) e do fechamento atual.
 export const historicoFechamentos = (cx) => cx.fechamentos
-  || [...(cx.reaberturas || []).map((x) => ({ por: x.fechadoPor, em: x.fechadoEm, contado: x.contado, diferenca: x.diferenca, motivo: '' })),
+  || [...(cx.reaberturas || []).map((x) => ({ por: x.fechadoPor, em: x.fechadoEm, contado: x.contado, diferenca: x.diferenca, motivo: x.fechadoMotivo || '' })),
     ...(cx.fechado ? [{ por: cx.fechado.por, em: cx.fechado.em, contado: cx.fechado.contado, diferenca: cx.fechado.diferenca, motivo: cx.fechado.motivo || '' }] : [])];

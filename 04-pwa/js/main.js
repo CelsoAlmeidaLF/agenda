@@ -18,6 +18,7 @@ import { registerComanda } from './adapters/in/ui/telas/comanda.js';
 import { registerClientes } from './adapters/in/ui/telas/clientes.js';
 import { registerEquipe } from './adapters/in/ui/telas/equipe.js';
 import { registerFinanceiro } from './adapters/in/ui/telas/financeiro.js';
+import { registerServicos } from './adapters/in/ui/telas/servicos.js';
 import { registerGestao } from './adapters/in/ui/telas/gestao.js';
 import { registerConfiguracoes } from './adapters/in/ui/telas/configuracoes.js';
 import { registerStatus } from './adapters/in/ui/telas/status.js';
@@ -35,7 +36,7 @@ const app = createApp({ cofre: createCofreCifrado({ db }), relogio: relogioDoSis
 function bloquear() { app.bloquear(); location.reload(); }
 
 registerAuth(app, { onLogin: () => { startIdleLock(); const r = current(); go(PUBLIC.has(r.name) ? 'agenda' : r.name, PUBLIC.has(r.name) ? {} : r.params); } });
-registerAgenda(app); registerComanda(app); registerClientes(app); registerEquipe(app); registerFinanceiro(app); registerGestao(app); registerProdutos(app); registerStatus(app); registerConfiguracoes(app); registerRecuperacao(app);
+registerAgenda(app); registerComanda(app); registerClientes(app); registerEquipe(app); registerFinanceiro(app); registerGestao(app); registerServicos(app); registerProdutos(app); registerStatus(app); registerConfiguracoes(app); registerRecuperacao(app);
 
 setNav(() => {
   if (!app.desbloqueado()) return null;
@@ -47,6 +48,8 @@ setNav(() => {
     item('agenda', 'Agenda', 'agenda', can(me, 'agenda.ver', { profId: me.id })),
     item('financeiro', 'Financeiro', 'money', can(me, 'caixa.ver') || can(me, 'relatorios') || can(me, 'equipe.ver', { profId: me.id })),
     item('clientes', 'Clientes', 'clientes'),
+    // Todos veem a lista; quem não tem a permissão dos itens a consulta em modo leitura.
+    item('servicos', 'Serviços', 'scissors'),
     item('equipe', 'Equipe', 'equipe', can(me, 'equipe.ver', { profId: me.id }) || can(me, 'equipe.ver', {})),
     item('configuracoes', 'Configurações', 'gestao'),
     h('hr'),

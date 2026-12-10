@@ -3,7 +3,9 @@ import { money, parseMoney, fmtDate, h } from '../base.js';
 import { can } from '../../../../domain/permissoes.js';
 import { FORMAS, FORMAS_CAIXA } from '../../../../domain/financeiro.js';
 import { NeedCaixa } from '../../../../application/erros.js';
-import { route, go, sheet, closeSheet, toast, field, input, select, avatar, emptyState, tabs, rerender, telaLarga } from '../kit.js';
+import { chipsServicos } from '../chips-selecao.js';
+import { agruparPorCategoria } from '../../../../domain/servicos-lista.js';
+import { route, go, sheet, closeSheet, toast, run, field, input, select, avatar, emptyState, tabs, rerender, telaLarga } from '../kit.js';
 import { movRow } from './clientes.js';
 import { abrirCaixaSheet } from './comanda.js';
 
@@ -25,9 +27,11 @@ export function registerEquipe(app) {
     if (!p || !can(me, 'equipe.ver', { profId: p.id })) return { title: 'Ficha do profissional', back: 'equipe', body: emptyState('lock', 'Sem acesso', 'Você não tem permissão para ver esta conta.') };
     const s = S.saldo('prof:' + p.id);
     const head = h('div', { class: 'cli-head' }, avatar(p, 58), h('div', null, h('b', { class: 'big' }, p.nome), h('span', { class: 'saldo ' + (s >= 0 ? 'pos solid' : 'neg') }, money(s))));
-    const tb = tabs([['conta', 'Conta corrente', () => go('profissional', { id: p.id, t: 'conta' })], ['pend', 'Comissões pendentes', () => go('profissional', { id: p.id, t: 'pend' })]], t);
+    const tb = tabs([['conta', 'Conta corrente', () => go('profissional', { id: p.id, t: 'conta' })], ['pend', 'Comissões', () => go('profissional', { id: p.id, t: 'pend' })], ['srv', 'Serviços', () => go('profissional', { id: p.id, t: 'srv' })]], t);
     let body;
-    if (t === 'pend') {
+    if (t === 'srv') {
+      body = servicosDoProfissional(p);
+    } else if (t === 'pend') {
       // Atendimentos já realizados que ainda não foram fechados: comissão prevista.
       const pend = S.comissoesPrevistas(p.id);
       body = pend.length ? h('div', { class: 'card' }, pend.map((i) => h('button', { class: 'mov', onclick: () => go('comanda', { id: i.comandaId }) },
@@ -78,4 +82,30 @@ function lancarProf(p) {
     catch (e) { if (e instanceof NeedCaixa) abrirCaixaSheet(e.data, go2); else toast(e.message); }
   };
   sheet(`Lançar para ${p.nome}`, h('div', { class: 'stack' }, field('Tipo', tp), field('Valor (R$)', v), fill, field('Forma (quando sai do caixa)', f), field('Descrição', d)), h('button', { class: 'btn pri', onclick: go2 }, 'Lançar'));
+}
+
+// Aba "Serviços": os serviços que o profissional faz. Mesma fonte de "Quem executa" na ficha do serviço (srv.profs, RN-47 e RN-66):
+// quem tem a permissão dos itens marca e salva aqui; quem não tem só consulta.
+function servicosDoProfissional(p) {
+  const pode = can(S.me(), 'gestao.itens');
+  const todos = S.servicos(true);
+  const dele = todos.filter((x) => (x.profs || []).includes(p.id));
+  if (!pode) {
+    return dele.length
+      ? h('div', { class: 'stack', id: 'servicos-do-prof' }, agruparPorCategoria(dele).map(({ categoria, servicos }) => h('section', null, h('h3', { class: 'gtitle' }, categoria),
+        h('div', { class: 'card' }, servicos.map((x) => h('div', { class: 'kv' }, h('span', null, x.nome), h('small', { class: 'muted' }, x.ativo === false ? 'inativo' : '')))))))
+      : emptyState('scissors', 'Nenhum serviço', 'Este profissional ainda não executa nenhum serviço.');
+  }
+  if (!todos.length) return emptyState('scissors', 'Nenhum serviço cadastrado', 'Cadastre os serviços em Serviços, no menu.');
+  const sel = new Set(dele.filter((x) => x.ativo !== false).map((x) => x.id));
+  const travados = new Set(dele.filter((x) => x.ativo === false).map((x) => x.id));
+  const aviso = h('p', { class: 'note', role: 'status', hidden: true }, 'Nenhum serviço marcado: este profissional não aparece para agendar até você marcar algum.');
+  const mostrar = () => { aviso.hidden = sel.size > 0 || travados.size > 0; };
+  const chips = chipsServicos(todos.filter((x) => x.ativo !== false || travados.has(x.id)), sel, { travados, aoMudar: mostrar });
+  mostrar();
+  const salvar = () => run(() => S.vincularServicosDoProfissional(p.id, [...sel]), 'Serviços salvos').then(() => rerender()).catch(() => {});
+  return h('div', { class: 'stack', id: 'servicos-do-prof' },
+    h('p', { class: 'muted small' }, 'Marque o que ', h('b', null, p.nome), ' faz. É o mesmo vínculo de "Quem executa" na ficha do serviço: o que você marcar aqui aparece lá.'),
+    chips, aviso,
+    h('button', { class: 'btn pri block', type: 'button', id: 'salvar-servicos-prof', onclick: salvar }, 'Salvar serviços'));
 }
