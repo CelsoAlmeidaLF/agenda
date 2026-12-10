@@ -286,7 +286,11 @@ async def principal():
     await p.clicar('.fab')
     await p.esperar("document.querySelector('.sheet-root input.inp')")
     await p.preencher('.sheet-root input.inp', 'Leitora E2E', 0)
-    await p.js("(() => { const i = document.querySelector('.sheet-root input.pw-inp'); i.value = '135790'; i.dispatchEvent(new Event('input', { bubbles: true })); })()")
+    await p.clicar('#prof-pin')   # v1.10.0: o PIN do profissional é escolhido no teclado da tela cheia
+    await e2e_cdp.digitar_na_tela(p, '135790')
+    await p.esperar("(document.getElementById('pad-rotulo') || {textContent: ''}).textContent.includes('Repita')", 30)
+    await p.teclar('135790')
+    await p.esperar("!document.querySelector('.tela-cheia')", 30)
     await p.clicar('.sheet-root .sheet-f .btn.pri')   # 1º toque: avisa que ele não terá serviços
     await asyncio.sleep(0.4)
     await p.clicar('.sheet-root .sheet-f .btn.pri')   # 2º toque: salva mesmo assim

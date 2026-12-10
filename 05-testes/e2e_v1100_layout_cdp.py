@@ -171,9 +171,7 @@ async def principal():
     await p.esperar("document.querySelector('form.auth-card')")
     await p.preencher('form.auth-card input.inp', 'Studio V1100', 0)
     await p.preencher('form.auth-card input.inp', 'Patrícia Souza', 1)
-    await p.preencher('form.auth-card input.inp', PIN, 2)
-    await p.preencher('form.auth-card input.inp', PIN, 3)
-    await p.clicar('button[type=submit]')
+    await e2e_cdp.criar_pin(p, PIN)   # v1.10.0: o PIN é escolhido e repetido no teclado da tela
     await p.esperar("document.querySelector('.keypad')", 60)
     await p.teclar(PIN)
     await p.esperar("document.querySelector('.grid')", 60)
