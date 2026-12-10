@@ -1,6 +1,7 @@
 // Configurações (RN-74): todo ajuste do app mora aqui, em seções. Os cadastros (serviços, equipe, produtos) e as telas de ajuste
 // já existentes continuam nas suas rotas; este arquivo monta o menu e as seções novas: Backup, Importação, Instalar e Sobre.
 import { campoSenha } from '../campo-senha.js';
+import { confirmarComPin } from '../pin-tela.js';
 import { h, icon } from '../base.js';
 import { can } from '../../../../domain/permissoes.js';
 import { MODELOS_PLANILHA } from '../../../../domain/importacao.js';
@@ -64,7 +65,6 @@ export function registerConfiguracoes(app) {
     const bkSenha = campoSenha('Senha do backup', { autocomplete: 'new-password', maxlength: 200 }, 'Mínimo de 12 caracteres. Uma frase com 4 palavras serve. Não é o seu PIN.');
     const bkSenha2 = campoSenha('Repita a senha do backup', { autocomplete: 'new-password', maxlength: 200 });
     const rsSenha = campoSenha('Senha do backup a restaurar', { autocomplete: 'off', maxlength: 200 });
-    const rsPin = campoSenha('Seu PIN (confirma a restauração)', { autocomplete: 'current-password', inputmode: 'numeric', maxlength: 6 });
     file.addEventListener('change', async () => { const f = file.files[0]; const fmt = f ? S.tipoBackup(await f.text()) : 0; rsSenha.label.textContent = fmt === 1 ? 'PIN do backup (formato antigo)' : 'Senha do backup a restaurar'; });
     return { title: 'Backup', back: 'configuracoes', body: h('div', { class: 'stack' },
       h('div', { class: 'card pad stack-s' }, h('h3', { class: 'ch' }, icon('shield', 22), 'Último backup'),
@@ -83,10 +83,13 @@ export function registerConfiguracoes(app) {
         } }, 'Baixar backup criptografado')),
       h('div', { class: 'card pad stack-s' }, h('h3', { class: 'ch' }, 'Restaurar'),
         h('p', { class: 'small muted' }, 'Restaurar substitui os dados atuais. Backups antigos (formato anterior) pedem o PIN de um profissional da época; os novos pedem a senha do backup.'),
-        file, rsSenha, rsPin,
-        dangerBtn('Restaurar backup (substitui os dados atuais)', async () => {
+        file, rsSenha,
+        h('p', { class: 'small muted' }, 'Depois de tocar em Restaurar, o PIN é pedido numa tela cheia, com o teclado da tela.'),
+        dangerBtn('Restaurar backup (substitui os dados atuais)', async (b) => {
           if (!file.files[0]) return toast('Escolha o arquivo de backup.');
-          try { await S.restaurarBackup(await file.files[0].text(), rsSenha.value, rsPin.value); toast('Backup restaurado. Entre de novo.', true); setTimeout(() => { S.bloquear(); location.reload(); }, 800); } catch (err) { toast(err.message); }
+          const texto = await file.files[0].text();
+          confirmarComPin({ abriu: b, titulo: 'Restaurar o backup', sub: 'Confirme com o seu PIN. Os dados atuais serão substituídos.', icone: 'archive', historico: 'manter',
+            aoConfirmar: async (pin) => { await S.restaurarBackup(texto, rsSenha.value, pin); toast('Backup restaurado. Entre de novo.', true); setTimeout(() => { S.bloquear(); location.reload(); }, 800); } });
         }))) };
   });
 

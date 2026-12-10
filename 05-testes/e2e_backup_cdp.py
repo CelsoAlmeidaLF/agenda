@@ -87,9 +87,7 @@ async def principal():
     await p.esperar("document.querySelector('form.auth-card')")
     await p.preencher('form.auth-card input.inp', 'Studio Backup QA', 0)
     await p.preencher('form.auth-card input.inp', 'Patrícia Souza', 1)
-    await p.preencher('form.auth-card input.inp', PIN, 2)
-    await p.preencher('form.auth-card input.inp', PIN, 3)
-    await p.clicar('button[type=submit]')
+    await e2e_cdp.criar_pin(p, PIN)
     await p.esperar("document.querySelector('.keypad')", 60)
     await p.teclar(PIN)
     await p.esperar("document.querySelector('.shell')", 60)
@@ -129,17 +127,20 @@ async def principal():
     await anexar(p, bk)
     await p.esperar("document.body.innerText.includes('Senha do backup a restaurar')")
     await campo(p, 'Senha do backup a restaurar', 'senha errada de proposito')
-    await campo(p, 'Seu PIN (confirma a restauração)', PIN)
+    chk_sem_campo_pin = await p.js("document.querySelectorAll('input[inputmode=numeric]').length")
+    assert chk_sem_campo_pin == 0, 'o PIN da restauração não pode ser campo de texto'
     await dois_toques(p, 'Restaurar backup')
-    await aviso(p, 'não abre este backup')
-    await p.esperar("!document.querySelector('.toast')", 15)  # a verificação anterior terminou
+    await e2e_cdp.digitar_na_tela(p, PIN)  # v1.10.0: o PIN é pedido numa tela cheia, com o teclado da tela
+    await p.esperar("document.querySelector('.tela-cheia #pad-erro').textContent.includes('não abre este backup')", 40)
+    await p.js("document.querySelector('.tela-cheia .voltar').click()")  # Cancelar
+    await p.esperar("!document.querySelector('.tela-cheia')", 10)
     assert await tem_cliente(p, 'QA Depois Do Backup'), 'senha errada não pode alterar os dados'
     await p.ir('#/backup')
     await anexar(p, bk)
     await campo(p, 'Senha do backup a restaurar', SENHA)
-    await campo(p, 'Seu PIN (confirma a restauração)', PIN)
     await p.js("window.__marca = 1")
     await dois_toques(p, 'Restaurar backup')
+    await e2e_cdp.digitar_na_tela(p, PIN)
     await p.esperar("window.__marca === undefined && (document.querySelector('.keypad') || document.querySelector('.who-b'))", 60)
     await entrar(p)
     assert await tem_cliente(p, 'QA Antes Do Backup'), 'restaurar deve trazer o cliente do backup'

@@ -83,16 +83,23 @@ export function casosSessao(ctx) {
       try { segredo = await B.liberar(info.credentialId, info.prfSalt); } catch (e) { throw erroBiometria(e); }
       try { return await entrada(await R.loginBio(profId, segredo)); } finally { segredo.fill(0); }
     },
+    // Confere o PIN de quem está logado (conta tentativas e bloqueia como no login) sem mudar nada: telas de confirmação por PIN.
+    async conferirPin(pin) {
+      if (!R.isUnlocked()) throw new Error('Sessão bloqueada.');
+      if (!/^\d{6}$/.test(pin || '')) throw new Error('Digite o seu PIN de 6 números.');
+      await R.verifyPin(pin);
+    },
     async minhaBiometria() { return R.isUnlocked() ? !!(await R.bioInfo(R.userId())) : false; },
     // O PIN confirma a ativação: quem pegou o aparelho desbloqueado não cadastra a própria digital.
-    async ativarBiometria(pin) {
+    // `modo`: 'aparelho' (padrão, só a digital ou o rosto do aparelho) ou 'passkey' (escolha explícita; ver ADR-011).
+    async ativarBiometria(pin, { modo = 'aparelho' } = {}) {
       if (!R.isUnlocked()) throw new Error('Sessão bloqueada.');
       if (!/^\d{6}$/.test(pin || '')) throw new Error('Digite o seu PIN de 6 números para ativar.');
       if (!(await B.disponivel())) throw new Error('Este aparelho não oferece biometria com criptografia. Continue usando o PIN.');
       await R.verifyPin(pin); // confere antes de abrir o cadastro do aparelho (e conta tentativas)
       const me = ctx.me();
       let cred;
-      try { cred = await B.cadastrar(me); } catch (e) { throw erroBiometria(e); }
+      try { cred = await B.cadastrar(me, { modo }); } catch (e) { throw erroBiometria(e); }
       try {
         const anterior = await R.enableBio(pin, cred);
         if (anterior && anterior !== cred.credentialId) B.esquecer(anterior);

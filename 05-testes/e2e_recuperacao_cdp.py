@@ -71,9 +71,7 @@ async def principal():
     await p.esperar("document.querySelector('form.auth-card')")
     await p.preencher('form.auth-card input.inp', 'Studio Recuperacao QA', 0)
     await p.preencher('form.auth-card input.inp', 'Patrícia Souza', 1)
-    await p.preencher('form.auth-card input.inp', PIN, 2)
-    await p.preencher('form.auth-card input.inp', PIN, 3)
-    await p.clicar('button[type=submit]')
+    await e2e_cdp.criar_pin(p, PIN)
     await entrar(p, PIN)
     await p.esperar("document.querySelector('.shell')", 60)
 
@@ -204,6 +202,18 @@ async def principal():
     await p.clicar('.tela-cheia .voltar')
     await asyncio.sleep(0.4)
     chk('REC-37', 'Voltar encerra a câmera (trilhas ended)', await p.js("window.__stream.getTracks().every(t => t.readyState === 'ended')"))
+    # B-12 (QA 1.9.1): sair da etapa com o getUserMedia ainda pendente (prompt de permissão aberto) não pode deixar a câmera ligada
+    await p.js("""window.__gum0 = navigator.mediaDevices.getUserMedia; window.__stream = null;
+      navigator.mediaDevices.getUserMedia = () => new Promise((res) => setTimeout(() => res(window.__gum0()), 1200));""")
+    await p.clicar('#esqueci-codigo')
+    await p.esperar("document.querySelector('#rec-camera')")
+    await p.clicar('#rec-camera')
+    await asyncio.sleep(0.3)
+    await p.clicar('.tela-cheia .voltar')  # sai com a permissão ainda pendente
+    await p.esperar("window.__stream", 10)  # a trilha chega depois da saída
+    await asyncio.sleep(0.5)
+    chk('REC-37b', 'B-12: a trilha que chega depois da saída é encerrada (câmera desligada)', await p.js("window.__stream.getTracks().every(t => t.readyState === 'ended') && !document.querySelector('video')"))
+    await p.js("navigator.mediaDevices.getUserMedia = window.__gum0")
     # câmera lê o QR: continua e encerra a câmera
     await p.clicar('#esqueci-codigo')
     await p.esperar("document.querySelector('#rec-camera')")
@@ -302,8 +312,14 @@ async def principal():
     await p.esperar("document.querySelector('.shell')", 40)
     await p.ir('#/recuperacao')
     await p.esperar("document.querySelector('#rec-situacao')")
-    olhos = await p.js("document.querySelectorAll('.pw-eye').length")
-    chk('REC-05', 'o campo de PIN de "Remover o código" tem o botão olho (mostrar e ocultar)', olhos >= 1, olhos)
+    campos = await p.js("document.querySelectorAll('.pw-eye, input[type=password], input[inputmode=numeric]').length")
+    chk('REC-05', '"Remover o código" (1.10.0) não tem campo de PIN: o PIN vem pelo teclado da tela', campos == 0, campos)
+    await p.clicar('button', 'Remover o código de recuperação')
+    await p.esperar("[...document.querySelectorAll('button')].some(b => b.textContent.includes('Toque de novo'))")
+    await p.clicar('button', 'Toque de novo')
+    await p.esperar("document.querySelector('.tela-cheia .keypad')", 20)
+    chk('REC-05b', 'remover o código pede o PIN numa tela cheia com o teclado da tela', await p.js("!document.querySelector('.tela-cheia input') && document.querySelector('.tela-cheia h1').textContent.includes('Remover o código')"))
+    await p.js("document.querySelector('.tela-cheia .voltar').click()"); await p.esperar("!document.querySelector('.tela-cheia')", 10)
     info = await p.js("({ sw: document.documentElement.scrollWidth, w: innerWidth })")
     chk('REC-17', 'sem rolagem horizontal em 360 px', info['sw'] <= info['w'], info)
     vaza = await p.js(f"JSON.stringify([Object.entries(localStorage), Object.entries(sessionStorage), location.href]).includes({json.dumps(novas[0])})")

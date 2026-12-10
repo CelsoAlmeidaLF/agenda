@@ -82,3 +82,27 @@ test('sem o adaptador de biometria, o app segue só com PIN', async () => {
   assert.equal(await m.app.biometriaDisponivel(), false);
   await assert.rejects(m.app.ativarBiometria(PIN_ADMIN), /não oferece biometria/);
 });
+
+test('v1.10.0: a ativação pede por padrão só o autenticador do aparelho; o modo passkey só por escolha explícita', async () => {
+  const m = await prontoComoAdmin();
+  await m.app.ativarBiometria(PIN_ADMIN);
+  assert.deepEqual(m.biometria.modos, ['aparelho']);
+  await m.app.desativarBiometria();
+  m.biometria.semPrfNoAparelho = true; // aparelho que só entrega PRF por passkey do Gerenciador de senhas
+  await assert.rejects(m.app.ativarBiometria(PIN_ADMIN), (e) => e.codigo === 'sem-prf-no-aparelho');
+  assert.equal(await m.app.minhaBiometria(), false, 'a falha não deixa biometria pela metade');
+  await m.app.ativarBiometria(PIN_ADMIN, { modo: 'passkey' });
+  assert.deepEqual(m.biometria.modos, ['aparelho', 'aparelho', 'passkey']);
+  assert.equal(await m.app.minhaBiometria(), true);
+  m.app.bloquear();
+  assert.equal((await m.app.entrarComBiometria(m.adminId)).id, m.adminId);
+});
+
+test('v1.10.0: conferirPin conta tentativas, bloqueia como no login e não muda nada', async () => {
+  const m = await prontoComoAdmin();
+  await assert.rejects(m.app.conferirPin('12345'), /6 números/);
+  await assert.rejects(m.app.conferirPin('000001'), /PIN incorreto/);
+  await m.app.conferirPin(PIN_ADMIN);
+  m.app.bloquear();
+  await assert.rejects(m.app.conferirPin(PIN_ADMIN), /bloqueada/);
+});

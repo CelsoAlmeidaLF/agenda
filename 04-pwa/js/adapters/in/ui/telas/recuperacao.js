@@ -1,12 +1,12 @@
 // Recuperação do PIN por código de 8 palavras (RN-75, ADR-010): tela em Configurações e o fluxo da tela "Esqueci o PIN".
 // O código só existe na memória da tela: sem botão de copiar, fora de URL, de log e de armazenamento do navegador.
 // Tudo o que mostra ou pede segredo roda em TELA CHEIA (tela-cheia.js): sem rota, app de fundo inert, apagada ao voltar, expirar, trocar de rota ou bloquear.
-import { campoSenha, pinInput } from '../campo-senha.js';
 import { h, icon } from '../base.js';
 import { route, go, toast, field, input, run, avatar, dangerBtn } from '../kit.js';
 import { abrirTelaCheia } from '../tela-cheia.js';
 import { cartao, opcao, aviso } from '../cartao-tela.js';
 import { pinPad, pinNovoPad } from '../pin-pad.js';
+import { confirmarComPin } from '../pin-tela.js';
 import { can } from '../../../../domain/permissoes.js';
 import { gerarPdfCodigoRecuperacao } from '../../../out/pdf-recuperacao.js';
 import { LeitorRecuperacaoNavegador } from '../../../out/leitor-recuperacao.js';
@@ -52,11 +52,12 @@ export function registerRecuperacao(app) {
       h('button', { class: 'btn pri', type: 'button', id: 'rec-gerar', onclick: (e) => gerarCodigo(info, e.currentTarget) }, icon('key', 18), info.configurada ? 'Gerar um novo código' : 'Gerar o código')));
 
     if (info.configurada) {
-      const pinR = pinInput({ autocomplete: 'current-password', 'aria-label': 'Seu PIN para remover o código' });
       corpo.append(h('div', { class: 'card pad stack-s' }, h('h3', { class: 'ch' }, 'Remover o código'),
-        h('p', { class: 'small muted' }, 'Sem o código, esquecer o PIN do gestor volta a depender do backup.'),
-        field('Seu PIN', pinR),
-        dangerBtn('Remover o código de recuperação', () => run(() => S.removerCodigoRecuperacao(pinR.value), 'Código removido').then(() => go('recuperacao')).catch(() => {}))));
+        h('p', { class: 'small muted' }, 'Sem o código, esquecer o PIN do gestor volta a depender do backup. O PIN é pedido numa tela cheia, com o teclado da tela.'),
+        dangerBtn('Remover o código de recuperação', (b) => {
+          confirmarComPin({ abriu: b, titulo: 'Remover o código', sub: 'Confirme com o seu PIN.', icone: 'key', aoConfirmar: (pin) => S.removerCodigoRecuperacao(pin) })
+            .then((ok) => { if (ok) { toast('Código removido', true); go('recuperacao'); } });
+        })));
     }
     return { title: 'Recuperação do PIN', back: 'configuracoes', body: corpo };
   });
@@ -146,14 +147,16 @@ export async function abrirRecuperarPorCodigo({ ctl, onLogin, voltar: aoInicio }
     const video = h('video', { class: 'rec-video', playsinline: true, 'aria-label': 'Câmera lendo o QR Code' });
     video.muted = true; // propriedade (o atributo não basta em elemento criado por script): sem isso o play() é barrado pelo navegador
     const caixa = h('div', { class: 'rec-cam', id: 'rec-cam', hidden: true }, video);
-    let parar = null;
-    const encerrar = () => { try { parar?.(); } catch { /* ignora */ } parar = null; caixa.hidden = true; };
+    let parar = null, cancela = null; // cancela: token da tentativa em andamento (B-12: getUserMedia pendente na saída)
+    const encerrar = () => { cancela?.abort(); cancela = null; try { parar?.(); } catch { /* ignora */ } parar = null; caixa.hidden = true; };
     const camera = leitor.suportaCameraQr()
       ? h('button', { class: 'btn block', type: 'button', id: 'rec-camera', onclick: async () => {
         encerrar(); msg.textContent = ''; caixa.hidden = false;
+        const minha = cancela = new AbortController();
         try {
-          parar = await leitor.iniciarCameraQr(video, (valor) => { parar = null; caixa.hidden = true; entrada.value = valor; continuar(); });
-        } catch (e) { caixa.hidden = true; msg.textContent = e.message || 'Não foi possível acessar a câmera.'; }
+          const fim = await leitor.iniciarCameraQr(video, (valor) => { parar = null; caixa.hidden = true; entrada.value = valor; continuar(); }, { sinal: minha.signal });
+          if (cancela === minha) parar = fim; else fim(); // saiu (ou tocou de novo) durante a espera: encerra esta
+        } catch (e) { if (cancela === minha) { caixa.hidden = true; msg.textContent = e.message || 'Não foi possível acessar a câmera.'; } }
       } }, icon('camera', 18), 'Escanear o QR Code na câmera')
       : null;
     const fechaCam = h('button', { class: 'btn block', type: 'button', onclick: encerrar }, 'Fechar a câmera');

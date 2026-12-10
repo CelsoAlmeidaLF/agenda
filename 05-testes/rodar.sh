@@ -30,6 +30,7 @@ if [ "$modo" != "--so-unit" ]; then
   etapa "e2e v1.9.1 (texto longo sem rolagem em 360 px, CSV Windows-1252)" python3 e2e_v191_cdp.py
   etapa "e2e v1.10.0 layout (altura da agenda e do shell em 9 tamanhos, 9 colunas, dvh, teclado, menu)" python3 e2e_v1100_layout_cdp.py
   etapa "e2e v1.10.0 (Serviços no menu, ficha, vínculo nos dois sentidos, excluir e inativar, 360 px)" python3 e2e_v1100_servicos_cdp.py
+  etapa "e2e v1.10.0 (PIN só no teclado da tela em todos os fluxos, biometria só do aparelho, 360 px)" python3 e2e_v1100_pin_cdp.py
   etapa "e2e CRUD (serviços, profissionais, clientes, agendamentos)" python3 e2e_crud_cdp.py
 fi
 echo
