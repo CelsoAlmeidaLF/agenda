@@ -47,9 +47,9 @@ function paint(scr) {
     h('div', { class: 'ttl' }, scr.sub ? h('small', null, scr.sub) : null, h('h1', null, scr.title)),
     h('div', { class: 'acts' }, scr.actions || []));
   const layout = scr.layout ? ' ' + scr.layout : '';
-  const main = h('main', { class: 'content' + (scr.wide ? ' wide' : '') + layout }, scr.body);
+  const main = h('main', { class: 'content' + (scr.wide ? ' wide' : '') + (scr.fill ? ' fill' : '') + layout }, scr.body);
   const nav = navBuilder();
-  app.append(h('div', { class: 'shell' }, nav ? h('aside', { class: 'side' }, nav) : null, h('div', { class: 'page' }, header, main, scr.footer ? h('div', { class: 'foot' + layout }, scr.footer) : null)));
+  app.append(h('div', { class: 'shell' + (scr.fill ? ' fill' : '') }, nav ? h('aside', { class: 'side' }, nav) : null, h('div', { class: 'page' }, header, main, scr.footer ? h('div', { class: 'foot' + layout }, scr.footer) : null)));
   if (scr.fab) app.append(h('button', { class: 'fab' + (scr.footer ? ' up' : ''), 'aria-label': scr.fab.label, onclick: scr.fab.onclick }, icon('plus', 28)));
   document.title = scr.title ? `${scr.title} · Studio Agenda` : 'Studio Agenda';
   // Troca de tela: o foco vai para o título (o leitor de tela anuncia onde está). Mesmo redesenho: só se o foco se perdeu.

@@ -33,7 +33,7 @@ def copiar(origem, destino):
         shutil.copytree(f, destino / f.name, copy_function=shutil.copy) if f.is_dir() else shutil.copy(f, destino / f.name)
 
 
-async def novo_item(p, hora):
+async def novo_item(p, hora, confirmar=True):
     await p.js("location.hash = '#/novo?d=' + new Date().toISOString().slice(0, 10)")
     await p.esperar("document.querySelector('.searchbar input')")
     await p.preencher('.searchbar input', 'Ren')
@@ -44,7 +44,8 @@ async def novo_item(p, hora):
       s.value = [...s.options].find(o => o.textContent.includes('Camila')).value; s.dispatchEvent(new Event('change')); })()""")
     await p.preencher('form.stack input[type=time]', hora)
     await p.js("document.querySelector('form.stack').requestSubmit()")
-    await confirmar_passado(p)
+    if confirmar:
+        await confirmar_passado(p)
 
 
 async def trocar_status(p, de_texto, para):
@@ -111,7 +112,11 @@ async def principal(site):
     pills = await p.js("[...document.querySelectorAll('.pill')].map(x => x.textContent)")
     chk('UP-05', 'itens criados na 1.7.0 mantêm os status (Confirmado e Cancelado)', 'Confirmado' in pills and 'Cancelado' in pills, pills)
     # conflito às 10:00 continua; 13:00 (cancelado) continua livre
-    await novo_item(p, '10:00')
+    # Antes das 10:00 o horário ainda não passou e a recusa por conflito vem direto; depois, vem antes o "Registrar mesmo assim" (R5). Os dois caminhos valem.
+    await novo_item(p, '10:00', confirmar=False)
+    await asyncio.sleep(0.6)
+    if await p.js("!![...document.querySelectorAll('.sheet-root .btn.pri')].find(b => b.textContent.includes('Registrar mesmo assim'))"):
+        await p.clicar('.sheet-root .btn.pri', 'Registrar mesmo assim')
     await p.esperar("document.querySelector('.toast, .err, [role=alert]')", 10)
     msg = await p.js("(document.querySelector('.toast') || document.querySelector('.err') || document.querySelector('[role=alert]')).textContent")
     chk('UP-06', 'conflito de horário continua recusando (10:00 Confirmado)', 'já tem um atendimento' in msg, msg)

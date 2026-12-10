@@ -183,10 +183,38 @@ p {
 /* ---------- Shell ---------- */
 .shell {
   min-height: 100vh;
+  min-height: 100dvh; /* dvh acompanha a barra de endereço do celular; vh fica de reserva */
 }
 
 .page {
   min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Tela de altura fixa (a agenda): o shell tem a altura visível e quem rola é só a grade, nunca a página.
+   Se os avisos acima da grade comerem a altura, a grade mantém o mínimo e a página rola (último recurso). */
+.shell.fill {
+  height: 100vh;
+  height: 100dvh;
+}
+
+.shell.fill .page {
+  height: 100%;
+  min-height: 0;
+}
+
+.content.fill {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: calc(12px + env(safe-area-inset-bottom));
+}
+
+.content.fill > .fill-body {
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
 }
@@ -350,6 +378,7 @@ p {
     position: sticky;
     top: 0;
     height: 100vh;
+    height: 100dvh;
     overflow: auto;
     background: var(--card);
     border-right: 1px solid var(--line-2);
@@ -1258,8 +1287,10 @@ textarea.inp {
 }
 
 .gwrap {
+  flex: 1 1 0;
+  min-height: 200px;
   overflow: auto;
-  max-height: calc(100vh - 200px);
+  overscroll-behavior: contain;
   padding: 0;
 }
 
@@ -1268,6 +1299,7 @@ textarea.inp {
   grid-template-columns: 52px repeat(var(--n), minmax(150px, 1fr));
   min-width: calc(52px + var(--n) * 150px);
   position: relative;
+  padding-bottom: 84px; /* o fim do expediente rola para fora do botão flutuante */
 }
 
 .gh {
@@ -2526,8 +2558,22 @@ button.prow:hover, button.srow:hover {
   .datebar .hbtn {
     height: 36px;
   }
+  .grid {
+    padding-bottom: 68px;
+  }
+  /* Sem altura para avisos + grade na mesma tela: a página rola até a grade, que então ocupa tudo sob o topo (48px) até a borda de baixo. */
+  .shell.fill, .shell.fill .page {
+    height: auto;
+    min-height: 100dvh;
+  }
+  .content.fill, .content.fill > .fill-body {
+    min-height: auto;
+  }
   .gwrap {
-    max-height: calc(100vh - 104px);
+    flex: none;
+    height: calc(100vh - 60px - env(safe-area-inset-bottom));
+    height: calc(100dvh - 60px - env(safe-area-inset-bottom));
+    scroll-margin-top: 56px;
   }
   .gh {
     padding: 4px 6px;

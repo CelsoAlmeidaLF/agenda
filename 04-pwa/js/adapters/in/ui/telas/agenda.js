@@ -144,8 +144,8 @@ export function registerAgenda(app) {
       cols);
 
     return {
-      title: dayTitle(d), sub: e.nome, actions: headerActions('agenda', d), wide: true,
-      body: h('div', null, dateBar('agenda', d), lembreteBackup(), lembreteRecuperacao(), fechado ? h('p', { class: 'note' }, 'O estabelecimento está fechado neste dia (veja Configurações › Horário de funcionamento).') : null,
+      title: dayTitle(d), sub: e.nome, actions: headerActions('agenda', d), wide: true, fill: ps.length > 0,
+      body: h('div', { class: 'fill-body' }, dateBar('agenda', d), lembreteBackup(), lembreteRecuperacao(), fechado ? h('p', { class: 'note' }, 'O estabelecimento está fechado neste dia (veja Configurações › Horário de funcionamento).') : null,
         !fechado && ps.length && !itens.length ? h('p', { class: 'note' }, 'Nenhum horário marcado neste dia. Toque em um horário da grade (ou em Novo horário, no topo da coluna) para agendar.') : null,
         ps.length ? h('div', { class: 'gwrap card' }, grid) : emptyState('equipe', 'Nenhum profissional na agenda', 'Cadastre a equipe em Configurações › Equipe.')),
       fab: can(me, 'agenda.editar', { profId: me.id }) || can(me, 'agenda.verTodos') ? { label: 'Agendar ou vender', onclick: () => go('novo', { d }) } : null,
