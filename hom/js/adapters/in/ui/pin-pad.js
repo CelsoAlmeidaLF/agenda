@@ -8,19 +8,20 @@ import { pinProblem } from '../../../domain/pin.js';
  *   aoCompletar devolve um texto de erro (a pessoa digita de novo) ou nada (segue).
  * @returns {{nos: Node[], definirRotulo: (t: string) => void, reiniciar: (msg?: string) => void, destruir: () => void}}
  */
-export function pinPad({ rotulo, aoCompletar }) {
+export function pinPad({ rotulo, aoCompletar, textoOcupado = 'Verificando…' }) {
   let pin = '', busy = false, vivo = true;
   const titulo = h('b', { class: 'big', id: 'pad-rotulo' }, rotulo);
   const dots = h('div', { class: 'dots', 'aria-hidden': 'true' }, [...Array(6)].map(() => h('i')));
-  const live = h('span', { class: 'sr', role: 'status' });
+  const live = h('span', { class: 'sr', role: 'status', 'aria-live': 'polite' });
   const msg = h('p', { class: 'err', role: 'alert', id: 'pad-erro' });
   const pinta = () => { [...dots.children].forEach((d, i) => d.classList.toggle('on', i < pin.length)); live.textContent = `${pin.length} de 6 dígitos`; };
   const completa = async () => {
     busy = true; pad.classList.add('busy');
+    const aviso = setTimeout(() => { if (busy && vivo) msg.textContent = textoOcupado; }, 250); // só se demorar (PBKDF2 leva um instante)
     const valor = pin; pin = ''; // some da memória antes de qualquer espera
     let erro;
     try { erro = await aoCompletar(valor); } catch (e) { erro = e?.message || 'Não foi possível concluir.'; }
-    busy = false; pad.classList.remove('busy');
+    clearTimeout(aviso); busy = false; pad.classList.remove('busy');
     if (vivo) { msg.textContent = erro || ''; if (erro) { dots.classList.add('shake'); setTimeout(() => dots.classList.remove('shake'), 400); } pinta(); }
   };
   const press = (d) => {
@@ -49,9 +50,9 @@ export function pinPad({ rotulo, aoCompletar }) {
 }
 
 /** PIN novo em duas fases (escolher e repetir) no mesmo teclado. `aoConfirmar(pin)` devolve erro ou nada. */
-export function pinNovoPad({ aoConfirmar, rotulo1 = 'Escolha o PIN novo', rotulo2 = 'Repita o PIN novo' }) {
+export function pinNovoPad({ aoConfirmar, rotulo1 = 'Escolha o PIN novo', rotulo2 = 'Repita o PIN novo', textoOcupado }) {
   let primeiro = null, fase = 1;
-  const pad = pinPad({ rotulo: rotulo1, aoCompletar: async (pin) => {
+  const pad = pinPad({ rotulo: rotulo1, textoOcupado, aoCompletar: async (pin) => {
     if (fase === 1) {
       const prob = pinProblem(pin);
       if (prob) return prob;

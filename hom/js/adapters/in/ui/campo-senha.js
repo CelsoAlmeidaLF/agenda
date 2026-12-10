@@ -30,11 +30,4 @@ export function campoSenha(label, attrs = {}, hint) {
   el.input = inp; el.label = lab; el.hintEl = hintEl;
   return el;
 }
-
-// Campo de PIN (6 números) com olho: devolve o bloco com `value` (lê/grava no input), `ctl` (o input, usado por field() para o for/id) e `focus()`.
-export function pinInput(attrs = {}) {
-  const { wrap, inp } = senhaInput({ inputmode: 'numeric', maxlength: 6, pattern: '\\d{6}', placeholder: '••••••', ...attrs }, 'PIN');
-  Object.defineProperty(wrap, 'value', { get: () => inp.value, set: (v) => { inp.value = v; } });
-  wrap.ctl = inp; wrap.focus = () => inp.focus();
-  return wrap;
-}
+// O PIN não tem campo: é digitado no teclado da tela (pin-pad.js / pin-tela.js). Ver RN-76.

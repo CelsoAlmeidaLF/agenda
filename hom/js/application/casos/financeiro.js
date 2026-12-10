@@ -87,7 +87,9 @@ export function casosFinanceiro(ctx, d) {
       if (!cx?.fechado) throw new Error('O caixa deste dia não está fechado.');
       const p = motivoProblem(motivo, 'o motivo da reabertura');
       if (p) throw new Error(p);
-      const reabertura = { por: R.userId(), em: agoraISO(), motivo: clip(motivo, 200), fechadoPor: cx.fechado.por, fechadoEm: cx.fechado.em, contado: cx.fechado.contado, diferenca: cx.fechado.diferenca };
+      const reabertura = { por: R.userId(), em: agoraISO(), motivo: clip(motivo, 200), fechadoPor: cx.fechado.por, fechadoEm: cx.fechado.em, contado: cx.fechado.contado, diferenca: cx.fechado.diferenca,
+        // B-14: o motivo do fechamento que está sendo desfeito segue com a reabertura; sem isso, o dia gravado pela 1.9.0 (motivo só em `fechado`) o perdia.
+        fechadoMotivo: cx.fechado.motivo || '' };
       await R.commit([{ put: 'cx', obj: { ...cx, fechado: null, reaberturas: [...(cx.reaberturas || []), reabertura] } }, audit('Reabriu o caixa', data, `${clip(motivo, 120)} (fechamento anterior: contado ${money(cx.fechado.contado)}, diferença ${money(cx.fechado.diferenca)}${cx.fechado.motivo ? `, motivo: ${clip(cx.fechado.motivo, 80)}` : ''})`)]);
     },
     // Dados do relatório do fechamento para a tela (imprimir ou salvar em PDF pelo navegador).

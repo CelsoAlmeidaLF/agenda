@@ -47,9 +47,9 @@ function paint(scr) {
     h('div', { class: 'ttl' }, scr.sub ? h('small', null, scr.sub) : null, h('h1', null, scr.title)),
     h('div', { class: 'acts' }, scr.actions || []));
   const layout = scr.layout ? ' ' + scr.layout : '';
-  const main = h('main', { class: 'content' + (scr.wide ? ' wide' : '') + layout }, scr.body);
+  const main = h('main', { class: 'content' + (scr.wide ? ' wide' : '') + (scr.fill ? ' fill' : '') + layout }, scr.body);
   const nav = navBuilder();
-  app.append(h('div', { class: 'shell' }, nav ? h('aside', { class: 'side' }, nav) : null, h('div', { class: 'page' }, header, main, scr.footer ? h('div', { class: 'foot' + layout }, scr.footer) : null)));
+  app.append(h('div', { class: 'shell' + (scr.fill ? ' fill' : '') }, nav ? h('aside', { class: 'side' }, nav) : null, h('div', { class: 'page' }, header, main, scr.footer ? h('div', { class: 'foot' + layout }, scr.footer) : null)));
   if (scr.fab) app.append(h('button', { class: 'fab' + (scr.footer ? ' up' : ''), 'aria-label': scr.fab.label, onclick: scr.fab.onclick }, icon('plus', 28)));
   document.title = scr.title ? `${scr.title} · Studio Agenda (HOMOLOGAÇÃO)` : 'Studio Agenda (HOMOLOGAÇÃO)';
   // Troca de tela: o foco vai para o título (o leitor de tela anuncia onde está). Mesmo redesenho: só se o foco se perdeu.
@@ -82,6 +82,7 @@ function fecharModal(root, voltar) {
   abriu = null;
 }
 document.addEventListener('keydown', (e) => {
+  if (document.querySelector('.tela-cheia')) return; // a tela cheia (PIN) por cima trata as próprias teclas
   const topo = [...document.querySelectorAll('.sheet-root, .drawer')].pop();
   if (!topo) return;
   if (e.key === 'Escape') { e.preventDefault(); if (topo.classList.contains('drawer')) closeDrawer(); else closeSheet(); return; }
@@ -160,14 +161,14 @@ export async function run(fn, okMsg) {
   catch (e) { toast(e.message || 'Não foi possível concluir.'); throw e; }
 }
 
-// Botão de confirmação em dois toques (sem confirm()).
+// Botão de confirmação em dois toques (sem confirm()). `onConfirm` recebe o botão (o foco volta a ele depois de uma tela cheia).
 export function dangerBtn(label, onConfirm, cls = 'btn danger') {
   const b = h('button', { class: cls, type: 'button' }, label);
   let armed = false, t;
   b.addEventListener('click', async () => {
     if (!armed) { armed = true; b.textContent = 'Toque de novo para confirmar'; t = setTimeout(() => { armed = false; b.textContent = label; }, 4000); return; }
     clearTimeout(t); b.disabled = true;
-    try { await onConfirm(); } finally { b.disabled = false; armed = false; b.textContent = label; }
+    try { await onConfirm(b); } finally { b.disabled = false; armed = false; b.textContent = label; }
   });
   return b;
 }

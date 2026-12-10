@@ -72,11 +72,14 @@ export class LeitorRecuperacaoNavegador {
 
   /**
    * Inicia leitura contínua de QR Code pela câmera traseira num elemento <video>.
+   * `sinal` (AbortSignal) é o token de cancelamento: se a pessoa sai da etapa enquanto o navegador ainda pede a permissão
+   * (getUserMedia pendente), a trilha que chegar depois da saída é encerrada na hora e nenhuma câmera fica ligada (B-12).
    * @param {HTMLVideoElement} videoEl
    * @param {(valor: string) => void} aoLer
-   * @returns {Promise<() => void>} função para encerrar a câmera
+   * @param {{sinal?: AbortSignal}} [op]
+   * @returns {Promise<() => void>} função para encerrar a câmera (já encerrada, se o sinal abortou)
    */
-  async iniciarCameraQr(videoEl, aoLer) {
+  async iniciarCameraQr(videoEl, aoLer, { sinal } = {}) {
     if (!this.suportaCameraQr()) {
       throw new Error('Leitura por câmera indisponível neste navegador. Envie o arquivo do QR Code ou PDF.');
     }
@@ -84,16 +87,20 @@ export class LeitorRecuperacaoNavegador {
       video: { facingMode: { ideal: 'environment' } },
       audio: false
     });
+    const soltar = () => { try { stream.getTracks().forEach((t) => t.stop()); } catch { /* ignora */ } };
+    if (sinal?.aborted) { soltar(); return () => {}; } // a trilha chegou depois da saída da etapa
     videoEl.srcObject = stream;
-    await videoEl.play();
+    try { await videoEl.play(); } catch (e) { try { videoEl.srcObject = null; } catch { /* ignora */ } soltar(); throw e; }
+    if (sinal?.aborted) { try { videoEl.pause(); videoEl.srcObject = null; } catch { /* ignora */ } soltar(); return () => {}; }
 
     const detector = new this.#janela.BarcodeDetector({ formats: ['qr_code'] });
     let ativo = true;
     const parar = () => {
       ativo = false;
       try { videoEl.pause(); videoEl.srcObject = null; } catch { /* ignora */ }
-      stream.getTracks().forEach((t) => t.stop());
+      soltar();
     };
+    sinal?.addEventListener('abort', parar, { once: true });
 
     const varrer = async () => {
       if (!ativo) return;

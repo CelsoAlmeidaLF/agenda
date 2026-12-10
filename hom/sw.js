@@ -3,7 +3,7 @@
 // Prefixo próprio: o site divide o endereço (celsoalmeidalf.github.io) com outros apps e com a versão antiga
 // do Studio Agenda; a limpeza só pode apagar os caches deste app.
 const PREFIXO = 'studio-agenda-hom-completo-'; // fixado por tools/publicar-hom.mjs (ZA-SEC-07)
-const VERSION = PREFIXO + 'v1.9.1';
+const VERSION = PREFIXO + 'v1.10.0';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './css/app.css', './css/campo-senha.css', './js/antiframe.js',
   './js/adapters/in/ui/telas/configuracoes.js',
@@ -35,6 +35,7 @@ const SHELL = [
   './js/adapters/in/ui/kit.js',
   './js/adapters/in/ui/tela-cheia.js',
   './js/adapters/in/ui/pin-pad.js',
+  './js/adapters/in/ui/pin-tela.js',
   './js/adapters/in/ui/cartao-tela.js',
   './js/adapters/in/ui/telas/agenda.js',
   './js/adapters/in/ui/telas/auth.js',
@@ -43,6 +44,10 @@ const SHELL = [
   './js/adapters/in/ui/telas/equipe.js',
   './js/adapters/in/ui/telas/financeiro.js',
   './js/adapters/in/ui/telas/gestao.js',
+  './js/adapters/in/ui/telas/servicos.js',
+  './js/adapters/in/ui/chips-selecao.js',
+  './js/domain/servicos-lista.js',
+  './js/adapters/in/ui/telas/pin-fluxos.js',
   './js/adapters/in/ui/telas/produtos.js',
   './js/adapters/in/ui/telas/status.js',
   './js/adapters/out/biometria-webauthn.js',
