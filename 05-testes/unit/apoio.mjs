@@ -27,9 +27,11 @@ export function biometriaFalsa({ disponivel = true } = {}) {
   const segredos = new Map();
   const entregues = [];
   const b = {
-    esquecidas: [], cancelar: false,
+    esquecidas: [], cancelar: false, semPrfNoAparelho: false, modos: [],
     async disponivel() { return disponivel; },
-    async cadastrar(prof) {
+    async cadastrar(prof, { modo = 'aparelho' } = {}) {
+      b.modos.push(modo);
+      if (b.semPrfNoAparelho && modo === 'aparelho') { const e = new Error('Este aparelho não libera a biometria sem usar o Gerenciador de senhas.'); e.codigo = 'sem-prf-no-aparelho'; throw e; }
       const credentialId = 'cred-' + (segredos.size + 1) + '-' + prof.id;
       segredos.set(credentialId, crypto.getRandomValues(new Uint8Array(32)));
       return { credentialId, prfSalt: 'c2FsdA==', secret: await b.liberar(credentialId) };
