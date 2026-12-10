@@ -1,4 +1,4 @@
-// 1.10.0: tela própria de Serviços e vínculo nos dois sentidos (RN-47, RN-66, RN-67, RN-77).
+// 1.10.0: tela própria de Serviços e vínculo nos dois sentidos (RN-47, RN-66, RN-67).
 // Rodar: node --test 05-testes/unit/servicos-v1100.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';

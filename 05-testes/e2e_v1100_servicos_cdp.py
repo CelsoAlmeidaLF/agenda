@@ -1,5 +1,5 @@
 """E2E da v1.10.0: Serviços no menu lateral, tela própria (lista por categoria, busca, ficha), criar, editar, excluir sem histórico,
-inativar com histórico e vínculo serviço x profissional nos dois sentidos (RN-47, RN-65, RN-66, RN-67, RN-77), tudo em 360 px.
+inativar com histórico e vínculo serviço x profissional nos dois sentidos (RN-47, RN-65, RN-66, RN-67), tudo em 360 px.
 
 Uso: python3 05-testes/e2e_v1100_servicos_cdp.py   (portas livres; capturas em 05-testes/saida/v1100)
      SA_CAPTURAS=/pasta  copia as 4 capturas principais (menu, lista, ficha do serviço, ficha do profissional) para essa pasta.

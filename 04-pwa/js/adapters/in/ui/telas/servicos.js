@@ -1,4 +1,4 @@
-// Serviços: tela própria (menu lateral), lista por categoria com busca e ficha do serviço (RN-47, RN-65, RN-67, RN-77).
+// Serviços: tela própria (menu lateral), lista por categoria com busca e ficha do serviço (RN-47, RN-65, RN-67).
 // Quem não tem permissão dos itens (gestao.itens) vê a lista e a ficha em modo leitura.
 import { h, icon, money, parseMoney, centsToInput } from '../base.js';
 import { can } from '../../../../domain/permissoes.js';

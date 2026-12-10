@@ -48,7 +48,7 @@ setNav(() => {
     item('agenda', 'Agenda', 'agenda', can(me, 'agenda.ver', { profId: me.id })),
     item('financeiro', 'Financeiro', 'money', can(me, 'caixa.ver') || can(me, 'relatorios') || can(me, 'equipe.ver', { profId: me.id })),
     item('clientes', 'Clientes', 'clientes'),
-    // Todos veem a lista; quem não tem a permissão dos itens a consulta em modo leitura (RN-77).
+    // Todos veem a lista; quem não tem a permissão dos itens a consulta em modo leitura.
     item('servicos', 'Serviços', 'scissors'),
     item('equipe', 'Equipe', 'equipe', can(me, 'equipe.ver', { profId: me.id }) || can(me, 'equipe.ver', {})),
     item('configuracoes', 'Configurações', 'gestao'),
