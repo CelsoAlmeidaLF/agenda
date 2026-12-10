@@ -7,6 +7,8 @@ status: Aceito (retroativo; v1.4.0, 22/10/2026)
 
 # ADR-006: Biometria por WebAuthn com extensão PRF
 
+> **1.10.0:** a forma de criar a credencial mudou (não descobrível, só o aparelho, escolha explícita do Gerenciador de senhas): ver ADR-011.
+
 **Data:** 2026-11-26 (registro retroativo)
 **Autor:** Paulo
 **Status:** Aceito (retroativo)

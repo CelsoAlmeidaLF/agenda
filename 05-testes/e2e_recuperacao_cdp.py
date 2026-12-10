@@ -202,6 +202,18 @@ async def principal():
     await p.clicar('.tela-cheia .voltar')
     await asyncio.sleep(0.4)
     chk('REC-37', 'Voltar encerra a câmera (trilhas ended)', await p.js("window.__stream.getTracks().every(t => t.readyState === 'ended')"))
+    # B-12 (QA 1.9.1): sair da etapa com o getUserMedia ainda pendente (prompt de permissão aberto) não pode deixar a câmera ligada
+    await p.js("""window.__gum0 = navigator.mediaDevices.getUserMedia; window.__stream = null;
+      navigator.mediaDevices.getUserMedia = () => new Promise((res) => setTimeout(() => res(window.__gum0()), 1200));""")
+    await p.clicar('#esqueci-codigo')
+    await p.esperar("document.querySelector('#rec-camera')")
+    await p.clicar('#rec-camera')
+    await asyncio.sleep(0.3)
+    await p.clicar('.tela-cheia .voltar')  # sai com a permissão ainda pendente
+    await p.esperar("window.__stream", 10)  # a trilha chega depois da saída
+    await asyncio.sleep(0.5)
+    chk('REC-37b', 'B-12: a trilha que chega depois da saída é encerrada (câmera desligada)', await p.js("window.__stream.getTracks().every(t => t.readyState === 'ended') && !document.querySelector('video')"))
+    await p.js("navigator.mediaDevices.getUserMedia = window.__gum0")
     # câmera lê o QR: continua e encerra a câmera
     await p.clicar('#esqueci-codigo')
     await p.esperar("document.querySelector('#rec-camera')")
