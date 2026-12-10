@@ -95,4 +95,4 @@ Próximo passo sugerido para o QA: um teste unitário por CA descoberto (CA-02, 
 
 1. `05-testes/rodar.sh` com `RESULTADO: TUDO OK`.
 2. Versão igual em `04-pwa/js/versao.js` (`VERSAO`) e `04-pwa/sw.js` (`VERSION`), com a entrada no `CHANGELOG.md`.
-3. Arquivo novo em `04-pwa/js/` precisa entrar no `SHELL` do `sw.js`, senão funciona online e quebra offline. Hoje nenhum teste confere isso (achado T-15).
+3. Arquivo novo em `04-pwa/js/` precisa entrar no `SHELL` do `sw.js`, senão funciona online e quebra offline. O teste `unit/publicar-hom.test.mjs` ("a cópia é completa") confere isso e falha com o nome do arquivo que faltou.

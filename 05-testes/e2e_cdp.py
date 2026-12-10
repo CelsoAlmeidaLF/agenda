@@ -219,7 +219,8 @@ async def conectar(info, largura=390, altura=844, mobile=None):
 
 async def confirmar_passado(p):
     # R5 (v1.6.1): horário que já passou pede confirmação; o teste agenda às 10:00/13:00 de hoje, que podem já ter passado.
-    await p.esperar("location.hash.startsWith('#/comanda') || [...document.querySelectorAll('.sheet-root .btn.pri')].find(b => b.textContent.includes('Registrar mesmo assim'))")
+    # Antes das 10:00 o horário ainda não passou e não há confirmação: um erro (ex.: conflito) também encerra a espera.
+    await p.esperar("location.hash.startsWith('#/comanda') || [...document.querySelectorAll('.sheet-root .btn.pri')].find(b => b.textContent.includes('Registrar mesmo assim')) || document.querySelector('.toast:not(.good), .err.campo')")
     if await p.js("!![...document.querySelectorAll('.sheet-root .btn.pri')].find(b => b.textContent.includes('Registrar mesmo assim'))"):
         await p.clicar('.sheet-root .btn.pri', 'Registrar mesmo assim')
 

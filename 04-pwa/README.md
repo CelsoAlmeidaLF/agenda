@@ -25,7 +25,7 @@ No celular, sirva a pasta pelo SHTTPS (ou outro servidor HTTPS) e use **Adiciona
 ### Primeiro acesso
 1. Informe o nome do estabelecimento, o seu nome e crie um **PIN de 6 números**.
 2. Se quiser, marque **Incluir equipe, serviços e clientes de exemplo**.
-3. Entre com o PIN. Para dar acesso a outro profissional, vá em **Gestão › Lista de profissionais**, abra o profissional e crie o PIN dele.
+3. Entre com o PIN. Para dar acesso a outro profissional, vá em **Configurações › Profissionais**, abra o profissional e crie o PIN dele.
 
 ## Estrutura (arquitetura hexagonal)
 
@@ -41,6 +41,7 @@ js/
     agenda.js              status, horário de funcionamento, conflitos
     financeiro.js          formas de pagamento, totais, comissão
     permissoes.js          catálogo, perfis, política can(), regra contra escalada
+    servicos-lista.js      busca, agrupamento por categoria e rótulos da tela de Serviços
     equipe.js · pin.js · validacao.js
   application/             casos de uso (a interface só fala com esta camada)
     ports.js               contrato das portas: Cofre, Biometria (opcional), Relogio, GeradorId
@@ -49,7 +50,7 @@ js/
     casos/                 consultas, sessao, gestao, agenda, financeiro, produtos (+ dados internos)
   adapters/
     out/                   webcrypto, indexeddb, cofre-cifrado (sessão + repositório cifrado), biometria-webauthn, relogio
-    in/ui/                 dom (DOM seguro + ícones SVG), kit (roteador e componentes), telas/
+    in/ui/                 dom (DOM seguro + ícones SVG), kit (roteador e componentes), chips-selecao (vínculo serviço x profissional), telas/ (inclui servicos.js)
 ```
 
 Regras das camadas (conferidas por script): `domain` só importa `shared`; `application` importa `domain` e `shared`; `adapters/out` não conhece a aplicação; `adapters/in` não importa `adapters/out`. Só o `main.js` liga tudo.
