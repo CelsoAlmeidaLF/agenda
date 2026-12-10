@@ -18,7 +18,7 @@ Origens consolidadas aqui:
 
 ## 1. Regras de negócio
 
-| # | Regra | O que decidir | Como o código faz hoje (v1.9.1) | Recomendação registrada (não é decisão) | Desde |
+| # | Regra | O que decidir | Como o código faz hoje (v1.10.0) | Recomendação registrada (não é decisão) | Desde |
 |---|---|---|---|---|---|
 | 2 | RN-08 · recorrência | Fechar como "Fora do escopo"? O escopo fechado de 22/10 lista recorrência como fora, mas a RN ainda está [A CONFIRMAR]. Mesma pendência para o RF-09. | Não existe | Fechar como fora do escopo | 22/10 |
 | 3 | RN-27 · percentual próprio por serviço | Comissão só por profissional ou também por serviço? | Só por profissional (produto tem a sua) | Manter só por profissional até um salão pedir | 22/10 |

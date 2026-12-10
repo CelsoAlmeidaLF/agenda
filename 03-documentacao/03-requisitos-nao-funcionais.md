@@ -1,6 +1,6 @@
 # Studio Agenda — Requisitos Não Funcionais
 
-> Versão 0.3 · 09/12/2026 (PWA v1.9.1; versão 0.2 de 26/11/2026; versão 0.1 de 22/10/2026) · Vale para a v1.9.x: os status editáveis (1.8.0) não mudam nenhum RNF; a 1.9.x acrescenta a recuperação do PIN por código (RNF-15), a trava do dia fechado e o estorno parcial (RNF-21 e RNF-24), a importação de planilhas com limites (RNF-10) e as migrações de esquema versionadas (RNF-25 e RNF-26) · Cada requisito tem uma métrica verificável.
+> Versão 0.3 · 10/12/2026 (PWA v1.10.0; versão 0.2 de 26/11/2026; versão 0.1 de 22/10/2026) · Vale para a v1.9.x e a v1.10.0 (que não muda nenhum RNF): os status editáveis (1.8.0) não mudam nenhum RNF; a 1.9.x acrescenta a recuperação do PIN por código (RNF-15), a trava do dia fechado e o estorno parcial (RNF-21 e RNF-24), a importação de planilhas com limites (RNF-10) e as migrações de esquema versionadas (RNF-25 e RNF-26) · Cada requisito tem uma métrica verificável.
 > Requisitos que supõem servidor ou nuvem estão marcados **Planejado, depende do ADR-002**: não valem para a versão local atual.
 
 ## Usabilidade e acessibilidade

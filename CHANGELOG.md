@@ -3,6 +3,33 @@
 Formato inspirado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão SemVer, escrita no código em dois lugares que precisam ser iguais: `VERSAO` em `04-pwa/js/versao.js` e `VERSION` em `04-pwa/sw.js`.
 Os códigos entre parênteses (S-, T-, U-, B-, R-) são achados de revisões: os de 26/11/2026 estão em `.documents/AGENDAS/analise-2026-11-26/`, e os B/R de 18/11 em `03-documentacao/01-regras-de-negocio.md`, seção 12.
 
+## [1.10.0] — 2026-12-10
+
+Serviços no menu, PIN só no teclado da tela, biometria só do aparelho e agenda na altura visível. **Sem migração de dados.** O cache do service worker passa a `v1.10.0`. QA: Thiago, MSG-0146 (GO para homologação).
+
+### Adicionado
+- **Serviços no menu lateral (João):** tela própria, entre Clientes e Equipe, com a lista por categoria e busca, "Novo serviço" e a ficha para criar, editar, inativar, reativar e excluir (RN-47, RN-65, RN-67).
+- **Modo leitura** na lista e na ficha para quem não tem a permissão dos itens.
+- **Vínculo nos dois sentidos:** "Quem executa" na ficha do serviço e aba **Serviços** na ficha do profissional, com "Marcar todos" e "Nenhum" (RN-66).
+- **Abas da ficha do profissional** cabendo em 360 px.
+
+### Alterado
+- **PIN sem campo de texto (Pedro, RN-76, ADR-011):** primeiro acesso, Meu PIN, profissional novo e redefinido, e as confirmações por PIN usam o teclado da tela, em tela cheia.
+- **Biometria só do aparelho (Pedro):** pede apenas a digital ou o rosto (credencial não descobrível, sem hybrid). Se o aparelho só entregar pelo Gerenciador de senhas, o app explica e a pessoa escolhe.
+
+### Corrigido
+- **Altura da agenda (Filipe):** a agenda ocupa a altura visível (`100dvh`) e só a grade rola. Antes passava até 148 px da borda, com rolagem dupla e o fim do dia atrás do "+". Há folga para o botão flutuante e, no celular deitado, a página rola até a grade.
+- **B-12:** a câmera do QR ficava ligada se a pessoa saía da etapa com o `getUserMedia` pendente.
+- **B-13:** os números de teste da documentação voltaram a ficar velhos (D-01 da QA); conferidos de novo.
+- **B-14:** o motivo do fechamento do caixa se perdia ao reabrir um dia fechado na 1.9.0.
+- **QA-01 (CSS):** categoria de serviço com 60 ou mais caracteres sem espaço estourava, em 360 px, a aba Serviços da ficha do profissional (`small.lbl`). Mesma regra do B-09 (`overflow-wrap:anywhere; min-width:0`).
+
+### Testes
+- **269 unitários em 24 arquivos** e **17 e2e (19 etapas no `rodar.sh`)**.
+- e2e novos: layout (224 checks), Serviços (56, com o QA-01), PIN (70), atualização 1.9.1 para 1.10.0 (21), desktop 1280 px (20) e cópia hom (12).
+- O e2e de atualização deixa de depender da hora do dia.
+- Documentação: versão atual 1.10.0 em README, LEIAME, MANUAL, TESTES, arquitetura, SEGURANCA, PRIVACIDADE, RNF, RF e regras técnicas.
+
 ## [1.9.1] — 2026-12-09
 
 Correção dos achados menores da QA da 1.9.0 (Thiago, MSG-0141). **Sem migração de dados.** O cache do service worker passa a `v1.9.1`.

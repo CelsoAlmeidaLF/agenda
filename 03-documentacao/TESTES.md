@@ -2,7 +2,7 @@
 tipo: guia-de-testes
 data: 2026-12-09
 autor: Paulo (Tech Lead)
-status: vigente (v1.9.1)
+status: vigente (v1.10.0)
 ---
 
 # Testes — Agenda genérica (Studio Agenda)
@@ -19,10 +19,10 @@ Como rodar, o que cada suíte cobre e como ler o resultado. Os testes ficam em `
 ## Comandos
 
 ```bash
-05-testes/rodar.sh               # tudo: unit + autoteste da infra + 12 e2e (14 etapas); sai com 0 só se tudo passar
+05-testes/rodar.sh               # tudo: unit + autoteste da infra + 17 e2e (19 etapas no total); sai com 0 só se tudo passar
 05-testes/rodar.sh --so-unit     # só unitários
 05-testes/rodar.sh --so-e2e      # só infra + e2e
-node --test 05-testes/unit/      # unitários direto (256 testes em 10/12/2026, 21 arquivos)
+node --test 05-testes/unit/      # unitários direto (269 testes em 10/12/2026, 24 arquivos)
 python3 05-testes/e2e_cdp.py     # um e2e isolado (vale para os outros arquivos e2e_*.py)
 ```
 
@@ -64,12 +64,16 @@ Cada e2e sobe o próprio servidor estático e um Chrome headless com a CSP ativa
 | `unit/recuperacao-pin.test.mjs` (19) | RN-75 e ADR-010: gerar e conferir o código, PDF com palavras, hash e QR (acentos e avisos dentro do cartão, B-08), usar o código, tentativas e espera, só gestor, troca de chave, backup | idem |
 | `unit/revisao-seguranca-v190.test.mjs` (12), `unit/publicar-hom.test.mjs` (10) | S-190-01 a S-190-08 da revisão do Pedro; `tools/publicar-hom.mjs` (banco, trava, cache, título e recusa de destino perigoso) | idem |
 | `unit/status-editaveis.test.mjs` (15), `unit/qa-status-v180.test.mjs` (43) | RN-06 e a QA da 1.8.0: status editáveis, transições, backup e restauração tudo ou nada, filas | idem |
-| `e2e_recuperacao_cdp.py` | RN-75 em 360 px e desktop (48 checks): lembrete ao gestor, gerar e conferir o código em tela cheia (inert, sem rota, Esc e Voltar do aparelho, back/forward), "Esqueci o PIN" em etapas (saídas, câmera encerrada, gestor, PIN novo no teclado, "Anote o código novo" sem saída), código usado e substituído, PIN antigo cai, olho nos campos de senha, xlsx forjado | PASS/FAIL por check; código 1 se algum falhar |
+| `e2e_recuperacao_cdp.py` | RN-75 em 360 px e desktop (50 checks): lembrete ao gestor, gerar e conferir o código em tela cheia (inert, sem rota, Esc e Voltar do aparelho, back/forward), "Esqueci o PIN" em etapas (saídas, câmera encerrada, gestor, PIN novo no teclado, "Anote o código novo" sem saída), código usado e substituído, PIN antigo cai, olho nos campos de senha, xlsx forjado | PASS/FAIL por check; código 1 se algum falhar |
 | `e2e_qa_status_cdp.py`, `e2e_qa_upgrade_cdp.py`, `e2e_qa_conflito_cdp.py` | QA da 1.8.0: XSS no nome do status, 360 px, service worker offline; atualização da 1.7.0 sobre dados reais; conflito ao ligar "Ocupa horário" | idem |
 | `e2e_v191_cdp.py` | v1.9.1 em 360 px: texto longo sem espaço (nome de 120 caracteres, observação, categoria) em clientes, ficha, serviços, profissionais e comanda sem rolagem horizontal (B-01); CSV em Windows-1252 importado com os acentos (B-03) | PASS/FAIL por check; código 1 se algum falhar |
-| `e2e_v1100_servicos_cdp.py` | v1.10.0 em 360 px (55 checks): Serviços no menu (entre Clientes e Equipe, SVG, sem emoji), lista por categoria com busca, "Novo serviço" visível, criar com erros no campo (nome, categoria, duração, preço, nome repetido), "Marcar todos" e "Nenhum", editar e persistir, vínculo nos dois sentidos (aba Serviços da ficha do profissional x "Quem executa"), agendar com o vínculo, inativar com histórico, excluir sem histórico em 2 toques com auditoria, atalho de Configurações, modo leitura sem a permissão dos itens, sem rolagem horizontal | PASS/FAIL por check; código 1 se algum falhar |
+| `e2e_v1100_servicos_cdp.py` | v1.10.0 em 360 px (56 checks): Serviços no menu (entre Clientes e Equipe, SVG, sem emoji), lista por categoria com busca, "Novo serviço" visível, criar com erros no campo (nome, categoria, duração, preço, nome repetido), "Marcar todos" e "Nenhum", editar e persistir, vínculo nos dois sentidos (aba Serviços da ficha do profissional x "Quem executa"), agendar com o vínculo, inativar com histórico, excluir sem histórico em 2 toques com auditoria, atalho de Configurações, modo leitura sem a permissão dos itens, sem rolagem horizontal | PASS/FAIL por check; código 1 se algum falhar |
 | `unit/biometria-adaptador.test.mjs` (5), `unit/pin-so-teclado-tela.test.mjs` (3), `unit/camera-cancelamento.test.mjs` (3), `unit/biometria.test.mjs` (+2) | v1.10.0: opções WebAuthn exatas (não descobrível, platform, hints, attestation none, sem hybrid, sem queda silenciosa para passkey), guarda estática de que nenhuma tela monta campo de PIN, B-12 (trilha da câmera que chega depois da saída) e `conferirPin` | idem |
 | `e2e_v1100_pin_cdp.py` | v1.10.0 em 360 px (70 checks): todos os fluxos de PIN (primeiro acesso, Meu PIN, profissional novo, redefinição pelo gestor, restaurar backup, gerar e remover o código, ativar a biometria, trocar a chave, apagar tudo) usam o pin-pad em tela cheia, sem `input` nem `inputmode`; PIN fraco e repetição diferente; biometria com autenticador virtual (credencial não residente) e a explicação do Gerenciador de senhas; varredura de 20 rotas e das fontes | PASS/FAIL por check; código 1 se algum falhar |
+| `e2e_v1100_layout_cdp.py` | v1.10.0 (224 checks): a agenda ocupa a altura visível (`100dvh`) e só a grade rola, em 9 tamanhos de 360×640 a 1920×1080 e no celular deitado, com 3 e 9 profissionais, folga para o botão flutuante, teclado e menu | PASS/FAIL por check; código 1 se algum falhar |
+| `e2e_qa_upgrade_1910_cdp.py` | QA da 1.10.0 (21 checks): atualização 1.9.1 para 1.10.0 sobre dados reais no mesmo navegador: mesmo PIN no teclado da tela, agendamento, biometria, código de recuperação e backup da 1.9.1 | PASS/FAIL por check; código 1 se algum falhar |
+| `e2e_qa_v1100_desktop_cdp.py` | QA da 1.10.0 em 1280 px (20 checks): Serviços, agenda, PIN no teclado físico e biometria sem PRF | PASS/FAIL por check; código 1 se algum falhar |
+| `e2e_qa_hom_cdp.py` | QA da 1.10.0 (12 checks): cópia de homologação gerada por `tools/publicar-hom.mjs` (título, banco `studio-agenda-hom`, cache com os arquivos novos, offline) | PASS/FAIL por check; código 1 se algum falhar |
 | `e2e_crud_cdp.py` | CRUD de serviços, profissionais, clientes e agendamentos (criar, remarcar, cancelar, conflitos, vínculos, persistência) | ver abaixo |
 | `legado/` | scripts Playwright da v1.0.0 | não rodam mais; só histórico |
 

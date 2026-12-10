@@ -2,10 +2,10 @@
 tipo: arquitetura
 data: 2026-12-09
 autor: Paulo (Tech Lead)
-status: vigente (retrato da v1.9.1)
+status: vigente (retrato da v1.10.0)
 ---
 
-# Arquitetura — Agenda genérica (Studio Agenda) v1.9.1
+# Arquitetura — Agenda genérica (Studio Agenda) v1.10.0
 
 Retrato do código como ele é, em `04-pwa/`. O desenho-alvo de 22/10 continua em `04-regras-tecnicas.md` (RT-01); o que ainda não existe está marcado como planejado lá.
 
