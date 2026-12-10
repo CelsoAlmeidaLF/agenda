@@ -248,3 +248,32 @@ test('B-10: caixa da 1.9.0 sem motivo na auditoria semeia o histórico com motiv
   await m.app.fecharCaixa({ data: DIA, contado: 5100, motivo: 'gorjeta' });
   assert.deepEqual(m.app.relatorioFechamentoCaixa(DIA).fechamentos.map((x) => [x.contado, x.motivo]), [[5000, ''], [5100, 'gorjeta']]);
 });
+
+// B-14 (1.10.0): na 1.9.0 o motivo do fechamento só existia em `fechado.motivo`. Reabrir e fechar de novo não pode perdê-lo.
+test('B-14: dia da 1.9.0 (motivo só em fechado.motivo, sem `fechamentos`) reaberto na 1.10.0 mantém o motivo do 2º fechamento', async () => {
+  const agora = new Date(2026, 9, 22, 8, 0);
+  const avanca = () => agora.setTime(agora.getTime() + 5 * 60 * 1000);
+  const m = await prontoComoAdmin({ agora });
+  await m.app.abrirCaixa(DIA, 5000);
+  avanca(); await m.app.fecharCaixa({ data: DIA, contado: 4900, motivo: 'quebra de troco' });
+  avanca(); await m.app.reabrirCaixa(DIA, 'primeira conferência');
+  avanca(); await m.app.fecharCaixa({ data: DIA, contado: 5050, motivo: 'sobra do segundo turno' });
+  // Regrava como a 1.9.0: sem `fechamentos` e sem `fechadoMotivo` nas reaberturas; o 2º motivo só existe em `fechado`.
+  const { fechamentos, ...f190 } = m.cofre.get('cx', DIA);
+  f190.reaberturas = f190.reaberturas.map(({ fechadoMotivo, ...r }) => r);
+  await m.cofre.commit([{ put: 'cx', obj: f190 }]);
+  assert.equal(m.cofre.get('cx', DIA).fechado.motivo, 'sobra do segundo turno');
+  // 1.10.0: reabre (o 2º fechamento sai de `fechado`) e fecha pela 3ª vez.
+  avanca(); await m.app.reabrirCaixa(DIA, 'segunda conferência');
+  assert.equal(m.cofre.get('cx', DIA).reaberturas.at(-1).fechadoMotivo, 'sobra do segundo turno');
+  avanca(); await m.app.fecharCaixa({ data: DIA, contado: 5000, motivo: '' });
+  const h = m.app.relatorioFechamentoCaixa(DIA).fechamentos;
+  assert.equal(h.length, 3);
+  // O 2º motivo veio de `fechadoMotivo`; o 1º (a 1.9.0 não o guardou) ainda volta da auditoria.
+  assert.deepEqual(h.map((x) => [x.contado, x.motivo]), [[4900, 'quebra de troco'], [5050, 'sobra do segundo turno'], [5000, '']]);
+});
+
+test('B-14: historicoFechamentos lê fechadoMotivo das reaberturas e mantém vazio onde não existe', () => {
+  const cx = { reaberturas: [{ fechadoPor: 'a', fechadoEm: 't1', contado: 1, diferenca: -1, fechadoMotivo: 'troco' }, { fechadoPor: 'a', fechadoEm: 't2', contado: 2, diferenca: 0 }] };
+  assert.deepEqual(historicoFechamentos(cx).map((x) => x.motivo), ['troco', '']);
+});
