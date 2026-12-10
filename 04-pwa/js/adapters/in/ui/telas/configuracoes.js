@@ -28,7 +28,7 @@ export function registerConfiguracoes(app) {
     const body = h('div', { class: 'duo' },
       h('p', { class: 'divider span-2' }, 'ESTABELECIMENTO'),
       grp('Estabelecimento', est && navRow('Geral', () => go('estabelecimento')), est && navRow('Horário de funcionamento e almoço', () => go('horario')), est && navRow('Agenda e caixa', () => go('preferencias')), can(me, 'gestao.status') && navRow('Status dos agendamentos', () => go('status'))),
-      grp('Cadastros', can(me, 'gestao.itens') && navRow('Serviços', () => go('servicos')), can(me, 'gestao.itens') && navRow('Produtos', () => go('produtos')), can(me, 'gestao.equipe') && navRow('Profissionais', () => go('profissionais'))),
+      grp('Cadastros', can(me, 'gestao.itens') && navRow('Serviços', () => go('servicos', { de: 'config' })), can(me, 'gestao.itens') && navRow('Produtos', () => go('produtos')), can(me, 'gestao.equipe') && navRow('Profissionais', () => go('profissionais'))),
       h('p', { class: 'divider span-2' }, 'DADOS'),
       grp('Backup', can(me, 'seguranca') && navRow('Backup, restauração e lembrete', () => go('backup'))),
       grp('Importação', (can(me, 'cliente.criar') || can(me, 'gestao.itens') || can(me, 'gestao.equipe')) && navRow('Importar clientes, serviços e profissionais', () => go('importacao'))),

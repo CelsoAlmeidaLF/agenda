@@ -147,8 +147,8 @@ async def dois_toques(p, escopo, texto):
 # ---------------------------------------------------------------- serviços
 async def srv_abrir_novo(p):
     await ir(p, '#/servicos')
-    await p.esperar("document.querySelector('.fab')")
-    await p.clicar('.fab')
+    await p.esperar("document.querySelector('#novo-servico')")
+    await p.clicar('#novo-servico')
     await p.esperar("document.querySelector('.sheet-root input.inp')")
 
 
