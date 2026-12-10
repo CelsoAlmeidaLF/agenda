@@ -27,7 +27,7 @@ export function registerEquipe(app) {
     if (!p || !can(me, 'equipe.ver', { profId: p.id })) return { title: 'Ficha do profissional', back: 'equipe', body: emptyState('lock', 'Sem acesso', 'Você não tem permissão para ver esta conta.') };
     const s = S.saldo('prof:' + p.id);
     const head = h('div', { class: 'cli-head' }, avatar(p, 58), h('div', null, h('b', { class: 'big' }, p.nome), h('span', { class: 'saldo ' + (s >= 0 ? 'pos solid' : 'neg') }, money(s))));
-    const tb = tabs([['conta', 'Conta corrente', () => go('profissional', { id: p.id, t: 'conta' })], ['pend', 'Comissões pendentes', () => go('profissional', { id: p.id, t: 'pend' })], ['srv', 'Serviços', () => go('profissional', { id: p.id, t: 'srv' })]], t);
+    const tb = tabs([['conta', 'Conta corrente', () => go('profissional', { id: p.id, t: 'conta' })], ['pend', 'Comissões', () => go('profissional', { id: p.id, t: 'pend' })], ['srv', 'Serviços', () => go('profissional', { id: p.id, t: 'srv' })]], t);
     let body;
     if (t === 'srv') {
       body = servicosDoProfissional(p);
